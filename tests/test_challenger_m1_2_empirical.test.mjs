@@ -23,13 +23,13 @@ const ROOT_DIR = process.cwd();
  * Helper to build an isolated DOM sandbox with Store, App, and Views
  */
 function createSandbox() {
-  const dataCode = fs.readFileSync(path.join(ROOT_DIR, 'js/data.js'), 'utf8');
-  const stateCode = fs.readFileSync(path.join(ROOT_DIR, 'js/state.js'), 'utf8');
-  const appCode = fs.readFileSync(path.join(ROOT_DIR, 'js/app.js'), 'utf8');
-  const catalogCode = fs.readFileSync(path.join(ROOT_DIR, 'js/views/catalog.js'), 'utf8');
-  const pdpCode = fs.readFileSync(path.join(ROOT_DIR, 'js/views/pdp.js'), 'utf8');
-  const cartCode = fs.readFileSync(path.join(ROOT_DIR, 'js/views/cart.js'), 'utf8');
-  const homeCode = fs.readFileSync(path.join(ROOT_DIR, 'js/views/home.js'), 'utf8');
+  const dataCode = fs.readFileSync(path.join(ROOT_DIR, 'js/modelos/data.js'), 'utf8');
+  const stateCode = fs.readFileSync(path.join(ROOT_DIR, 'js/modelos/state.js'), 'utf8');
+  const appCode = fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/app.js'), 'utf8');
+  const catalogCode = (fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/catalog.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/catalogo-controlador.js'), 'utf8') + '\n;[CatalogoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(CatalogView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
+  const pdpCode = (fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/pdp.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/producto-controlador.js'), 'utf8') + '\n;[ProductoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(PDPView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
+  const cartCode = fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/cart.js'), 'utf8');
+  const homeCode = fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/home.js'), 'utf8');
 
   const storageMap = new Map();
   const mockLocalStorage = {
@@ -151,7 +151,7 @@ test('CH-02: `assets/img/sealed/booster-box-fossil-1999/perspectiva.webp` URL ro
   assert.ok(fs.existsSync(absoluteDiskPath), 'Decoded URI path must resolve to existing disk file');
 });
 
-test('CH-03: `js/data.js` product `booster-box-fossil-1999` specifies space path across all gallery fields', () => {
+test('CH-03: `js/modelos/data.js` product `booster-box-fossil-1999` specifies space path across all gallery fields', () => {
   const { PRODUCTS } = createSandbox();
   const fossil = PRODUCTS.find(p => p.id === 'booster-box-fossil-1999');
   assert.ok(fossil, 'Product booster-box-fossil-1999 must exist in catalog');
@@ -218,7 +218,7 @@ test('CH-05: `PDPView.renderSealedGalleryStage()` quotes image src across all ga
 // ============================================================================
 
 test('CH-06: Mewtwo uses its pokemontcg.io image and no stale local PNG remains on disk', () => {
-  const code = fs.readFileSync(path.join(ROOT_DIR, 'js/data.js'), 'utf8');
+  const code = fs.readFileSync(path.join(ROOT_DIR, 'js/modelos/data.js'), 'utf8');
   assert.ok(code.includes('https://images.pokemontcg.io/sv3pt5/150.png'), 'mewtwo-151 must use the API image');
 
   const files = fs.readdirSync(path.join(ROOT_DIR, 'assets/img/cards'));
@@ -226,7 +226,7 @@ test('CH-06: Mewtwo uses its pokemontcg.io image and no stale local PNG remains 
   assert.ok(!files.includes('mewtwo-holo-rare.png'), 'Directory must NOT contain mewtwo-holo-rare.png');
 });
 
-test('CH-07: Product `mewtwo-151` in `js/data.js` and `js/db/db-client.js` use exact spelling `mewto-holo-rare.png`', () => {
+test('CH-07: Product `mewtwo-151` in `js/modelos/data.js` and `js/db/db-client.js` use exact spelling `mewto-holo-rare.png`', () => {
   const { PRODUCTS } = createSandbox();
   const mewtwo = PRODUCTS.find(p => p.id === 'mewtwo-151');
   assert.ok(mewtwo, 'Product mewtwo-151 must exist in catalog');
@@ -272,14 +272,14 @@ test('CH-08: Codebase scan verifies zero erroneous references to `mewtwo-holo-ra
 
 test('CH-09: All UI views specify `this.onerror=null;` preventing infinite error loops', () => {
   const views = [
-    'js/views/catalog.js',
-    'js/views/pdp.js',
-    'js/views/cart.js',
-    'js/views/home.js',
-    'js/views/search-results.js',
-    'js/views/tracking.js',
-    'js/views/profile.js',
-    'js/app.js'
+    'js/vistas/catalog.js',
+    'js/vistas/pdp.js',
+    'js/vistas/cart.js',
+    'js/vistas/home.js',
+    'js/vistas/search-results.js',
+    'js/vistas/tracking.js',
+    'js/vistas/profile.js',
+    'js/controladores/app.js'
   ];
 
   for (const v of views) {

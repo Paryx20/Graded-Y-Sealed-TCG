@@ -132,20 +132,20 @@ function createE2ESandbox() {
     }
   };
 
-  loadModule('js/data.js', 'PRODUCTS');
+  loadModule('js/modelos/data.js', 'PRODUCTS');
   vm.runInContext('globalThis.APP_CONFIG = APP_CONFIG; globalThis.POKEMON_CARDS_CATALOG_10 = POKEMON_CARDS_CATALOG_10;', context);
   win.APP_CONFIG = context.APP_CONFIG;
   win.setTimeout = setTimeout;
   win.clearTimeout = clearTimeout;
 
-  loadModule('js/state.js', 'Store');
-  loadModule('js/views/home.js', 'HomeView');
-  loadModule('js/views/catalog.js', 'CatalogView');
-  loadModule('js/views/pdp.js', 'PDPView');
-  loadModule('js/views/tracking.js', 'TrackingView');
-  loadModule('js/views/checkout.js', 'CheckoutView');
-  loadModule('js/views/profile.js', 'ProfileView');
-  loadModule('js/app.js', 'app');
+  loadModule('js/modelos/state.js', 'Store');
+  loadModule('js/vistas/home.js', 'HomeView');
+  loadModule('js/vistas/catalog.js', 'CatalogView');
+  loadModule('js/vistas/pdp.js', 'PDPView');
+  loadModule('js/vistas/tracking.js', 'TrackingView');
+  loadModule('js/vistas/checkout.js', 'CheckoutView');
+  loadModule('js/vistas/profile.js', 'ProfileView');
+  loadModule('js/controladores/app.js', 'app');
 
   return {
     context,
@@ -319,59 +319,59 @@ test('TC-T1-R2-05 [R2]: Empty search state suppresses automated timeline progres
 
 // --- Requirement R3: Catalog Image Updates in data.js (5 tests) ---
 
-test('TC-T1-R3-01 [R3]: Product gengar-scarlet-violet specifies its pokemontcg.io image in js/data.js', () => {
-  const dataPath = path.join(ROOT_DIR, 'js/data.js');
+test('TC-T1-R3-01 [R3]: Product gengar-scarlet-violet specifies its pokemontcg.io image in js/modelos/data.js', () => {
+  const dataPath = path.join(ROOT_DIR, 'js/modelos/data.js');
   const code = fs.readFileSync(dataPath, 'utf8');
 
   assert.ok(
     code.includes('https://images.pokemontcg.io/sv3pt5/94.png'),
-    'js/data.js must reference https://images.pokemontcg.io/sv3pt5/94.png'
+    'js/modelos/data.js must reference https://images.pokemontcg.io/sv3pt5/94.png'
   );
   assert.ok(
     !code.includes('img/gengar-vmax.png'),
-    'js/data.js must not reference old placeholder img/gengar-vmax.png'
+    'js/modelos/data.js must not reference old placeholder img/gengar-vmax.png'
   );
 });
 
-test('TC-T1-R3-02 [R3]: Product mewtwo-151 specifies its pokemontcg.io image in js/data.js', () => {
-  const dataPath = path.join(ROOT_DIR, 'js/data.js');
+test('TC-T1-R3-02 [R3]: Product mewtwo-151 specifies its pokemontcg.io image in js/modelos/data.js', () => {
+  const dataPath = path.join(ROOT_DIR, 'js/modelos/data.js');
   const code = fs.readFileSync(dataPath, 'utf8');
 
   assert.ok(
     code.includes('https://images.pokemontcg.io/sv3pt5/150.png'),
-    'js/data.js must reference https://images.pokemontcg.io/sv3pt5/150.png'
+    'js/modelos/data.js must reference https://images.pokemontcg.io/sv3pt5/150.png'
   );
   assert.ok(
     !code.includes('img/mewtwo-base.png'),
-    'js/data.js must not reference old placeholder img/mewtwo-base.png'
+    'js/modelos/data.js must not reference old placeholder img/mewtwo-base.png'
   );
 });
 
-test('TC-T1-R3-03 [R3]: Product mimikyu-paldean specifies its pokemontcg.io image in js/data.js', () => {
-  const dataPath = path.join(ROOT_DIR, 'js/data.js');
+test('TC-T1-R3-03 [R3]: Product mimikyu-paldean specifies its pokemontcg.io image in js/modelos/data.js', () => {
+  const dataPath = path.join(ROOT_DIR, 'js/modelos/data.js');
   const code = fs.readFileSync(dataPath, 'utf8');
 
   assert.ok(
     code.includes('https://images.pokemontcg.io/sv4pt5/160.png'),
-    'js/data.js must reference https://images.pokemontcg.io/sv4pt5/160.png'
+    'js/modelos/data.js must reference https://images.pokemontcg.io/sv4pt5/160.png'
   );
   assert.ok(
     !code.includes('img/umbreon-vmax.png'),
-    'js/data.js must not reference old placeholder img/umbreon-vmax.png'
+    'js/modelos/data.js must not reference old placeholder img/umbreon-vmax.png'
   );
 });
 
-test('TC-T1-R3-04 [R3]: Product booster-box-fossil-1999 specifies assets/img/sealed/booster-box-fossil-1999/perspectiva.webp in js/data.js', () => {
-  const dataPath = path.join(ROOT_DIR, 'js/data.js');
+test('TC-T1-R3-04 [R3]: Product booster-box-fossil-1999 specifies assets/img/sealed/booster-box-fossil-1999/perspectiva.webp in js/modelos/data.js', () => {
+  const dataPath = path.join(ROOT_DIR, 'js/modelos/data.js');
   const code = fs.readFileSync(dataPath, 'utf8');
 
   assert.ok(
     code.includes('assets/img/sealed/booster-box-fossil-1999/perspectiva.webp'),
-    'js/data.js must reference assets/img/sealed/booster-box-fossil-1999/perspectiva.webp'
+    'js/modelos/data.js must reference assets/img/sealed/booster-box-fossil-1999/perspectiva.webp'
   );
   assert.ok(
     !code.includes('assets/img/sealed/team-rocket-box-front.png'),
-    'js/data.js must not reference old placeholder assets/img/sealed/team-rocket-box-front.png'
+    'js/modelos/data.js must not reference old placeholder assets/img/sealed/team-rocket-box-front.png'
   );
 });
 
@@ -410,7 +410,7 @@ test('TC-T1-R4-01 [R4]: Cart removal banner uses natural retail Spanish and clea
 });
 
 test('TC-T1-R4-02 [R4]: Checkout security badges present consumer-friendly reassurance without jargon', () => {
-  const checkoutPath = path.join(ROOT_DIR, 'js/views/checkout.js');
+  const checkoutPath = path.join(ROOT_DIR, 'js/vistas/checkout.js');
   const code = fs.readFileSync(checkoutPath, 'utf8');
 
   assert.ok(
@@ -428,7 +428,7 @@ test('TC-T1-R4-02 [R4]: Checkout security badges present consumer-friendly reass
 });
 
 test('TC-T1-R4-03 [R4]: Cédula validation guides user naturally without exposing Módulo 10 algorithm', () => {
-  const checkoutPath = path.join(ROOT_DIR, 'js/views/checkout.js');
+  const checkoutPath = path.join(ROOT_DIR, 'js/vistas/checkout.js');
   const code = fs.readFileSync(checkoutPath, 'utf8');
 
   assert.ok(
@@ -442,7 +442,7 @@ test('TC-T1-R4-03 [R4]: Cédula validation guides user naturally without exposin
 });
 
 test('TC-T1-R4-04 [R4]: Payment error screen offers empathetic explanation without scary diagnostic headers', () => {
-  const checkoutPath = path.join(ROOT_DIR, 'js/views/checkout.js');
+  const checkoutPath = path.join(ROOT_DIR, 'js/vistas/checkout.js');
   const code = fs.readFileSync(checkoutPath, 'utf8');
 
   assert.ok(
@@ -456,7 +456,7 @@ test('TC-T1-R4-04 [R4]: Payment error screen offers empathetic explanation witho
 });
 
 test('TC-T1-R4-05 [R4]: Tracking stages use friendly collector status copy without forensic or military jargon', () => {
-  const trackingPath = path.join(ROOT_DIR, 'js/views/tracking.js');
+  const trackingPath = path.join(ROOT_DIR, 'js/vistas/tracking.js');
   const code = fs.readFileSync(trackingPath, 'utf8');
 
   assert.ok(
@@ -694,7 +694,7 @@ test('TC-T2-R4-01 [R4 Boundary]: Ecuadorian phone accepts standard mobile and pr
 });
 
 test('TC-T2-R4-02 [R4 Boundary]: In-store pickup instructions remind customer to present ID without harsh command', () => {
-  const trackingPath = path.join(ROOT_DIR, 'js/views/tracking.js');
+  const trackingPath = path.join(ROOT_DIR, 'js/vistas/tracking.js');
   const code = fs.readFileSync(trackingPath, 'utf8');
 
   assert.ok(
@@ -727,7 +727,7 @@ test('TC-T2-R4-04 [R4 Boundary]: Card decline code #DECLINED-SEC-054 offers imme
   assert.equal(declineResult.approved, false);
   assert.equal(declineResult.code, '#DECLINED-SEC-054');
 
-  const checkoutPath = path.join(ROOT_DIR, 'js/views/checkout.js');
+  const checkoutPath = path.join(ROOT_DIR, 'js/vistas/checkout.js');
   const code = fs.readFileSync(checkoutPath, 'utf8');
   assert.ok(
     code.includes('otra tarjeta') || code.includes('método') || code.includes('retiro'),
@@ -736,7 +736,7 @@ test('TC-T2-R4-04 [R4 Boundary]: Card decline code #DECLINED-SEC-054 offers imme
 });
 
 test('TC-T2-R4-05 [R4 Boundary]: Elimination of English untranslated fragments across user alert touchpoints', () => {
-  const checkoutPath = path.join(ROOT_DIR, 'js/views/checkout.js');
+  const checkoutPath = path.join(ROOT_DIR, 'js/vistas/checkout.js');
   const code = fs.readFileSync(checkoutPath, 'utf8');
 
   assert.ok(!code.includes('1-clic'), 'checkout.js must not contain awkward Spanglish "1-clic"');

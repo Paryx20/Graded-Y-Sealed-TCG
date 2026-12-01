@@ -41,7 +41,7 @@ OTRAS VALIDACIONES PARA PROBAR
 [ ] Retiro en tienda + Efectivo        -> Orden reservada, "Pago pendiente" hasta retirarla
 
 
-Las reglas estan en js/validators.js (TEST_CARDS).
+Las reglas estan en js/modelos/validators.js (TEST_CARDS).
 
 
 CUENTA DE PRUEBA (creada en la revisión de la v24)

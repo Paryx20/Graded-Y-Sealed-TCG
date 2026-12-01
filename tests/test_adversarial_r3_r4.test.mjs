@@ -26,18 +26,18 @@ import vm from 'node:vm';
 
 function createAdversarialEnvironment(options = {}) {
   const rootDir = process.cwd();
-  const dataCode = fs.readFileSync(path.join(rootDir, 'js/data.js'), 'utf8');
-  const stateCode = fs.readFileSync(path.join(rootDir, 'js/state.js'), 'utf8');
-  const apiCode = fs.readFileSync(path.join(rootDir, 'js/services/pokemon-api.js'), 'utf8');
-  const homeCode = fs.readFileSync(path.join(rootDir, 'js/views/home.js'), 'utf8');
-  const catalogCode = fs.readFileSync(path.join(rootDir, 'js/views/catalog.js'), 'utf8');
-  const searchCode = fs.readFileSync(path.join(rootDir, 'js/views/search-results.js'), 'utf8');
-  const pdpCode = fs.readFileSync(path.join(rootDir, 'js/views/pdp.js'), 'utf8');
-  const cartCode = fs.readFileSync(path.join(rootDir, 'js/views/cart.js'), 'utf8');
-  const checkoutCode = fs.readFileSync(path.join(rootDir, 'js/views/checkout.js'), 'utf8');
-  const profileCode = fs.readFileSync(path.join(rootDir, 'js/views/profile.js'), 'utf8');
-  const trackingCode = fs.readFileSync(path.join(rootDir, 'js/views/tracking.js'), 'utf8');
-  const appCode = fs.readFileSync(path.join(rootDir, 'js/app.js'), 'utf8');
+  const dataCode = fs.readFileSync(path.join(rootDir, 'js/modelos/data.js'), 'utf8');
+  const stateCode = fs.readFileSync(path.join(rootDir, 'js/modelos/state.js'), 'utf8');
+  const apiCode = fs.readFileSync(path.join(rootDir, 'js/modelos/pokemon-api.js'), 'utf8');
+  const homeCode = fs.readFileSync(path.join(rootDir, 'js/vistas/home.js'), 'utf8');
+  const catalogCode = (fs.readFileSync(path.join(rootDir, 'js/vistas/catalog.js'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'js/controladores/catalogo-controlador.js'), 'utf8') + '\n;[CatalogoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(CatalogView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
+  const searchCode = (fs.readFileSync(path.join(rootDir, 'js/vistas/search-results.js'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'js/controladores/busqueda-controlador.js'), 'utf8') + '\n;[BusquedaControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(SearchResultsView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
+  const pdpCode = (fs.readFileSync(path.join(rootDir, 'js/vistas/pdp.js'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'js/controladores/producto-controlador.js'), 'utf8') + '\n;[ProductoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(PDPView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
+  const cartCode = fs.readFileSync(path.join(rootDir, 'js/vistas/cart.js'), 'utf8');
+  const checkoutCode = (fs.readFileSync(path.join(rootDir, 'js/vistas/checkout.js'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'js/controladores/checkout-controlador.js'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'js/controladores/cuenta-controlador.js'), 'utf8') + '\n;[CheckoutControlador, CuentaControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(CheckoutView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
+  const profileCode = (fs.readFileSync(path.join(rootDir, 'js/vistas/profile.js'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'js/controladores/perfil-controlador.js'), 'utf8') + '\n;[PerfilControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(ProfileView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
+  const trackingCode = (fs.readFileSync(path.join(rootDir, 'js/vistas/tracking.js'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'js/controladores/seguimiento-controlador.js'), 'utf8') + '\n;[SeguimientoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(TrackingView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
+  const appCode = fs.readFileSync(path.join(rootDir, 'js/controladores/app.js'), 'utf8');
 
   const elements = new Map();
 
@@ -230,14 +230,14 @@ test('R3 Adversarial [Suite 1.1]: card-back.png asset exists on disk and has non
 });
 
 test('R3 Adversarial [Suite 1.2]: PokemonAPI codebase contains zero references to nonexistent charizard-base.png', () => {
-  const apiFile = path.join(process.cwd(), 'js/services/pokemon-api.js');
+  const apiFile = path.join(process.cwd(), 'js/modelos/pokemon-api.js');
   const apiContent = fs.readFileSync(apiFile, 'utf8');
   assert.ok(
     !apiContent.includes('charizard-base.png'),
     'PokemonAPI must never reference nonexistent charizard-base.png as image or fallback'
   );
 
-  const searchViewFile = path.join(process.cwd(), 'js/views/search-results.js');
+  const searchViewFile = path.join(process.cwd(), 'js/vistas/search-results.js');
   const searchContent = fs.readFileSync(searchViewFile, 'utf8');
   assert.ok(
     !searchContent.includes('charizard-base.png'),

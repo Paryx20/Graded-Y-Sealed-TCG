@@ -27,3 +27,7 @@ assets/img/sealed/_originales/
 
 # Original del video del hero generado con IA (se sube solo la versión optimizada)
 assets/video/_originales/
+
+# Base local SQLite (se crea sola con npm start)
+base-datos/sqlite/*.sqlite
+base-datos/sqlite/*.sqlite-*

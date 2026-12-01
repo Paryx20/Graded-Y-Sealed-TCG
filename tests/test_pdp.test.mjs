@@ -3,8 +3,8 @@
  * Test Suite: Adaptive Product Detail Page (PDP) & 3D Inspector (Phase 4)
  * File: tests/test_pdp.test.mjs
  * 
- * Production Testing Harness for PDPView (js/views/pdp.js), Store (js/state.js),
- * and APP (js/app.js) using node:vm sandbox.
+ * Production Testing Harness for PDPView (js/vistas/pdp.js), Store (js/modelos/state.js),
+ * and APP (js/controladores/app.js) using node:vm sandbox.
  * Genuine implementation - Zero facade mocks of business logic.
  * ==============================================================================
  */
@@ -17,9 +17,9 @@ import vm from 'node:vm';
 
 function setupPDPRenderer() {
   const rootDir = process.cwd();
-  const dataCode = fs.readFileSync(path.join(rootDir, 'js/data.js'), 'utf8');
-  const stateCode = fs.readFileSync(path.join(rootDir, 'js/state.js'), 'utf8');
-  const pdpCode = fs.readFileSync(path.join(rootDir, 'js/views/pdp.js'), 'utf8');
+  const dataCode = fs.readFileSync(path.join(rootDir, 'js/modelos/data.js'), 'utf8');
+  const stateCode = fs.readFileSync(path.join(rootDir, 'js/modelos/state.js'), 'utf8');
+  const pdpCode = (fs.readFileSync(path.join(rootDir, 'js/vistas/pdp.js'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'js/controladores/producto-controlador.js'), 'utf8') + '\n;[ProductoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(PDPView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
 
   const sceneStyles = {};
   const mockSceneElement = {
@@ -87,9 +87,9 @@ function setupPDPRenderer() {
 
 function setupAppRenderer() {
   const rootDir = process.cwd();
-  const dataCode = fs.readFileSync(path.join(rootDir, 'js/data.js'), 'utf8');
-  const stateCode = fs.readFileSync(path.join(rootDir, 'js/state.js'), 'utf8');
-  const appCode = fs.readFileSync(path.join(rootDir, 'js/app.js'), 'utf8');
+  const dataCode = fs.readFileSync(path.join(rootDir, 'js/modelos/data.js'), 'utf8');
+  const stateCode = fs.readFileSync(path.join(rootDir, 'js/modelos/state.js'), 'utf8');
+  const appCode = fs.readFileSync(path.join(rootDir, 'js/controladores/app.js'), 'utf8');
 
   const docBody = {
     classList: {
@@ -449,9 +449,9 @@ test('Feature 6 [Tier 1]: Adaptive PDP - Single card shows 3D inspector modes & 
 
 test('Requirement R1 [Unit]: PDP Condition Buttons - Exclusive checkmark across sequential condition switches', () => {
   const rootDir = process.cwd();
-  const dataCode = fs.readFileSync(path.join(rootDir, 'js/data.js'), 'utf8');
-  const stateCode = fs.readFileSync(path.join(rootDir, 'js/state.js'), 'utf8');
-  const pdpCode = fs.readFileSync(path.join(rootDir, 'js/views/pdp.js'), 'utf8');
+  const dataCode = fs.readFileSync(path.join(rootDir, 'js/modelos/data.js'), 'utf8');
+  const stateCode = fs.readFileSync(path.join(rootDir, 'js/modelos/state.js'), 'utf8');
+  const pdpCode = (fs.readFileSync(path.join(rootDir, 'js/vistas/pdp.js'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'js/controladores/producto-controlador.js'), 'utf8') + '\n;[ProductoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(PDPView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
 
   // Build simulated DOM nodes supporting Lucide SVG transformation and removal
   class MockNode {

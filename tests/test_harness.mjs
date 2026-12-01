@@ -707,11 +707,35 @@ class MockTable {
  * 7. WORKSPACE SOURCE CODE EVALUATOR
  * -----------------------------------------------------------------------------
  */
+// Las acciones de cada vista viven en su controlador (js/controladores/); se cargan juntos y,
+// para las suites heredadas, también quedan accesibles con el nombre de la vista.
+const CONTROLADORES_DE_VISTA = {
+  'js/vistas/catalog.js': [['catalogo-controlador', 'CatalogoControlador'], 'CatalogView'],
+  'js/vistas/pdp.js': [['producto-controlador', 'ProductoControlador'], 'PDPView'],
+  'js/vistas/checkout.js': [['checkout-controlador', 'CheckoutControlador', 'cuenta-controlador', 'CuentaControlador'], 'CheckoutView'],
+  'js/vistas/profile.js': [['perfil-controlador', 'PerfilControlador'], 'ProfileView'],
+  'js/vistas/tracking.js': [['seguimiento-controlador', 'SeguimientoControlador'], 'TrackingView'],
+  'js/vistas/search-results.js': [['busqueda-controlador', 'BusquedaControlador'], 'SearchResultsView'],
+  'js/vistas/admin.js': [['admin-controlador', 'AdminControlador'], 'AdminView']
+};
+export function controladorDeVista(relativePath) {
+  const entrada = CONTROLADORES_DE_VISTA[relativePath.split(path.sep).join('/')];
+  if (!entrada) return '';
+  const [pares, vista] = entrada;
+  let code = '';
+  const nombres = [];
+  for (let i = 0; i < pares.length; i += 2) {
+    code += '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores', pares[i] + '.js'), 'utf8');
+    nombres.push(pares[i + 1]);
+  }
+  return code + '\n;[' + nombres.join(', ') + '].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(' + vista + ', k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));';
+}
+
 export function loadProjectFile(relativePath, context = {}) {
   const fullPath = path.join(ROOT_DIR, relativePath);
   if (!fs.existsSync(fullPath)) return null;
 
-  const code = fs.readFileSync(fullPath, 'utf8');
+  const code = fs.readFileSync(fullPath, 'utf8') + controladorDeVista(relativePath);
   const sandbox = {
     ...context,
     console,

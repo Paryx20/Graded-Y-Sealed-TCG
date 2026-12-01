@@ -26,17 +26,17 @@ const ajustar = (texto, largo, max) => Math.min(max, largo / (String(texto).leng
 // Recorta el contenido de una cara a su rectángulo
 const recorte = (w, h, cuerpo) => `<svg width="${w}" height="${h}" overflow="hidden">${cuerpo}</svg>`;
 
-function defs(b) {
+const defs = (b) => {
   return `<defs>
   <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${b.c1}"/><stop offset="1" stop-color="${b.c2}"/></linearGradient>
   <linearGradient id="gs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${b.side}"/><stop offset="1" stop-color="${b.c1}"/></linearGradient>
   <linearGradient id="brillo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></linearGradient>
   <radialGradient id="sombra"><stop offset="0" stop-color="#0F172A" stop-opacity=".35"/><stop offset="1" stop-color="#0F172A" stop-opacity="0"/></radialGradient>
 </defs>`;
-}
+};
 
 // Emblema centrado en (cx, cy) con radio r
-function emblema(tipo, cx, cy, r) {
+const emblema = (tipo, cx, cy, r) => {
   const k = '#0F172A';
   const sw = Math.max(2, r * 0.09);
   if (tipo === 'fosil') {
@@ -75,9 +75,9 @@ function emblema(tipo, cx, cy, r) {
   <path d="M${cx - r} ${cy}h${2 * r}" stroke="${k}" stroke-width="${sw}"/>
   <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${k}" stroke-width="${sw}"/>
   <circle cx="${cx}" cy="${cy}" r="${r * 0.28}" fill="#fff" stroke="${k}" stroke-width="${sw}"/>`;
-}
+};
 
-function codigoBarras(x, y, w, h) {
+const codigoBarras = (x, y, w, h) => {
   let out = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff"/>`;
   let cx = x + w * 0.06;
   let i = 0;
@@ -87,12 +87,12 @@ function codigoBarras(x, y, w, h) {
     cx += bw * 2;
   }
   return out;
-}
+};
 
 // --- Caras de la caja, dibujadas en coordenadas locales (0,0)-(ancho,alto)
 
-function caraFrontal(b, w, h) { return recorte(w, h, frontalSinRecorte(b, w, h)); }
-function frontalSinRecorte(b, w, h) {
+const caraFrontal = (b, w, h) => recorte(w, h, frontalSinRecorte(b, w, h));
+const frontalSinRecorte = (b, w, h) => {
   if (w / h > 1.6) return frontalHorizontal(b, w, h);
   const tinta = b.tinta || '#fff';
   const base = Math.min(w, h);
@@ -110,10 +110,10 @@ function frontalSinRecorte(b, w, h) {
   <rect y="${h * 0.9}" width="${w}" height="${h * 0.1}" fill="#0F172A" fill-opacity=".85"/>
   <text x="${w / 2}" y="${h * 0.965}" text-anchor="middle" font-family="${FONT}" font-size="${ajustar(`${b.sobres} sobres • ${b.extra}`, w * 0.9, h * 0.05)}" font-weight="700" fill="#fff">${b.sobres} sobres • ${esc(b.extra)}</text>
   <rect width="${w}" height="${h}" fill="none" stroke="#0F172A" stroke-width="${base * 0.015}"/>`;
-}
+};
 
 // Frente bajo y ancho (cajas tipo display): emblema a la izquierda y títulos a la derecha
-function frontalHorizontal(b, w, h) {
+const frontalHorizontal = (b, w, h) => {
   const tinta = b.tinta || '#fff';
   const cinta = h * 0.16;
   const cx = w * 0.62;
@@ -128,10 +128,10 @@ function frontalHorizontal(b, w, h) {
   <rect y="${h * 0.86}" width="${w}" height="${h * 0.14}" fill="#0F172A" fill-opacity=".85"/>
   <text x="${w / 2}" y="${h * 0.955}" text-anchor="middle" font-family="${FONT}" font-size="${ajustar(`${b.sobres} sobres • ${b.extra}`, w * 0.9, h * 0.08)}" font-weight="700" fill="#fff">${b.sobres} sobres • ${esc(b.extra)}</text>
   <rect width="${w}" height="${h}" fill="none" stroke="#0F172A" stroke-width="${h * 0.02}"/>`;
-}
+};
 
-function caraLateral(b, d, h) { return recorte(d, h, lateralSinRecorte(b, d, h)); }
-function lateralSinRecorte(b, d, h) {
+const caraLateral = (b, d, h) => recorte(d, h, lateralSinRecorte(b, d, h));
+const lateralSinRecorte = (b, d, h) => {
   if (d > h) return lateralHorizontal(b, d, h);
   const base = Math.min(d, h);
   const tinta = b.tinta || '#fff';
@@ -142,10 +142,10 @@ function lateralSinRecorte(b, d, h) {
   <text x="${d / 2}" y="${h * 0.8}" text-anchor="middle" font-family="${FONT}" font-size="${ajustar(`${b.sobres} SOBRES`, d * 0.85, base * 0.12)}" font-weight="900" fill="#fff">${b.sobres} SOBRES</text>
   ${codigoBarras(d * 0.15, h * 0.84, d * 0.7, h * 0.11)}
   <rect width="${d}" height="${h}" fill="none" stroke="#0F172A" stroke-width="${base * 0.02}"/>`;
-}
+};
 
 // Costado más ancho que alto: título horizontal
-function lateralHorizontal(b, d, h) {
+const lateralHorizontal = (b, d, h) => {
   const tinta = b.tinta || '#fff';
   return `<rect width="${d}" height="${h}" fill="url(#gs)"/>
   <rect width="${d}" height="${h}" fill="url(#brillo)"/>
@@ -154,10 +154,10 @@ function lateralHorizontal(b, d, h) {
   <text x="${d * 0.64}" y="${h * 0.58}" text-anchor="middle" font-family="${FONT}" font-size="${ajustar(`${b.sobres} SOBRES`, d * 0.45, h * 0.12)}" font-weight="900" fill="#fff">${b.sobres} SOBRES</text>
   ${codigoBarras(d * 0.3, h * 0.72, d * 0.4, h * 0.18)}
   <rect width="${d}" height="${h}" fill="none" stroke="#0F172A" stroke-width="${h * 0.02}"/>`;
-}
+};
 
-function caraSuperior(b, w, d) { return recorte(w, d, superiorSinRecorte(b, w, d)); }
-function superiorSinRecorte(b, w, d) {
+const caraSuperior = (b, w, d) => recorte(w, d, superiorSinRecorte(b, w, d));
+const superiorSinRecorte = (b, w, d) => {
   const base = Math.min(w, d);
   const tinta = b.tinta || '#fff';
   return `<rect width="${w}" height="${d}" fill="url(#g)"/>
@@ -167,14 +167,14 @@ function superiorSinRecorte(b, w, d) {
   <text x="${w * 0.6}" y="${d * 0.47 + base * 0.15}" text-anchor="middle" font-family="${FONT}" font-size="${ajustar(b.titulo[1], w * 0.5, base * 0.14)}" font-weight="900" fill="${tinta}" stroke="#0F172A" stroke-width=".7">${esc(b.titulo[1])}</text>
   <text x="${w * 0.6}" y="${d * 0.88}" text-anchor="middle" font-family="${FONT}" font-size="${base * 0.07}" font-weight="900" fill="#0F172A">▲ ESTE LADO ARRIBA ▲</text>
   <rect width="${w}" height="${d}" fill="none" stroke="#0F172A" stroke-width="${base * 0.02}"/>`;
-}
+};
 
 // --- Vistas completas (lienzo 800 x 800)
 
 const LIENZO = 800;
 const svg = (b, cuerpo) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${LIENZO} ${LIENZO}">\n${defs(b)}\n${cuerpo}\n</svg>\n`;
 
-function centrada(b, w, h, cara) {
+const centrada = (b, w, h, cara) => {
   const s = Math.min(620 / w, 620 / h);
   const x = (LIENZO - w * s) / 2;
   const y = (LIENZO - h * s) / 2 - 20;
@@ -182,9 +182,9 @@ function centrada(b, w, h, cara) {
 <g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(3)})">
   ${cara}
 </g>`);
-}
+};
 
-function perspectiva(b) {
+const perspectiva = (b) => {
   const a = 0.62, k = 0.36; // proyección de la profundidad
   const totalW = b.w + b.d * a;
   const totalH = b.h + b.d * k;
@@ -199,7 +199,7 @@ ${caraEn([s, 0, -a * s, k * s, x0 + D * a, y0 - D * k], `<rect width="${b.w}" he
 ${caraEn([a * s, -k * s, 0, s, x0 + W, y0], caraLateral(b, b.d, b.h))}
 ${caraEn([a * s, -k * s, 0, s, x0 + W, y0], `<rect width="${b.d}" height="${b.h}" fill="#000" fill-opacity=".18"/>`)}
 ${caraEn([s, 0, 0, s, x0, y0], caraFrontal(b, b.w, b.h))}`);
-}
+};
 
 BOXES.forEach(b => {
   const dir = path.join(ROOT, 'img/sealed', b.id);

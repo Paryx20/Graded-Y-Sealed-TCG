@@ -161,24 +161,24 @@ function createChallengerSandbox() {
   vm.createContext(sandbox);
 
   // Load production files
-  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'js/data.js'), 'utf8') + '\n; globalThis.APP_CONFIG = APP_CONFIG; globalThis.PRODUCTS = PRODUCTS;', sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'js/modelos/data.js'), 'utf8') + '\n; globalThis.APP_CONFIG = APP_CONFIG; globalThis.PRODUCTS = PRODUCTS;', sandbox);
   win.APP_CONFIG = sandbox.APP_CONFIG;
   win.PRODUCTS = sandbox.PRODUCTS;
 
-  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'js/state.js'), 'utf8') + '\n; globalThis.Store = Store;', sandbox);
-  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'js/services/pokemon-api.js'), 'utf8') + '\n; globalThis.PokemonAPI = PokemonAPI;', sandbox);
-  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'js/views/search-results.js'), 'utf8') + '\n; globalThis.SearchResultsView = SearchResultsView;', sandbox);
-  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'js/views/pdp.js'), 'utf8') + '\n; globalThis.PDPView = PDPView;', sandbox);
-  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'js/views/tracking.js'), 'utf8') + '\n; globalThis.TrackingView = TrackingView;', sandbox);
-  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'js/views/profile.js'), 'utf8') + '\n; globalThis.ProfileView = ProfileView;', sandbox);
-  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'js/views/checkout.js'), 'utf8') + '\n; globalThis.CheckoutView = CheckoutView;', sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'js/modelos/state.js'), 'utf8') + '\n; globalThis.Store = Store;', sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'js/modelos/pokemon-api.js'), 'utf8') + '\n; globalThis.PokemonAPI = PokemonAPI;', sandbox);
+  vm.runInContext((fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/search-results.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/busqueda-controlador.js'), 'utf8') + '\n;[BusquedaControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(SearchResultsView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));') + '\n; globalThis.SearchResultsView = SearchResultsView;', sandbox);
+  vm.runInContext((fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/pdp.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/producto-controlador.js'), 'utf8') + '\n;[ProductoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(PDPView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));') + '\n; globalThis.PDPView = PDPView;', sandbox);
+  vm.runInContext((fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/tracking.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/seguimiento-controlador.js'), 'utf8') + '\n;[SeguimientoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(TrackingView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));') + '\n; globalThis.TrackingView = TrackingView;', sandbox);
+  vm.runInContext((fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/profile.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/perfil-controlador.js'), 'utf8') + '\n;[PerfilControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(ProfileView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));') + '\n; globalThis.ProfileView = ProfileView;', sandbox);
+  vm.runInContext((fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/checkout.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/checkout-controlador.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/cuenta-controlador.js'), 'utf8') + '\n;[CheckoutControlador, CuentaControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(CheckoutView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));') + '\n; globalThis.CheckoutView = CheckoutView;', sandbox);
 
   sandbox.HomeView = { render: () => '<div id="home-view">Home</div>' };
   sandbox.CatalogView = { render: () => '<div id="catalog-view">Catalog</div>' };
   sandbox.CartView = { render: () => '<div id="cart-view">Cart</div>' };
   win.HomeView = sandbox.HomeView;
 
-  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'js/app.js'), 'utf8') + '\n; globalThis.app = app;', sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/app.js'), 'utf8') + '\n; globalThis.app = app;', sandbox);
 
   return {
     sandbox,

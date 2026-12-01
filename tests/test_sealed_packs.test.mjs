@@ -23,7 +23,7 @@ const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 function loadProducts() {
   const sandbox = { console, window: undefined, module: undefined };
   vm.createContext(sandbox);
-  vm.runInContext(read('js/data.js'), sandbox);
+  vm.runInContext(read('js/modelos/data.js'), sandbox);
   vm.runInContext('globalThis.__out = PRODUCTS;', sandbox);
   return sandbox.__out;
 }
@@ -59,7 +59,7 @@ test('Cada sobre tiene su foto WebP ligera en disco', () => {
   }
 });
 
-// Booster Box con fotos de producto generadas con IA (docs/prompts-gemini-booster-box.md)
+// Booster Box con fotos de producto
 const BOX_DIRS = {
   'booster-box-fossil-1999': 'booster-box-fossil-1999',
   'booster-box-base-1999': 'booster-box-base-1999',

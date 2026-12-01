@@ -20,9 +20,9 @@ import path from 'node:path';
 import vm from 'node:vm';
 
 const ROOT_DIR = process.cwd();
-const dataCode = fs.readFileSync(path.join(ROOT_DIR, 'js/data.js'), 'utf8');
-const stateCode = fs.readFileSync(path.join(ROOT_DIR, 'js/state.js'), 'utf8');
-const pdpCode = fs.readFileSync(path.join(ROOT_DIR, 'js/views/pdp.js'), 'utf8');
+const dataCode = fs.readFileSync(path.join(ROOT_DIR, 'js/modelos/data.js'), 'utf8');
+const stateCode = fs.readFileSync(path.join(ROOT_DIR, 'js/modelos/state.js'), 'utf8');
+const pdpCode = (fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/pdp.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/producto-controlador.js'), 'utf8') + '\n;[ProductoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(PDPView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
 const stylesCss = fs.readFileSync(path.join(ROOT_DIR, 'css/styles.css'), 'utf8');
 
 /**

@@ -272,11 +272,11 @@ function createTestSandbox() {
   vm.createContext(context);
 
   // Load production files
-  vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/data.js'), 'utf8') + '\n; globalThis.PRODUCTS = PRODUCTS; globalThis.APP_CONFIG = APP_CONFIG;', context);
-  vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/state.js'), 'utf8') + '\n; globalThis.Store = Store;', context);
-  vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/views/cart.js'), 'utf8') + '\n; globalThis.CartView = CartView;', context);
-  vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/views/checkout.js'), 'utf8') + '\n; globalThis.CheckoutView = CheckoutView;', context);
-  vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/app.js'), 'utf8') + '\n; globalThis.app = app;', context);
+  vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/modelos/data.js'), 'utf8') + '\n; globalThis.PRODUCTS = PRODUCTS; globalThis.APP_CONFIG = APP_CONFIG;', context);
+  vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/modelos/state.js'), 'utf8') + '\n; globalThis.Store = Store;', context);
+  vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/vistas/cart.js'), 'utf8') + '\n; globalThis.CartView = CartView;', context);
+  vm.runInContext((fs.readFileSync(path.join(rootDir, 'js/vistas/checkout.js'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'js/controladores/checkout-controlador.js'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'js/controladores/cuenta-controlador.js'), 'utf8') + '\n;[CheckoutControlador, CuentaControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(CheckoutView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));') + '\n; globalThis.CheckoutView = CheckoutView;', context);
+  vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/controladores/app.js'), 'utf8') + '\n; globalThis.app = app;', context);
 
   return {
     context,

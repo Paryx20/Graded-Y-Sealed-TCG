@@ -33,7 +33,7 @@
  *   6. R6: Supabase Architecture & 10 Pokémon Cards Catalog at Real-Market Prices
  *      - schema.sql defines all 12 relational business entities, composite PK (numero_orden, sku, grado),
  *        foreign keys, B-Tree indexes, and Row Level Security (RLS) policies
- *      - js/db/supabase-config.js exports isConfigured() and getClient() with graceful offline handling
+ *      - js/configuracion/supabase-config.js exports isConfigured() and getClient() with graceful offline handling
  *      - index.html includes Supabase v2 CDN and supabase-config.js
  *      - js/db/db-client.js provides transparent hybrid failover to Dexie and LocalStorageFallbackDB
  *      - 10 Pokémon cards strictly bounded between $5.00 and $80.00 USD across all grades
@@ -143,28 +143,28 @@ function createTestRuntime() {
   const context = vm.createContext(sandbox);
 
   // Load modules
-  const dataCode = fs.readFileSync(path.join(ROOT_DIR, 'js/data.js'), 'utf8');
+  const dataCode = fs.readFileSync(path.join(ROOT_DIR, 'js/modelos/data.js'), 'utf8');
   vm.runInContext(dataCode + '\n; globalThis.APP_CONFIG = APP_CONFIG; globalThis.PRODUCTS = PRODUCTS; globalThis.POKEMON_CARDS_CATALOG_10 = POKEMON_CARDS_CATALOG_10; globalThis.LEGACY_FIXTURE_PRODUCTS = LEGACY_FIXTURE_PRODUCTS;', context);
 
-  const stateCode = fs.readFileSync(path.join(ROOT_DIR, 'js/state.js'), 'utf8');
+  const stateCode = fs.readFileSync(path.join(ROOT_DIR, 'js/modelos/state.js'), 'utf8');
   vm.runInContext(stateCode + '\n; globalThis.Store = Store;', context);
 
-  const homeCode = fs.readFileSync(path.join(ROOT_DIR, 'js/views/home.js'), 'utf8');
+  const homeCode = fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/home.js'), 'utf8');
   vm.runInContext(homeCode + '\n; globalThis.HomeView = HomeView;', context);
 
-  const trackingCode = fs.readFileSync(path.join(ROOT_DIR, 'js/views/tracking.js'), 'utf8');
+  const trackingCode = (fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/tracking.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/seguimiento-controlador.js'), 'utf8') + '\n;[SeguimientoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(TrackingView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
   vm.runInContext(trackingCode + '\n; globalThis.TrackingView = TrackingView;', context);
 
-  const checkoutCode = fs.readFileSync(path.join(ROOT_DIR, 'js/views/checkout.js'), 'utf8');
+  const checkoutCode = (fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/checkout.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/checkout-controlador.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/cuenta-controlador.js'), 'utf8') + '\n;[CheckoutControlador, CuentaControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(CheckoutView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
   vm.runInContext(checkoutCode + '\n; globalThis.CheckoutView = CheckoutView;', context);
 
-  const catalogCode = fs.readFileSync(path.join(ROOT_DIR, 'js/views/catalog.js'), 'utf8');
+  const catalogCode = (fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/catalog.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/catalogo-controlador.js'), 'utf8') + '\n;[CatalogoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(CatalogView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
   vm.runInContext(catalogCode + '\n; globalThis.CatalogView = CatalogView;', context);
 
-  const pdpCode = fs.readFileSync(path.join(ROOT_DIR, 'js/views/pdp.js'), 'utf8');
+  const pdpCode = (fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/pdp.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/producto-controlador.js'), 'utf8') + '\n;[ProductoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(PDPView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
   vm.runInContext(pdpCode + '\n; globalThis.PDPView = PDPView;', context);
 
-  const appCode = fs.readFileSync(path.join(ROOT_DIR, 'js/app.js'), 'utf8');
+  const appCode = fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/app.js'), 'utf8');
   vm.runInContext(appCode + '\n; globalThis.app = app;', context);
 
   return { context, sandbox, elements };
@@ -436,7 +436,7 @@ test('R5 Category Drawer [5.2]: Renders distinct badges for PSA, Raw, and Sealed
 // ==============================================================================
 
 test('R6 Supabase [6.1]: schema.sql defines all 12 business entities with composite PK and foreign keys', () => {
-  const sql = fs.readFileSync(path.join(ROOT_DIR, 'js/db/schema.sql'), 'utf8');
+  const sql = fs.readFileSync(path.join(ROOT_DIR, 'base-datos/supabase/schema.sql'), 'utf8');
 
   const expectedTables = [
     'usuarios',
@@ -466,7 +466,7 @@ test('R6 Supabase [6.1]: schema.sql defines all 12 business entities with compos
 });
 
 test('R6 Supabase [6.2]: schema.sql enables RLS on all 12 tables and defines public policies', () => {
-  const sql = fs.readFileSync(path.join(ROOT_DIR, 'js/db/schema.sql'), 'utf8');
+  const sql = fs.readFileSync(path.join(ROOT_DIR, 'base-datos/supabase/schema.sql'), 'utf8');
 
   const expectedTables = [
     'usuarios',
@@ -492,10 +492,10 @@ test('R6 Supabase [6.2]: schema.sql enables RLS on all 12 tables and defines pub
 });
 
 test('R6 Supabase [6.3]: supabase-config.js exports isConfigured() and getClient()', () => {
-  const config = fs.readFileSync(path.join(ROOT_DIR, 'js/db/supabase-config.js'), 'utf8');
+  const config = fs.readFileSync(path.join(ROOT_DIR, 'js/configuracion/supabase-config.js'), 'utf8');
 
-  assert.ok(config.includes('isConfigured: function'), 'supabase-config.js must export isConfigured()');
-  assert.ok(config.includes('getClient: function'), 'supabase-config.js must export getClient()');
+  assert.ok(/isConfigured(: function)?\s*\(/.test(config), 'supabase-config.js must export isConfigured()');
+  assert.ok(/getClient(: function)?\s*\(/.test(config), 'supabase-config.js must export getClient()');
   assert.ok(config.includes('SUPABASE_CONFIG'), 'supabase-config.js must export SUPABASE_CONFIG');
 });
 
@@ -503,7 +503,7 @@ test('R6 Supabase [6.4]: index.html includes Supabase v2 CDN and supabase-config
   const html = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
 
   assert.ok(html.includes('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'), 'index.html must load @supabase/supabase-js@2 CDN');
-  assert.ok(html.includes('src="js/db/supabase-config.js"'), 'index.html must load js/db/supabase-config.js');
+  assert.ok(html.includes('src="js/configuracion/supabase-config.js"'), 'index.html must load js/configuracion/supabase-config.js');
 });
 
 test('R6 Hybrid DB [6.5]: db-client.js provides transparent failover to Dexie/LocalStorage', () => {

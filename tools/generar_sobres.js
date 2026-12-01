@@ -2,9 +2,9 @@
  * Genera ilustraciones SVG provisionales de los sobres (booster packs) que todavía
  * no tienen foto: assets/img/packs/<id>-frontal.svg
  *
- * Cuando tengas la foto generada con Gemini, guárdala como assets/img/packs/_originales/<id>-frontal.png,
+ * Cuando tengas la foto del sobre, guárdala como assets/img/packs/_originales/<id>-frontal.png,
  * conviértela con `python tools/optimizar_sobres.py assets/img/packs/_originales` y quita
- * `fotoProvisional: true` del sobre en js/data.js. Ver docs/prompts-sobres.md.
+ * `fotoProvisional: true` del sobre en js/modelos/data.js.
  *
  * Uso (desde la raíz del proyecto):  node tools/generar_sobres.js
  */
@@ -13,7 +13,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 global.window = global;
-eval(fs.readFileSync(path.join(ROOT, 'js/data.js'), 'utf8') + ';global.__PRODUCTS = PRODUCTS;');
+eval(fs.readFileSync(path.join(ROOT, 'js/modelos/data.js'), 'utf8') + ';global.__PRODUCTS = PRODUCTS;');
 
 // Color principal y de acento de cada expansión (colores planos, sin logos oficiales)
 const COLORS = {
@@ -29,7 +29,7 @@ const COLORS = {
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-function svg(pack, [main, accent]) {
+const svg = (pack, [main, accent]) => {
   const name = pack.nombre.replace(/^Booster Pack /, '');
   const year = (pack.set.match(/(19|20)\d{2}/) || [''])[0];
   const cards = (pack.detalles_sellados && pack.detalles_sellados.packs) || '1 Sobre de 10 Cartas';
@@ -51,7 +51,7 @@ function svg(pack, [main, accent]) {
   <text x="400" y="1100" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="24" fill="#64748B">Imagen ilustrativa</text>
 </svg>
 `;
-}
+};
 
 const packs = global.__PRODUCTS.filter(p => p.esSobre && /\.svg$/.test(p.imagenLocal) && p.imagenLocal !== p.imagenFallbackUrl);
 packs.forEach(pack => {

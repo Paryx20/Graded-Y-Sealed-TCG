@@ -30,9 +30,9 @@ import vm from 'node:vm';
 
 function createAdversarialEnvironment() {
   const rootDir = process.cwd();
-  const dataCode = fs.readFileSync(path.join(rootDir, 'js/data.js'), 'utf8');
-  const stateCode = fs.readFileSync(path.join(rootDir, 'js/state.js'), 'utf8');
-  const pdpCode = fs.readFileSync(path.join(rootDir, 'js/views/pdp.js'), 'utf8');
+  const dataCode = fs.readFileSync(path.join(rootDir, 'js/modelos/data.js'), 'utf8');
+  const stateCode = fs.readFileSync(path.join(rootDir, 'js/modelos/state.js'), 'utf8');
+  const pdpCode = (fs.readFileSync(path.join(rootDir, 'js/vistas/pdp.js'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'js/controladores/producto-controlador.js'), 'utf8') + '\n;[ProductoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(PDPView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
 
   const listeners = new Map();
   const sceneStyles = {};

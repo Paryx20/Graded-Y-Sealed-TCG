@@ -397,9 +397,9 @@ test('Feature 24 [Tier 2 Boundary]: Tracking Deep Link - Missing order falls bac
 
 function createTrackingTestEnvironment() {
   const rootDir = process.cwd();
-  const dataCode = fs.readFileSync(path.join(rootDir, 'js/data.js'), 'utf8');
-  const stateCode = fs.readFileSync(path.join(rootDir, 'js/state.js'), 'utf8');
-  const trackingCode = fs.readFileSync(path.join(rootDir, 'js/views/tracking.js'), 'utf8');
+  const dataCode = fs.readFileSync(path.join(rootDir, 'js/modelos/data.js'), 'utf8');
+  const stateCode = fs.readFileSync(path.join(rootDir, 'js/modelos/state.js'), 'utf8');
+  const trackingCode = (fs.readFileSync(path.join(rootDir, 'js/vistas/tracking.js'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'js/controladores/seguimiento-controlador.js'), 'utf8') + '\n;[SeguimientoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(TrackingView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
 
   const sandbox = {
     console,

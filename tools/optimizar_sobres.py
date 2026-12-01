@@ -1,5 +1,5 @@
 """
-Convierte las fotos de sobres generadas con Gemini en WebP optimizados y uniformes.
+Convierte las fotos de los sobres en WebP optimizados y uniformes.
 
 Detecta el sobre sobre el fondo, encuadra una ventana 2:3 centrada en él para que
 ocupe siempre el mismo alto (si hace falta, extiende el fondo con su propio color)

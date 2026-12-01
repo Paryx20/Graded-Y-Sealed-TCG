@@ -8,7 +8,7 @@ La pagina web lee esa tabla cada vez que se abre, asi que cualquier cambio
 se ve al recargar la pagina (F5). No hay que tocar el codigo.
 
 La base de datos es la que manda: con conexion, la tienda muestra el precio y
-el stock de Supabase. Los precios de js/data.js solo se usan sin conexion.
+el stock de Supabase. Los precios de js/modelos/data.js solo se usan sin conexion.
 Si un grado tiene stock 0, desaparece de su categoria en el catalogo (Slabs
 PSA, Raw o Sellados); si no queda stock en ningun grado, el producto deja de
 aparecer.
@@ -25,7 +25,7 @@ funciona si esa cuenta tiene el rol ADMIN. Desde ahi puedes:
 La sesion del panel caduca a las 8 horas.
 
 Preparacion (una sola vez), en el SQL Editor de Supabase:
-  a) Ejecuta el archivo js/db/admin_rpc.sql completo.
+  a) Ejecuta el archivo base-datos/supabase/admin_rpc.sql completo.
   b) Da el rol de administrador a tu cuenta (cambia el correo):
          update usuarios set rol = 'ADMIN' where email = 'tu-correo@ejemplo.com';
   c) Comprueba que solo tu cuenta es administradora:
@@ -95,11 +95,11 @@ Un producto nuevo necesita datos en la web (nombre, fotos, descripcion) y
 en la base (precio y stock). Si solo esta en la web, la pagina lo oculta.
 
   a) Pon sus fotos en assets/img/sealed/<codigo>/ (o assets/img/cards/ si es carta).
-  b) Copia un producto parecido en js/data.js y cambia sus datos
+  b) Copia un producto parecido en js/modelos/data.js y cambia sus datos
      (id, nombre, set, precios, imagenLocal...). El "id" es el codigo (sku).
   c) En la terminal, desde la carpeta del proyecto:
          node tools/generar_seed.js
-     Esto actualiza js/db/seed_catalogo.sql con el producto nuevo.
+     Esto actualiza base-datos/supabase/seed_catalogo.sql con el producto nuevo.
      Ojo: el seed lleva los precios de data.js y un stock inicial fijo. No lo
      ejecutes entero sobre una base que ya tiene datos: pisaria lo que cambiaste
      en el panel. Solo sirve completo para crear la base desde cero.

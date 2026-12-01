@@ -11,34 +11,38 @@ pero debe verse y funcionar como un e-commerce profesional real. Textos de la in
 ## Comandos
 
 ```bash
-python -m http.server 5500                      # servidor local (config "web" en .claude/launch.json); file:// no funciona
+python -m http.server 5500                      # servidor estático, base Supabase (config "web" en .claude/launch.json); file:// no funciona
+npm install && npm start                        # servidor Express en :3000, base SQLite (config "express")
+npm run reiniciar-base                          # recrea base-datos/sqlite/tienda.sqlite con el catálogo inicial
+npm run crear-admin -- correo                   # rol ADMIN en la base SQLite
 node --test tests/*.test.mjs                    # todos los tests (Node 18+)
 node --test tests/test_pdp.test.mjs             # un solo archivo
 node --test --test-name-pattern="PSA" tests/test_pdp.test.mjs   # tests por nombre
-node tools/generar_seed.js                      # regenera js/db/seed_catalogo.sql desde js/data.js
-node tools/generar_seed.js --solo id1,id2 --salida js/db/seed-x.sql   # solo esos productos, con on conflict do nothing
+node tools/generar_seed.js                      # regenera base-datos/supabase/seed_catalogo.sql desde js/modelos/data.js
+node tools/generar_seed.js --solo id1,id2 --salida base-datos/supabase/seed-x.sql   # solo esos productos, con on conflict do nothing
 node tools/generar_cajas.js                     # regenera los SVG de las cajas en assets/img/sealed/<id>/
 node tools/generar_sobres.js                    # SVG provisionales de los sobres con fotoProvisional: true
-python tools/optimizar_sobres.py assets/img/packs/_originales   # fotos de Gemini -> WebP 800x1200 en assets/img/packs/
+python tools/optimizar_sobres.py assets/img/packs/_originales   # fotos de sobres -> WebP 800x1200 en assets/img/packs/
 ```
 
 No hay build, bundler ni linter: Tailwind, Lucide y `@supabase/supabase-js` se cargan por CDN.
+Dependencias npm (solo servidor): `express` y `bcryptjs`. SQLite es `node:sqlite` (Node 22.13+), sin compilar nada.
 
 Base de datos desde cero (editor SQL de Supabase), en este orden:
-`js/db/schema.sql` → `js/db/funciones_rpc.sql` → `js/db/admin_rpc.sql` → `js/db/seed_catalogo.sql`.
-Sobre la BD que ya existía (v23) se aplicaron el 2026-11-06 `js/db/migracion-v24.sql` (cancelaciones, contraseñas,
-seguimiento) y `js/db/seed-sobres-v24.sql` (8 sobres + 5 cartas). Los sobres tienen 5 unidades de stock.
+`base-datos/supabase/schema.sql` → `base-datos/supabase/funciones_rpc.sql` → `base-datos/supabase/admin_rpc.sql` → `base-datos/supabase/seed_catalogo.sql`.
+Sobre la BD que ya existía (v23) se aplicaron el 2026-11-06 `base-datos/supabase/migracion-v24.sql` (cancelaciones, contraseñas,
+seguimiento) y `base-datos/supabase/seed-sobres-v24.sql` (8 sobres + 5 cartas). Los sobres tienen 5 unidades de stock.
 
 ## Estado de los tests
 
-Hoy pasan 399 de 539. Los 140 fallos están en suites heredadas que prueban funciones ya descartadas
+Hoy pasan 406 de 546. Los 140 fallos están en suites heredadas que prueban funciones ya descartadas
 (Google Sign-In/GIS, `decodeJwtResponse`, rutas hash `#tracking`, persistencia Dexie, sesión simulada,
 y la compra de cartas de la API con precio estimado):
 `challenger_*`, `e2e_requirements_*`, `test_production_*`, `test_reviewer_*`, `test_adversarial_*`, entre otras.
 Un cambio no debe aumentar el número de fallos ni romper las suites que hoy están en verde
 (`test_pdp_3d_drag`, `test_keyboard_nav`, `test_catalog_stock`, `test_admin`, `test_catalogo_ampliado`,
 `test_card_images`, `test_sealed_packs`, `test_condition_pricing`, `test_validations`, `test_cart_toast`,
-`test_e2e_suite`, …).
+`test_e2e_suite`, `test_servidor_sqlite`, …).
 Antes de borrar o reescribir una suite heredada, consultar al usuario.
 
 `tests/test_harness.mjs` no usa navegador: `createMockEnvironment()` simula DOM/localStorage y
@@ -50,7 +54,7 @@ mantener esos selectores.
 
 **Multipágina con renderizado por JS.** Cada sección es un HTML propio (`index.html` en la raíz y el resto
 en `pages/`), pero todos tienen la misma estructura: navbar y footer estáticos, `<body data-page="…">` y un
-`<main id="app-view">` vacío. Al cargar, `app.handleRoute()` (`js/app.js`) lee `data-page` y los parámetros
+`<main id="app-view">` vacío. Al cargar, `app.handleRoute()` (`js/controladores/app.js`) lee `data-page` y los parámetros
 de la URL (`?id=`, `?cat=`, `?era=`, `?set=`, `?page=`, `?q=`, `?order=`, `?tab=`), los vuelca en `Store.data` y
 `app.renderCurrentView()` inyecta el HTML de la vista (`HomeView.render()`, `CatalogView.render()`,
 `PDPView.render()`…) y luego llama a su `afterRender()`. Cada interacción que cambia el estado vuelve a
@@ -60,26 +64,50 @@ renderizar la vista (se guarda y restaura el foco con `getFocusKey/restoreFocus`
   está en `app.PAGES`. Los nombres de ruta internos (`home`, `catalog`, `pdp`, `cart`, `checkout`,
   `confirmation`, `error`, `auth`, `profile`, `tracking`, `search-results`, `guide`) son los valores de `data-page`.
 - **Todos los HTML de `pages/` tienen `<base href="../">`**: las rutas se escriben siempre relativas a la raíz
-  (`js/app.js`, `pages/catalogo.html`, `assets/…`), nunca con `../`.
+  (`js/controladores/app.js`, `pages/catalogo.html`, `assets/…`), nunca con `../`.
+- Carpetas MVC del frontend (en español): `js/configuracion/` (supabase-config, entorno), `js/modelos/` (data, state,
+  validators, local-api, supabase-api, pokemon-api), `js/vistas/` (solo render y efectos visuales: visor 3D, brillo,
+  animaciones) y `js/controladores/`: `app.js` (controlador frontal) + un controlador por página con funciones flecha
+  (`CatalogoControlador`, `ProductoControlador`, `CheckoutControlador`, `CuentaControlador`, `PerfilControlador`,
+  `SeguimientoControlador`, `BusquedaControlador`, `AdminControlador`). Los `onclick` de las plantillas llaman al
+  controlador (`ProductoControlador.addToCart()`); tras `afterRender()`, `app.enlazarControlador(view)` llama a su
+  `enlazar()` si existe (`app.CONTROLADORES`). Una acción nueva del usuario va en el controlador, no en la vista.
 - Hoy cada HTML carga el mismo conjunto completo de scripts (porque `renderCurrentView` referencia todas las
-  vistas). El orden importa: config Supabase → `supabase-api.js` → `data.js` → `state.js` → `validators.js` →
-  `services/pokemon-api.js` → `views/*.js` → `app.js` (último).
+  vistas). El orden importa: `configuracion/supabase-config.js` → `configuracion/entorno.js` → `modelos/local-api.js` →
+  `modelos/supabase-api.js` → `modelos/data.js` → `modelos/state.js` → `modelos/validators.js` →
+  `modelos/pokemon-api.js` → `vistas/*.js` → `controladores/*-controlador.js` → `controladores/app.js` (último).
+  `admin.html` carga `vistas/admin.js` + `controladores/admin-controlador.js` (que arranca el panel).
+- Tests y controladores: las suites cargan la vista y su controlador juntos (`controladorDeVista()` en
+  `tests/test_harness.mjs` y lecturas concatenadas en cada suite) y exponen las acciones también con el nombre de la
+  vista (`PDPView.addToCart` → `ProductoControlador.addToCart`) mediante accesores compartidos. Al mover una acción
+  de una vista a su controlador no hace falta tocar las llamadas de los tests.
+- Funciones flecha en todo el código; los métodos de objetos que usan `this` se dejan como `metodo() {}`.
 - Cada HTML tiene una meta `Content-Security-Policy`: un dominio externo nuevo (CDN, API, imágenes) debe
   añadirse en los 12 HTML (11 de la tienda + `pages/guia.html`; `admin.html` aparte).
 
-**Estado.** `js/state.js` define `Store` (`Store.data.currentUser`, `cart`, `catalogFilters`, `favorites`,
+**Estado.** `js/modelos/state.js` define `Store` (`Store.data.currentUser`, `cart`, `catalogFilters`, `favorites`,
 `orders`…). La sesión se guarda en localStorage (`gstcg_user`) y una sesión sin `token` se descarta.
 
-**Datos y backend.** Todo acceso a Supabase pasa por `SupabaseAPI` (`js/db/supabase-api.js`); las vistas no
+**Dos bases de datos.** `js/configuracion/entorno.js` (estático) fija `window.ENTORNO.baseDatos = 'supabase'`; el servidor
+Express responde esa misma ruta con `'sqlite'`. `SupabaseAPI.client()` devuelve entonces `LocalAPI.cliente()`
+(`js/modelos/local-api.js`), que imita `{ data, error }` de supabase-js contra `POST api/rpc/:accion` y
+`GET api/catalogo`. Así vistas y `Store` no cambian. Servidor en `servidor/` (Express, MVC, arranca en `servidor/servidor.js`):
+`rutas/api.js` → `controladores/*-controlador.js` (mapean los `p_…` de cada RPC) → `modelos/*-modelo.js`
+(replican en JS las funciones de `base-datos/supabase/*.sql` con los mismos códigos de error). La base
+`base-datos/sqlite/tienda.sqlite` (gitignored) se crea sola desde `base-datos/sqlite/schema.sql` + `generarSeed()`
+de `servidor/base-datos/semilla.js` (`tools/generar_seed.js` es solo la línea de comandos). Un cambio en una RPC de Supabase debe replicarse en el modelo del servidor.
+Express solo publica `index.html`, `favicon.ico`, `pages/`, `js/`, `css/` y `assets/`.
+
+**Datos y backend.** Todo acceso a datos pasa por `SupabaseAPI` (`js/modelos/supabase-api.js`); las vistas no
 llaman a Supabase directamente. Las tablas no son legibles desde el navegador: todo va por funciones RPC
-definidas en `js/db/funciones_rpc.sql` (registro/login con bcrypt en el servidor, órdenes, tracking, catálogo).
+definidas en `base-datos/supabase/funciones_rpc.sql` (registro/login con bcrypt en el servidor, órdenes, tracking, catálogo).
 Es decir, el login **no** usa Supabase Auth sino RPC propias que devuelven un token. Los errores de la BD llegan
 como códigos (`EMAIL_EXISTE`, `SIN_STOCK`, `PRECIO_CAMBIO`…) que `SupabaseAPI.ERRORS` traduce a español.
 Si no hay conexión, `app.showOfflineNotice()` avisa y la web sigue con el catálogo local. No existe
-`db-client.js` ni Dexie (aunque `docs/PROJECT.md` y el harness los mencionen).
-Solo la publishable/anon key va en `js/db/supabase-config.js`; nunca la service_role.
+`db-client.js` ni Dexie (aunque el harness y algunas suites heredadas los mencionen).
+Solo la publishable/anon key va en `js/configuracion/supabase-config.js`; nunca la service_role.
 
-**Catálogo y precios.** `js/data.js` define `POKEMON_CARDS_CATALOG_10` + `POKEMON_CARDS_EXTRA` (40 cartas),
+**Catálogo y precios.** `js/modelos/data.js` define `POKEMON_CARDS_CATALOG_10` + `POKEMON_CARDS_EXTRA` (40 cartas),
 `SEALED_PRODUCTS` y el array final `PRODUCTS` (nombres, fotos, descripciones). Con conexión, precio y stock
 vienen de Supabase (`v_catalogo`, fusionado en `Store.loadCatalogFromServer`): **la BD es la fuente de verdad**
 y los precios de `data.js` (Raw real de TCGplayer a `PRECIOS_FECHA`, PSA = Raw × 1.6 / 2.4 / 4.5 según
@@ -89,12 +117,12 @@ contra `certificaciones_psa` y rechaza SKU que no estén activos en el inventari
 crear la BD desde cero: aplicarlo sobre una BD con datos pisaría los cambios hechos en el panel de inventario.
 
 **Stock por grado.** `CatalogView.inStock / availableGrades / matchesCategory / getDisplayOption`
-(`js/views/catalog.js`) deciden qué se muestra: Slabs PSA = stock en psa8/9/10, Raw = stock raw,
+(`js/vistas/catalog.js`) deciden qué se muestra: Slabs PSA = stock en psa8/9/10, Raw = stock raw,
 Sellados = stock sealed, Todo = stock en algún grado. Stock desconocido (sin conexión) cuenta como disponible.
 Inicio, buscador de la navbar y ficha (grados "Agotado") usan los mismos helpers. Ya no hay filtro por letra.
 En "Slabs PSA" la tarjeta se dibuja como estuche (`.catalog-slab`).
 
-**Expansiones y paginación.** `EXPANSIONES` (`js/data.js`) agrupa los `set` en expansiones con `slug`; cada
+**Expansiones y paginación.** `EXPANSIONES` (`js/modelos/data.js`) agrupa los `set` en expansiones con `slug`; cada
 producto recibe `expansion`. El menú "Expansiones" de la navbar lo pinta `app.renderExpansionsMenu()` en
 `#expansions-menu` (fuera del contenedor con scroll) y lleva a `catalogo.html?set=<slug>`. El catálogo muestra
 `CatalogView.PAGE_SIZE` (12) productos por página con `?page=`; `getFilteredProducts()` sigue devolviendo la
@@ -112,31 +140,33 @@ detalle con `?order=`. El avance es simulado por tiempo desde `fecha_creacion` (
 y se guarda con `actualizar_estado_orden` (nunca retrocede). Paso 0 = cancelado (`cancelar_orden`, solo en
 preparación, devuelve stock). Ya no se pide la cédula al entregar: la cédula solo sirve para la factura y para
 buscar un pedido sin sesión. Efectivo + retiro muestra "Pago pendiente". El pago con tarjeta se puede
-cancelar desde el diálogo (`CheckoutView.cancelPayment`) y la tarjeta `4000 0000 0000 0226` simula una
+cancelar desde el diálogo (`CheckoutControlador.cancelPayment`) y la tarjeta `4000 0000 0000 0226` simula una
 cancelación del banco. Contraseñas: `cambiar_password` (perfil) y `restablecer_password` (login `?tab=recover`,
 verifica correo + cédula, sin correo electrónico).
 
-**Panel de inventario.** `pages/admin.html` + `js/views/admin.js` (no enlazado desde la tienda, `noindex`,
-no carga `app.js`). Usa las RPC de `js/db/admin_rpc.sql`, que exigen `usuarios.rol = 'ADMIN'` en el servidor
+**Panel de inventario.** `pages/admin.html` + `js/vistas/admin.js` + `js/controladores/admin-controlador.js` (no enlazado desde la tienda, `noindex`,
+no carga `app.js`). Usa las RPC de `base-datos/supabase/admin_rpc.sql`, que exigen `usuarios.rol = 'ADMIN'` en el servidor
 (`_exigir_admin`, sesión de 8 h). El rol solo se asigna a mano en el SQL Editor; nunca escribir correos reales
 en el repositorio.
 
 **Imágenes.** Cartas en `assets/img/cards/` (con URL externa de `images.pokemontcg.io` como fallback),
 sellados en `assets/img/sealed/<id>/` (vistas frontal/lateral/superior/perspectiva para el visor 3D),
-sobres generados con IA (Gemini, fuera de Claude) en `assets/img/packs/` como WebP; los sobres con
-`fotoProvisional: true` usan un SVG de `tools/generar_sobres.js` hasta tener foto (`docs/prompts-sobres.md`).
-La carta 3D explicativa (`js/views/card-explainer.js`, home y guía) usa `assets/img/cards/blastoise-ex-151.webp`.
+fotos de sobres en `assets/img/packs/` como WebP (`tools/optimizar_sobres.py`); los sobres con
+`fotoProvisional: true` usan un SVG de `tools/generar_sobres.js` hasta tener foto.
+La carta 3D explicativa (`js/vistas/card-explainer.js`, home y guía) usa `assets/img/cards/blastoise-ex-151.webp`.
 
 **Home y guía.** El home es corto: hero, ventajas, "¿Qué son las cartas Pokémon?" (lenguaje para público
 general), la carta 3D con puntos explicativos, destacados, sobres y expansiones; las secciones `.reveal` aparecen
-al hacer scroll (sin animación con reduced-motion). `#app-loader` (solo `index.html`) es la pantalla de carga de
-la primera visita de la sesión; la retira `app.hideLoader()`. `pages/guia.html` (`GuideView`) explica productos,
+al hacer scroll (sin animación con reduced-motion). Ya no hay pantalla de carga. `pages/guia.html` (`GuideView`) explica productos,
 partes de una carta, estados, notas PSA, cómo comprar y preguntas frecuentes.
 
-**Documentación.** `docs/PROJECT.md` (histórico, desactualizado en Google Sign-In y router hash),
-`docs/PLAN_DE_TRABAJO.md`, `docs/tarjetas-de-prueba.md` (tarjetas para el checkout),
-`docs/guia-inventario.md` (panel de inventario y SQL de stock), `docs/plan-panel-admin-y-rediseno.md`,
-capturas en `docs/capturas/`.
+**Documentación.** `docs/PLAN_DE_TRABAJO.md` (histórico; varias suites leen su texto, no borrarlo),
+`docs/tarjetas-de-prueba.md` (tarjetas para el checkout), `docs/guia-inventario.md` (panel de inventario y
+SQL de stock), capturas en `docs/capturas/`. No guardar en `docs/` prompts ni planes internos de trabajo con IA.
+
+**Zip de entrega.** Para enviar la página: `index.html`, `favicon.ico`, `pages/`, `css/`, `js/`, `assets/`,
+`servidor/`, `base-datos/` (sin `.sqlite`), `package.json`, `package-lock.json` y `README.md`; sin `CLAUDE.md`,
+`.claude/`, `tests/`, `tools/`, `docs/` ni `node_modules/`.
 
 **Estilo visual.** Paleta navy/carmesí sin degradados ni brillos decorativos, esquinas `rounded-lg` (tarjetas)
 y `rounded-md` (botones/inputs), sombras suaves, textos de tienda (sin "bóveda/inversión"). El footer no se toca.
@@ -150,7 +180,8 @@ y `rounded-md` (botones/inputs), sombras suaves, textos de tienda (sin "bóveda/
 - **El proyecto debe seguir siendo multipágina** (requisito académico): no fusionar los HTML en uno.
   Navbar y footer iguales en todas las páginas.
 - Archivos en `kebab-case`, sin espacios ni sufijos tipo `-v2`, `-final`, `-copia`; cada archivo nuevo en su
-  carpeta (`pages/`, `js/views/`, `js/db/`, `assets/img/…`, `tests/`, `docs/`, `tools/`).
+  carpeta (`pages/`, `js/modelos/`, `js/vistas/`, `js/controladores/`, `servidor/…`, `base-datos/…`, `assets/img/…`,
+  `tests/`, `docs/`, `tools/`).
 - Cero errores en consola.
 
 ## Requisitos de calidad que hay que mantener

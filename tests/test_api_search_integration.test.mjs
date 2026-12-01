@@ -22,12 +22,12 @@ import vm from 'node:vm';
 
 function createSearchIntegrationEnvironment() {
   const rootDir = process.cwd();
-  const dataCode = fs.readFileSync(path.join(rootDir, 'js/data.js'), 'utf8');
-  const stateCode = fs.readFileSync(path.join(rootDir, 'js/state.js'), 'utf8');
-  const apiCode = fs.readFileSync(path.join(rootDir, 'js/services/pokemon-api.js'), 'utf8');
-  const searchCode = fs.readFileSync(path.join(rootDir, 'js/views/search-results.js'), 'utf8');
-  const pdpCode = fs.readFileSync(path.join(rootDir, 'js/views/pdp.js'), 'utf8');
-  const appCode = fs.readFileSync(path.join(rootDir, 'js/app.js'), 'utf8');
+  const dataCode = fs.readFileSync(path.join(rootDir, 'js/modelos/data.js'), 'utf8');
+  const stateCode = fs.readFileSync(path.join(rootDir, 'js/modelos/state.js'), 'utf8');
+  const apiCode = fs.readFileSync(path.join(rootDir, 'js/modelos/pokemon-api.js'), 'utf8');
+  const searchCode = (fs.readFileSync(path.join(rootDir, 'js/vistas/search-results.js'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'js/controladores/busqueda-controlador.js'), 'utf8') + '\n;[BusquedaControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(SearchResultsView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
+  const pdpCode = (fs.readFileSync(path.join(rootDir, 'js/vistas/pdp.js'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'js/controladores/producto-controlador.js'), 'utf8') + '\n;[ProductoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(PDPView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
+  const appCode = fs.readFileSync(path.join(rootDir, 'js/controladores/app.js'), 'utf8');
 
   const elements = new Map();
   const cartHistory = [];

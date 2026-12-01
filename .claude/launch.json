@@ -6,6 +6,12 @@
       "runtimeExecutable": "C:\\Users\\patri\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
       "runtimeArgs": ["-m", "http.server", "5500"],
       "port": 5500
+    },
+    {
+      "name": "express",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["servidor/servidor.js"],
+      "port": 3000
     }
   ]
 }

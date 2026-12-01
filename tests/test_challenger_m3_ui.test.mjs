@@ -279,11 +279,11 @@ function createSearchEnvironment(customClock = null) {
   vm.createContext(sandbox);
 
   // Load project code files in order
-  vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/data.js'), 'utf8') + '\n; globalThis.PRODUCTS = PRODUCTS; globalThis.APP_CONFIG = APP_CONFIG;', sandbox);
-  vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/state.js'), 'utf8') + '\n; globalThis.Store = Store;', sandbox);
-  vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/services/pokemon-api.js'), 'utf8') + '\n; globalThis.PokemonAPI = PokemonAPI;', sandbox);
-  vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/views/search-results.js'), 'utf8') + '\n; globalThis.SearchResultsView = SearchResultsView;', sandbox);
-  vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/app.js'), 'utf8') + '\n; globalThis.app = app;', sandbox);
+  vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/modelos/data.js'), 'utf8') + '\n; globalThis.PRODUCTS = PRODUCTS; globalThis.APP_CONFIG = APP_CONFIG;', sandbox);
+  vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/modelos/state.js'), 'utf8') + '\n; globalThis.Store = Store;', sandbox);
+  vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/modelos/pokemon-api.js'), 'utf8') + '\n; globalThis.PokemonAPI = PokemonAPI;', sandbox);
+  vm.runInContext((fs.readFileSync(path.join(rootDir, 'js/vistas/search-results.js'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'js/controladores/busqueda-controlador.js'), 'utf8') + '\n;[BusquedaControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(SearchResultsView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));') + '\n; globalThis.SearchResultsView = SearchResultsView;', sandbox);
+  vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/controladores/app.js'), 'utf8') + '\n; globalThis.app = app;', sandbox);
 
   // Assign globals onto sandbox and win
   sandbox.SearchResultsView = win.SearchResultsView;

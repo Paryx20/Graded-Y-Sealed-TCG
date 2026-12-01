@@ -1,0 +1,20 @@
+{
+  "name": "graded-and-sealed-tcg",
+  "version": "25.0.0",
+  "private": true,
+  "description": "Tienda académica de cartas Pokémon (IHC, PUCE): frontend multipágina + servidor Express con SQLite y Supabase.",
+  "main": "servidor/servidor.js",
+  "scripts": {
+    "start": "node servidor/servidor.js",
+    "test": "node --test tests/*.test.mjs",
+    "crear-admin": "node servidor/base-datos/crear-admin.js",
+    "reiniciar-base": "node servidor/base-datos/reiniciar-base.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "express": "^5.1.0"
+  }
+}

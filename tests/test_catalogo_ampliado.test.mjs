@@ -15,7 +15,7 @@ const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 function loadData() {
   const sandbox = { console };
   vm.createContext(sandbox);
-  vm.runInContext(read('js/data.js') + `
+  vm.runInContext(read('js/modelos/data.js') + `
     globalThis.__out = { POKEMON_CARDS_CATALOG_10, POKEMON_CARDS_EXTRA, PRODUCTS, PRECIOS_FECHA, PRECIOS_FUENTE, MULTIPLICADORES_PSA, preciosDesdeRaw };`, sandbox);
   return sandbox.__out;
 }
@@ -72,7 +72,7 @@ test('Los precios PSA salen del precio Raw real con los multiplicadores', () => 
 
 test('El seed de Supabase incluye las 25 cartas nuevas con el mismo precio Raw', () => {
   const { POKEMON_CARDS_EXTRA } = loadData();
-  const seed = read('js/db/seed_catalogo.sql');
+  const seed = read('base-datos/supabase/seed_catalogo.sql');
   for (const card of POKEMON_CARDS_EXTRA) {
     assert.ok(seed.includes(`'${card.id}'`), `${card.id} debe estar en seed_catalogo.sql`);
     assert.ok(seed.includes(`('${card.id}', 'raw', null, ${card.precios.raw}, `), `${card.id}: precio raw ${card.precios.raw} en el seed`);
@@ -83,7 +83,7 @@ test('El seed de Supabase incluye las 25 cartas nuevas con el mismo precio Raw',
 test('La ficha de producto indica el origen del precio solo en cartas de la bóveda', () => {
   const sandbox = { console, Store: { data: {} } };
   vm.createContext(sandbox);
-  vm.runInContext(read('js/data.js') + '\n' + read('js/views/pdp.js') + '\nglobalThis.__out = { PDPView, PRODUCTS };', sandbox);
+  vm.runInContext(read('js/modelos/data.js') + '\n' + (read('js/vistas/pdp.js') + '\n' + read('js/controladores/producto-controlador.js') + '\n;[ProductoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(PDPView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));') + '\nglobalThis.__out = { PDPView, PRODUCTS };', sandbox);
   const { PDPView, PRODUCTS } = sandbox.__out;
   const card = PRODUCTS.find(p => p.id === 'squirtle-151');
   const note = PDPView.renderPriceSourceNote(card);

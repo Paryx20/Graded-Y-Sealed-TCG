@@ -25,7 +25,7 @@ function loadGlobals(files, names) {
 const imgTags = code => code.match(/<img[\s\S]*?\/?>/g) || [];
 
 test('Cada carta del catálogo usa una imagen de images.pokemontcg.io con su copia local de respaldo', () => {
-  const { POKEMON_CARDS_CATALOG_10 } = loadGlobals(['js/data.js'], ['POKEMON_CARDS_CATALOG_10']);
+  const { POKEMON_CARDS_CATALOG_10 } = loadGlobals(['js/modelos/data.js'], ['POKEMON_CARDS_CATALOG_10']);
   assert.equal(POKEMON_CARDS_CATALOG_10.length, 10);
   for (const card of POKEMON_CARDS_CATALOG_10) {
     assert.match(card.imagenLocal, /^https:\/\/images\.pokemontcg\.io\/[\w-]+\/\w+\.png$/, `${card.id}: imagen de la API`);
@@ -39,17 +39,17 @@ test('Cada carta del catálogo usa una imagen de images.pokemontcg.io con su cop
 });
 
 test('Ningún producto apunta a la carpeta img/ que ya no existe', () => {
-  const { PRODUCTS, LEGACY_FIXTURE_PRODUCTS } = loadGlobals(['js/data.js'], ['PRODUCTS', 'LEGACY_FIXTURE_PRODUCTS']);
+  const { PRODUCTS, LEGACY_FIXTURE_PRODUCTS } = loadGlobals(['js/modelos/data.js'], ['PRODUCTS', 'LEGACY_FIXTURE_PRODUCTS']);
   const all = [...PRODUCTS, ...Object.values(LEGACY_FIXTURE_PRODUCTS)];
   for (const p of all) {
     assert.ok(!/^img\//.test(p.imagenLocal), `${p.id}: imagenLocal no debe empezar por img/`);
     assert.ok(!/^img\//.test(p.imagenFallbackUrl || ''), `${p.id}: imagenFallbackUrl no debe empezar por img/`);
   }
-  assert.ok(!read('js/views/home.js').includes('src="img/'), 'home.js no debe usar rutas img/');
+  assert.ok(!read('js/vistas/home.js').includes('src="img/'), 'home.js no debe usar rutas img/');
 });
 
 test('Las miniaturas de cartas cargan en diferido, con tamaño y respaldo', () => {
-  const views = ['js/views/catalog.js', 'js/views/cart.js', 'js/views/profile.js', 'js/views/tracking.js', 'js/app.js'];
+  const views = ['js/vistas/catalog.js', 'js/vistas/cart.js', 'js/vistas/profile.js', 'js/vistas/tracking.js', 'js/controladores/app.js'];
   for (const file of views) {
     const tags = imgTags(read(file));
     assert.ok(tags.length > 0, `${file} debe tener imágenes`);
@@ -63,7 +63,7 @@ test('Las miniaturas de cartas cargan en diferido, con tamaño y respaldo', () =
 });
 
 test('La ficha de producto usa la versión _hires sin carga diferida', () => {
-  const { PDPView } = loadGlobals(['js/views/pdp.js'], ['PDPView']);
+  const { PDPView } = loadGlobals(['js/vistas/pdp.js'], ['PDPView']);
   assert.equal(PDPView.hiresImage('https://images.pokemontcg.io/sv6/188.png'), 'https://images.pokemontcg.io/sv6/188_hires.png');
   assert.equal(PDPView.hiresImage('https://images.pokemontcg.io/sv6/188_hires.png'), 'https://images.pokemontcg.io/sv6/188_hires.png');
   assert.equal(PDPView.hiresImage('assets/img/packs/booster-pack-base-1999-frontal.webp'), 'assets/img/packs/booster-pack-base-1999-frontal.webp');
@@ -89,7 +89,7 @@ test('Una bolsa guardada con rutas viejas recupera las imágenes del catálogo a
     sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} }
   };
   vm.createContext(sandbox);
-  vm.runInContext(read('js/data.js') + '\n' + read('js/state.js') + '\nglobalThis.__Store = Store;', sandbox);
+  vm.runInContext(read('js/modelos/data.js') + '\n' + read('js/modelos/state.js') + '\nglobalThis.__Store = Store;', sandbox);
   const Store = sandbox.__Store;
   Store.init();
   const [gengar, etb, api] = Store.data.cart;
@@ -100,7 +100,7 @@ test('Una bolsa guardada con rutas viejas recupera las imágenes del catálogo a
 });
 
 test('Supabase solo sustituye la imagen de una carta por otra URL externa', () => {
-  const code = read('js/state.js');
+  const code = read('js/modelos/state.js');
   assert.ok(code.includes("product.tipo_discriminador === 'CARTA_INDIVIDUAL'"));
   assert.ok(/\^https:\\\/\\\/.*row\.imagen_url/.test(code), 'debe exigir https:// para cartas');
 });

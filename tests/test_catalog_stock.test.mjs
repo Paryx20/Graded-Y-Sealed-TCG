@@ -45,8 +45,8 @@ function load({ withApp = false } = {}) {
     get href() { return navigations[navigations.length - 1] || ''; }
   };
   vm.createContext(sandbox);
-  const files = ['js/data.js', 'js/state.js', 'js/views/catalog.js', 'js/views/search-results.js'];
-  if (withApp) files.push('js/app.js');
+  const files = ['js/modelos/data.js', 'js/modelos/state.js', 'js/vistas/catalog.js', 'js/vistas/search-results.js'];
+  if (withApp) files.push('js/controladores/app.js');
   const appStub = withApp ? '' : `
     const app = {
       url: (route, params) => route + (params ? '?' + new URLSearchParams(params).toString() : ''),

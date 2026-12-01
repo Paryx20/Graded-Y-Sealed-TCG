@@ -226,7 +226,7 @@
           <div id="payment-progress-bar" class="bg-[#E11D48] h-full rounded-full transition-all duration-700 ease-out" style="width: 20%;"></div>
         </div>
       </div>
-      <button type="button" id="payment-cancel-btn" onclick="CheckoutView.cancelPayment()" class="mt-5 inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-[#0F172A] transition">
+      <button type="button" id="payment-cancel-btn" onclick="CheckoutControlador.cancelPayment()" class="mt-5 inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-[#0F172A] transition">
         <i data-lucide="x-circle" class="w-4 h-4" aria-hidden="true"></i>
         <span>Cancelar pago</span>
       </button>
@@ -393,23 +393,32 @@
 
   <!-- Base de datos: Supabase (PostgreSQL) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-  <script src="js/db/supabase-config.js"></script>
-  <script src="js/db/supabase-api.js"></script>
+  <script src="js/configuracion/supabase-config.js"></script>
+  <script src="js/configuracion/entorno.js"></script>
+  <script src="js/modelos/local-api.js"></script>
+  <script src="js/modelos/supabase-api.js"></script>
 
-  <script src="js/data.js"></script>
-  <script src="js/state.js"></script>
-  <script src="js/validators.js"></script>
-  <script src="js/services/pokemon-api.js"></script>
-  <script src="js/views/home.js"></script>
-  <script src="js/views/catalog.js"></script>
-  <script src="js/views/pdp.js"></script>
-  <script src="js/views/cart.js"></script>
-  <script src="js/views/checkout.js"></script>
-  <script src="js/views/search-results.js"></script>
-  <script src="js/views/profile.js"></script>
-  <script src="js/views/tracking.js"></script>
-  <script src="js/views/card-explainer.js"></script>
-  <script src="js/views/guide.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/modelos/data.js"></script>
+  <script src="js/modelos/state.js"></script>
+  <script src="js/modelos/validators.js"></script>
+  <script src="js/modelos/pokemon-api.js"></script>
+  <script src="js/vistas/home.js"></script>
+  <script src="js/vistas/catalog.js"></script>
+  <script src="js/vistas/pdp.js"></script>
+  <script src="js/vistas/cart.js"></script>
+  <script src="js/vistas/checkout.js"></script>
+  <script src="js/vistas/search-results.js"></script>
+  <script src="js/vistas/profile.js"></script>
+  <script src="js/vistas/tracking.js"></script>
+  <script src="js/vistas/card-explainer.js"></script>
+  <script src="js/vistas/guide.js"></script>
+  <script src="js/controladores/catalogo-controlador.js"></script>
+  <script src="js/controladores/producto-controlador.js"></script>
+  <script src="js/controladores/checkout-controlador.js"></script>
+  <script src="js/controladores/cuenta-controlador.js"></script>
+  <script src="js/controladores/perfil-controlador.js"></script>
+  <script src="js/controladores/seguimiento-controlador.js"></script>
+  <script src="js/controladores/busqueda-controlador.js"></script>
+  <script src="js/controladores/app.js"></script>
 </body>
 </html>

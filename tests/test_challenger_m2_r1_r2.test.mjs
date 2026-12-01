@@ -122,28 +122,28 @@ function createTestRuntime() {
   const context = vm.createContext(sandbox);
 
   // Load modules
-  const dataCode = fs.readFileSync(path.join(ROOT_DIR, 'js/data.js'), 'utf8');
+  const dataCode = fs.readFileSync(path.join(ROOT_DIR, 'js/modelos/data.js'), 'utf8');
   vm.runInContext(dataCode + '\n; globalThis.APP_CONFIG = APP_CONFIG; globalThis.PRODUCTS = PRODUCTS; globalThis.POKEMON_CARDS_CATALOG_10 = POKEMON_CARDS_CATALOG_10; globalThis.LEGACY_FIXTURE_PRODUCTS = LEGACY_FIXTURE_PRODUCTS;', context);
 
-  const stateCode = fs.readFileSync(path.join(ROOT_DIR, 'js/state.js'), 'utf8');
+  const stateCode = fs.readFileSync(path.join(ROOT_DIR, 'js/modelos/state.js'), 'utf8');
   vm.runInContext(stateCode + '\n; globalThis.Store = Store;', context);
 
-  const homeCode = fs.readFileSync(path.join(ROOT_DIR, 'js/views/home.js'), 'utf8');
+  const homeCode = fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/home.js'), 'utf8');
   vm.runInContext(homeCode + '\n; globalThis.HomeView = HomeView;', context);
 
-  const trackingCode = fs.readFileSync(path.join(ROOT_DIR, 'js/views/tracking.js'), 'utf8');
+  const trackingCode = (fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/tracking.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/seguimiento-controlador.js'), 'utf8') + '\n;[SeguimientoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(TrackingView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
   vm.runInContext(trackingCode + '\n; globalThis.TrackingView = TrackingView;', context);
 
-  const checkoutCode = fs.readFileSync(path.join(ROOT_DIR, 'js/views/checkout.js'), 'utf8');
+  const checkoutCode = (fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/checkout.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/checkout-controlador.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/cuenta-controlador.js'), 'utf8') + '\n;[CheckoutControlador, CuentaControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(CheckoutView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
   vm.runInContext(checkoutCode + '\n; globalThis.CheckoutView = CheckoutView;', context);
 
-  const catalogCode = fs.readFileSync(path.join(ROOT_DIR, 'js/views/catalog.js'), 'utf8');
+  const catalogCode = (fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/catalog.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/catalogo-controlador.js'), 'utf8') + '\n;[CatalogoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(CatalogView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
   vm.runInContext(catalogCode + '\n; globalThis.CatalogView = CatalogView;', context);
 
-  const pdpCode = fs.readFileSync(path.join(ROOT_DIR, 'js/views/pdp.js'), 'utf8');
+  const pdpCode = (fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/pdp.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/producto-controlador.js'), 'utf8') + '\n;[ProductoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(PDPView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
   vm.runInContext(pdpCode + '\n; globalThis.PDPView = PDPView;', context);
 
-  const appCode = fs.readFileSync(path.join(ROOT_DIR, 'js/app.js'), 'utf8');
+  const appCode = fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/app.js'), 'utf8');
   vm.runInContext(appCode + '\n; globalThis.app = app;', context);
 
   return { context, sandbox, elements };

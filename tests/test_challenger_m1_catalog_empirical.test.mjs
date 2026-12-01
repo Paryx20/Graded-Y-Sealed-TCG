@@ -7,7 +7,7 @@
  * 1. Physical Disk Assets:
  *    - Existence, paths, file sizes (>100KB / 102,400 bytes), PNG magic byte validation.
  * 2. Catalog Data Integrity:
- *    - js/data.js: POKEMON_CARDS_CATALOG_10, SEALED_PRODUCTS, PRODUCTS.
+ *    - js/modelos/data.js: POKEMON_CARDS_CATALOG_10, SEALED_PRODUCTS, PRODUCTS.
  *    - js/db/db-client.js: IndexedDB Dexie initial seed synchronization.
  * 3. DOM Rendering Across All Views:
  *    - Catalog cards grid (CatalogView.renderCardsGrid)
@@ -41,12 +41,12 @@ function verifyPngMagicBytes(filePath) {
 
 // Sandbox builder to evaluate views without browser dependency
 function createChallengeSandbox() {
-  const dataCode = fs.readFileSync(path.join(ROOT_DIR, 'js/data.js'), 'utf8');
-  const stateCode = fs.readFileSync(path.join(ROOT_DIR, 'js/state.js'), 'utf8');
-  const catalogCode = fs.readFileSync(path.join(ROOT_DIR, 'js/views/catalog.js'), 'utf8');
-  const pdpCode = fs.readFileSync(path.join(ROOT_DIR, 'js/views/pdp.js'), 'utf8');
-  const cartCode = fs.readFileSync(path.join(ROOT_DIR, 'js/views/cart.js'), 'utf8');
-  const appCode = fs.readFileSync(path.join(ROOT_DIR, 'js/app.js'), 'utf8');
+  const dataCode = fs.readFileSync(path.join(ROOT_DIR, 'js/modelos/data.js'), 'utf8');
+  const stateCode = fs.readFileSync(path.join(ROOT_DIR, 'js/modelos/state.js'), 'utf8');
+  const catalogCode = (fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/catalog.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/catalogo-controlador.js'), 'utf8') + '\n;[CatalogoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(CatalogView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
+  const pdpCode = (fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/pdp.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/producto-controlador.js'), 'utf8') + '\n;[ProductoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(PDPView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
+  const cartCode = fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/cart.js'), 'utf8');
+  const appCode = fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/app.js'), 'utf8');
 
   const elements = new Map();
 
@@ -202,7 +202,7 @@ test('CHALLENGE-1.3 [Assets]: Local fallback image files are authentic valid PNG
 // 2. DATA INTEGRITY & LINKAGE VERIFICATION
 // ==============================================================================
 
-test('CHALLENGE-2.1 [Data]: Gengar, Mewtwo, Mimikyu, Fossil specify exact asset paths in js/data.js', () => {
+test('CHALLENGE-2.1 [Data]: Gengar, Mewtwo, Mimikyu, Fossil specify exact asset paths in js/modelos/data.js', () => {
   const { PRODUCTS } = createChallengeSandbox();
 
   const gengar = PRODUCTS.find(p => p.id === 'gengar-scarlet-violet');

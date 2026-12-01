@@ -2,8 +2,8 @@
  * Test Suite: Navegación por teclado (objetivo 6)
  * File: tests/test_keyboard_nav.test.mjs
  *
- * Diálogos con trampa de foco, Esc y retorno del foco (js/app.js),
- * enlace "Saltar al contenido" y visor 3D girable con flechas (js/views/pdp.js).
+ * Diálogos con trampa de foco, Esc y retorno del foco (js/controladores/app.js),
+ * enlace "Saltar al contenido" y visor 3D girable con flechas (js/vistas/pdp.js).
  */
 
 import test from 'node:test';
@@ -134,9 +134,9 @@ function setupApp() {
   sandbox.globalThis = sandbox;
 
   vm.createContext(sandbox);
-  vm.runInContext(read('js/data.js') + '\n;this.PRODUCTS = PRODUCTS;', sandbox);
-  vm.runInContext(read('js/state.js') + '\n;this.Store = Store;', sandbox);
-  vm.runInContext(read('js/app.js') + '\n;this.app = app;', sandbox);
+  vm.runInContext(read('js/modelos/data.js') + '\n;this.PRODUCTS = PRODUCTS;', sandbox);
+  vm.runInContext(read('js/modelos/state.js') + '\n;this.Store = Store;', sandbox);
+  vm.runInContext(read('js/controladores/app.js') + '\n;this.app = app;', sandbox);
 
   const app = sandbox.app;
   // Solo se enlazan los listeners de teclado; init() completo necesita Supabase
@@ -265,9 +265,9 @@ function setupPDP() {
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(read('js/data.js') + '\n;this.PRODUCTS = PRODUCTS;', sandbox);
-  vm.runInContext(read('js/state.js') + '\n;this.Store = Store;', sandbox);
-  vm.runInContext(read('js/views/pdp.js') + '\n;this.PDPView = PDPView;', sandbox);
+  vm.runInContext(read('js/modelos/data.js') + '\n;this.PRODUCTS = PRODUCTS;', sandbox);
+  vm.runInContext(read('js/modelos/state.js') + '\n;this.Store = Store;', sandbox);
+  vm.runInContext((read('js/vistas/pdp.js') + '\n' + read('js/controladores/producto-controlador.js') + '\n;[ProductoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(PDPView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));') + '\n;this.PDPView = PDPView;', sandbox);
   const PDPView = sandbox.PDPView;
   PDPView._card3D = { mode: 'front', rotX: 0, rotY: 0 };
   return PDPView;
@@ -308,7 +308,7 @@ test('Visor 3D: Inicio restablece la posición y otras teclas no se interceptan'
 });
 
 test('Visor 3D: la escena es enfocable y describe sus controles de teclado', () => {
-  const pdp = read('js/views/pdp.js');
+  const pdp = (read('js/vistas/pdp.js') + '\n' + read('js/controladores/producto-controlador.js') + '\n;[ProductoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(PDPView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
   assert.match(pdp, /id="pdp-3d-scene"\s+tabindex="0"/);
   assert.match(pdp, /aria-label="Carta en 3D\. Usa las flechas/);
 });

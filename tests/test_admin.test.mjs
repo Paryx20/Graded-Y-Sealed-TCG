@@ -1,5 +1,5 @@
 /**
- * Panel de inventario (pages/admin.html + js/views/admin.js + RPC de js/db/admin_rpc.sql).
+ * Panel de inventario (pages/admin.html + js/vistas/admin.js + RPC de base-datos/supabase/admin_rpc.sql).
  * Se prueba con un cliente Supabase simulado: el permiso real lo valida el servidor.
  */
 
@@ -48,7 +48,7 @@ function load(rpcImpl) {
     }
   };
   vm.createContext(sandbox);
-  vm.runInContext(read('js/db/supabase-api.js') + '\n;\n' + read('js/views/admin.js') +
+  vm.runInContext(read('js/modelos/supabase-api.js') + '\n;\n' + (read('js/vistas/admin.js') + '\n' + read('js/controladores/admin-controlador.js') + '\n;[AdminControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(AdminView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));') +
     '\nglobalThis.__out = { SupabaseAPI, AdminView };', sandbox);
   return { ...sandbox.__out, calls, elements, sandbox };
 }
@@ -115,14 +115,14 @@ test('Filtros del panel: búsqueda, categoría y stock bajo', () => {
 test('La página del panel no está enlazada desde la tienda y no se indexa', () => {
   const html = read('pages/admin.html');
   assert.match(html, /<meta name="robots" content="noindex,nofollow/);
-  assert.ok(!html.includes('js/app.js'), 'no carga la lógica de la tienda');
+  assert.ok(!html.includes('js/controladores/app.js'), 'no carga la lógica de la tienda');
   const pages = ['index.html', ...fs.readdirSync(path.join(ROOT, 'pages')).filter(f => f.endsWith('.html') && f !== 'admin.html').map(f => `pages/${f}`)];
   for (const page of pages) assert.ok(!read(page).includes('admin.html'), `${page} no enlaza al panel`);
-  for (const file of ['js/app.js', 'js/state.js']) assert.ok(!read(file).includes('admin.html'), `${file} no enlaza al panel`);
+  for (const file of ['js/controladores/app.js', 'js/modelos/state.js']) assert.ok(!read(file).includes('admin.html'), `${file} no enlaza al panel`);
 });
 
 test('Las funciones SQL de admin exigen el rol en el servidor', () => {
-  const sql = read('js/db/admin_rpc.sql');
+  const sql = read('base-datos/supabase/admin_rpc.sql');
   for (const fn of ['admin_listar_productos', 'admin_actualizar_grado', 'admin_cambiar_activo']) {
     const body = sql.slice(sql.indexOf(`function public.${fn}`));
     assert.ok(body.slice(0, 600).includes('_exigir_admin(p_token)'), `${fn} valida el rol`);
