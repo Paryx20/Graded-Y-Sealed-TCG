@@ -1,8 +1,3 @@
-/**
- * Panel de inventario (pages/admin.html): precio y stock por grado y visibilidad
- * de cada producto. El permiso lo valida el servidor (rol ADMIN en admin_rpc.sql);
- * esta página solo muestra lo que las funciones RPC devuelven.
- */
 const AdminView = {
   STORAGE_KEY: 'gstcg_admin',
   PSA_MULTIPLIERS: { psa8: 1.6, psa9: 2.4, psa10: 4.5 },
@@ -19,7 +14,6 @@ const AdminView = {
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   },
 
-  // Devuelve null si es válido o el mensaje de error
   validateGrade(price, stock) {
     const p = Number(price);
     if (price === '' || price === null || !Number.isFinite(p) || p <= 0) return 'El precio debe ser mayor que 0.';
@@ -28,7 +22,6 @@ const AdminView = {
     return null;
   },
 
-  // Precios PSA a partir del Raw con los multiplicadores de la tienda
   psaFromRaw(raw) {
     const r = Number(raw);
     if (!Number.isFinite(r) || r <= 0) return null;
@@ -148,7 +141,7 @@ const AdminView = {
     try {
       if (token) sessionStorage.setItem(this.STORAGE_KEY, token);
       else sessionStorage.removeItem(this.STORAGE_KEY);
-    } catch (e) { /* almacenamiento bloqueado: el token queda solo en memoria */ }
+    } catch (e) { }
   },
 
   showPanel(visible) {
@@ -160,7 +153,6 @@ const AdminView = {
     if (logout) logout.classList.toggle('hidden', !visible);
   },
 
-  // Sin permiso o con la sesión caducada se vuelve al formulario sin dar más detalles
   handleAuthError(err) {
     if (err && (err.code === 'NO_AUTORIZADO' || err.code === 'SESION_INVALIDA')) {
       this.saveToken(null);

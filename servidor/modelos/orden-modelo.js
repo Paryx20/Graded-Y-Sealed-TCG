@@ -1,22 +1,15 @@
-/**
- * Modelo de órdenes y seguimiento (SQLite). Replica guardar_orden, listar_mis_ordenes,
- * rastrear_orden, actualizar_estado_orden y cancelar_orden (versión v24).
- * Toda la compra se hace en una transacción: si un producto falla, no se crea la orden.
- */
 const crypto = require('crypto');
 const { enTransaccion } = require('../base-datos/conexion');
 
 const fallo = codigo => { throw new Error(codigo); };
 const CANCELABLE_MS = 2 * 60 * 1000;
 
-// Fecha en Ecuador (UTC-5, sin horario de verano) con formato DD/MM/YYYY HH:MI
 const fechaEcuador = () => {
   const d = new Date(Date.now() - 5 * 60 * 60 * 1000);
   const dos = n => String(n).padStart(2, '0');
   return `${dos(d.getUTCDate())}/${dos(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${dos(d.getUTCHours())}:${dos(d.getUTCMinutes())}`;
 };
 
-// Detalle de la orden para la interfaz, con el estado de tracking de las columnas
 const ordenJson = fila => ({
   ...JSON.parse(fila.detalle),
   trackingStep: fila.paso_tracking,
@@ -52,13 +45,11 @@ const crearOrdenModelo = (db, usuarios) => {
     let subtotal = 0;
     items.forEach(item => {
       const cantidad = Number(item.cantidad);
-      // Solo se venden productos del inventario que estén activos
       const activo = db.prepare("select 1 from productos where sku = ? and activo = 1 and origen = 'BOVEDA'").get(item.sku);
       if (!activo) fallo(`PRODUCTO_NO_DISPONIBLE:${item.nombre}`);
       const grado = db.prepare('select precio, stock_disponible from certificaciones_psa where producto_sku = ? and grado = ?').get(item.sku, item.grado);
       if (!grado) fallo(`GRADO_NO_DISPONIBLE:${item.nombre}`);
       if (grado.stock_disponible < cantidad) fallo(`SIN_STOCK:${item.nombre}`);
-      // El precio lo define la base de datos, no el navegador
       if (Math.abs(grado.precio - Number(item.precio)) > 0.009) fallo(`PRECIO_CAMBIO:${item.nombre}`);
       db.prepare('update certificaciones_psa set stock_disponible = stock_disponible - ? where producto_sku = ? and grado = ?')
         .run(cantidad, item.sku, item.grado);
@@ -79,7 +70,6 @@ const crearOrdenModelo = (db, usuarios) => {
     return db.prepare('select * from ordenes_compra where usuario_cedula = ? order by fecha_creacion desc').all(cedula).map(ordenJson);
   };
 
-  // Tracking público: solo si la cédula coincide con el titular
   const rastrear = (codigo, cedula) => {
     const c = String(codigo || '').trim();
     const fila = db.prepare(`
@@ -96,7 +86,6 @@ const crearOrdenModelo = (db, usuarios) => {
     4: retiro => (retiro ? 'Retirado en tienda' : 'Entregado')
   };
 
-  // Avance simulado del seguimiento: nunca retrocede ni toca un pedido cancelado
   const actualizarEstado = (codigo, cedula, orden) => {
     const o = db.prepare('select * from ordenes_compra where numero_orden = ? and usuario_cedula = ?').get(codigo, String(cedula || '').trim());
     if (!o) return false;
@@ -112,7 +101,6 @@ const crearOrdenModelo = (db, usuarios) => {
     return true;
   };
 
-  // Cancela un pedido propio en preparación (2 primeros minutos) y devuelve el stock
   const cancelar = (token, codigo) => enTransaccion(db, () => {
     const cedula = usuarios.cedulaDeSesion(token);
     const o = db.prepare('select * from ordenes_compra where numero_orden = ? and usuario_cedula = ?').get(codigo, cedula);

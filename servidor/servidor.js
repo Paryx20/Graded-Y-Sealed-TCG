@@ -1,7 +1,3 @@
-/**
- * Punto de entrada del servidor: npm start
- * Abre (o crea) la base SQLite y levanta la tienda en http://localhost:3000
- */
 const { abrirBase, RUTA_POR_DEFECTO } = require('./base-datos/conexion');
 const { crearApp } = require('./app');
 

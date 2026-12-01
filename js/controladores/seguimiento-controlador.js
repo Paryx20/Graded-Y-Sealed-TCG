@@ -1,9 +1,3 @@
-/**
- * Controlador de pages/seguimiento.html
- * Seguimiento: buscar un pedido, volver a la lista y cancelar.
- * Recibe las acciones del usuario, actualiza el modelo (Store / SupabaseAPI) y pide a la vista
- * (TrackingView, js/vistas/tracking.js) que se vuelva a dibujar.
- */
 const SeguimientoControlador = {
   lookup: async () => {
     const codeEl = document.getElementById('track-code');
@@ -50,7 +44,6 @@ const SeguimientoControlador = {
     app.renderCurrentView();
   },
 
-  // Vuelve a la lista de pedidos (o al buscador si no hay sesión)
   backToList: () => {
     TrackingView.clearSimulationTimer();
     TrackingView.current = null;
@@ -62,7 +55,6 @@ const SeguimientoControlador = {
     app.renderCurrentView();
   },
 
-  // Se mantiene por compatibilidad con enlaces anteriores
   resetLookup: () => {
     SeguimientoControlador.backToList();
   },

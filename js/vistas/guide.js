@@ -1,7 +1,3 @@
-/**
- * GuideView - Guía de la tienda (pages/guia.html) en lenguaje sencillo:
- * qué vendemos, las partes de una carta (3D), estados, notas PSA, cómo comprar y preguntas frecuentes.
- */
 const GuideView = {
   SECTIONS: [
     { id: 'guia-vendemos', label: 'Qué vendemos' },

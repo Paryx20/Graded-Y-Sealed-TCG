@@ -1,9 +1,3 @@
-/**
- * Controlador de pages/checkout.html
- * Checkout: forma de entrega, formato de la tarjeta, pago y cancelación del pago.
- * Recibe las acciones del usuario, actualiza el modelo (Store / SupabaseAPI) y pide a la vista
- * (CheckoutView, js/vistas/checkout.js) que se vuelva a dibujar.
- */
 const CheckoutControlador = {
   formatCardNumber: (inputEl) => {
     const digits = inputEl.value.replace(/\D/g, '').slice(0, 19);
@@ -41,7 +35,6 @@ const CheckoutControlador = {
     app.go('checkout', { pago: 'efectivo' });
   },
 
-  // Botón "Cancelar pago" del diálogo de procesamiento
   cancelPayment: () => {
     CheckoutControlador._paymentCancelled = true;
     const text = document.getElementById('payment-modal-text');
@@ -89,7 +82,6 @@ const CheckoutControlador = {
     const paymentMethodEl = document.querySelector('input[name="payment-method"]:checked');
     const paymentMethod = paymentMethodEl ? paymentMethodEl.value : 'card';
 
-    // Verificación de tarjeta: formato, marca, Luhn, caducidad, CVV y respuesta del banco
     let cardInfo = null;
     if (paymentMethod === 'card') {
       if (!Validators.validateAll(CheckoutView.CARD_RULES)) {
@@ -109,7 +101,6 @@ const CheckoutControlador = {
       };
     }
 
-    // Cuenta obligatoria: si no hay sesión se crea en Supabase antes de cobrar
     if (!currentUser) {
       try {
         const user = await SupabaseAPI.register({ idCard, name, email, password, phone: formattedPhone, city, address });
@@ -189,7 +180,6 @@ const CheckoutControlador = {
         items: [...Store.data.cart]
       };
 
-      // Supabase registra la orden, descuenta el stock y valida precios en una sola transacción
       const sessionUser = Store.data.currentUser;
       const items = Store.data.cart.map(c => {
         const { sku, grade } = Store.parseCartItemId(c.id);
@@ -245,7 +235,6 @@ const CheckoutControlador = {
         app.closeDialog('payment-modal');
       }
     };
-    // Si el cliente pulsa "Cancelar pago" durante el proceso, no se cobra ni se crea la orden
     const cancelled = () => {
       if (!CheckoutControlador._paymentCancelled) return false;
       closeModal();

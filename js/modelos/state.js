@@ -36,7 +36,6 @@ const Store = {
     try {
       const savedUser = localStorage.getItem('gstcg_user');
       if (savedUser) this.data.currentUser = JSON.parse(savedUser);
-      // Sesiones guardadas sin token de Supabase dejan de ser válidas
       if (this.data.currentUser && !this.data.currentUser.token) {
         this.data.currentUser = null;
         localStorage.removeItem('gstcg_user');
@@ -84,7 +83,6 @@ const Store = {
     } catch (e) {}
   },
 
-  // Bolsas guardadas con versiones anteriores pueden tener rutas de imagen que ya no existen
   refreshCartImages() {
     const cardBack = 'assets/img/cards/card-back.png';
     this.data.cart.forEach(item => {
@@ -106,7 +104,6 @@ const Store = {
     } catch (e) {}
   },
 
-  // El detalle del rechazo se muestra en otra página (pages/pago-rechazado.html)
   savePaymentError() {
     try {
       sessionStorage.setItem('gstcg_payment_error', JSON.stringify(this.data.lastPaymentError));
@@ -129,7 +126,6 @@ const Store = {
     return (this.data.favorites || []).includes(productId);
   },
 
-  // Devuelve true si el producto quedó marcado como favorito
   toggleFavorite(productId) {
     if (!Array.isArray(this.data.favorites)) this.data.favorites = [];
     const idx = this.data.favorites.indexOf(productId);
@@ -171,7 +167,6 @@ const Store = {
     return orders.find(o => o.orderId === orderId) || null;
   },
 
-  // Reemplaza el historial local por las órdenes guardadas en Supabase
   async syncOrdersFromServer() {
     const user = this.data.currentUser;
     if (!user || !user.token || typeof SupabaseAPI === 'undefined') return;
@@ -183,7 +178,6 @@ const Store = {
       }
       this.saveOrders();
     } catch (err) {
-      // La sesión ya no existe en la base (cuenta eliminada o sesión iniciada en otro dispositivo)
       if (err.code === 'SESION_INVALIDA') {
         this.data.currentUser = null;
         this.data.orders = [];
@@ -201,7 +195,6 @@ const Store = {
 
   updateProfile(updatedFields) {
     if (!this.data.currentUser) return null;
-    // Se busca con el correo anterior: el usuario puede haberlo cambiado
     const previousEmail = (this.data.currentUser.email || '').toLowerCase();
     this.data.currentUser = {
       ...this.data.currentUser,
@@ -219,7 +212,6 @@ const Store = {
     return this.data.currentUser;
   },
 
-  // Precios, stock e historial vienen de Supabase; data.js queda como respaldo sin conexión
   async loadCatalogFromServer() {
     if (typeof SupabaseAPI === 'undefined' || !SupabaseAPI.isOnline()) return false;
     try {
@@ -232,7 +224,7 @@ const Store = {
         const product = PRODUCTS[i];
         const row = bySku.get(product.id);
         if (!row) {
-          PRODUCTS.splice(i, 1); // retirado o inactivo en la base de datos
+          PRODUCTS.splice(i, 1);
           continue;
         }
         product.precios = { ...product.precios, ...row.precios };
@@ -240,11 +232,8 @@ const Store = {
         product.stock = row.stock || {};
         const isCard = product.tipo_discriminador === 'CARTA_INDIVIDUAL';
         if (isCard) {
-          // Cartas: solo imágenes externas de la API; el reverso local queda como respaldo
           if (/^https:\/\//.test(row.imagen_url || '')) product.imagenLocal = row.imagen_url;
         } else if (row.imagen_url && !/^assets\//.test(product.imagenLocal || '')) {
-          // Sellados: manda la foto local de js/modelos/data.js; la de la base solo si no hay local
-          // Filas antiguas guardan la ruta previa a assets/ (img/...)
           const imageUrl = row.imagen_url
             .replace(/^(assets\/)?img\/(packs\/)?booster-team-rocket\.png$/, 'img/packs/booster-pack-base-1999-frontal.webp')
             .replace(/^img\//, 'assets/img/');
@@ -270,7 +259,6 @@ const Store = {
     }
   },
 
-  // Ajusta la bolsa al precio vigente de la base de datos; devuelve los nombres que cambiaron
   repriceCart() {
     const changed = [];
     (this.data.cart || []).forEach(item => {
@@ -286,14 +274,12 @@ const Store = {
     return changed;
   },
 
-  // Stock de un producto en un grado; null si no se conoce (cartas de la API o sin conexión)
   getStock(productId, grade) {
     const product = this.getProduct(productId);
     if (!product || !product.stock || product.stock[grade] === undefined) return null;
     return product.stock[grade];
   },
 
-  // Los ítems de la bolsa usan el id "<sku>-<grado>"
   parseCartItemId(itemId) {
     const m = String(itemId).match(/^(.*)-(raw|psa8|psa9|psa10|sealed)$/);
     return m ? { sku: m[1], grade: m[2] } : { sku: String(itemId), grade: 'psa10' };

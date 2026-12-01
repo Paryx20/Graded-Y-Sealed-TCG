@@ -1,8 +1,3 @@
-/**
- * Da el rol ADMIN (panel de inventario, pages/admin.html) a una cuenta ya registrada en la base SQLite.
- * Uso: npm run crear-admin -- correo@ejemplo.com
- * (En Supabase el rol se asigna desde el SQL Editor; ver base-datos/supabase/admin_rpc.sql.)
- */
 const { abrirBase } = require('./conexion');
 const { crearUsuarioModelo } = require('../modelos/usuario-modelo');
 

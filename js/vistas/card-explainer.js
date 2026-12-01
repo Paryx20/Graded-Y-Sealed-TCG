@@ -1,15 +1,7 @@
-/**
- * CardExplainer - Carta en 3D (con grosor) y puntos que explican cada parte.
- * Se usa en el home y en la guía (pages/guia.html).
- *
- * Accesible sin arrastre: la carta se gira con las flechas, con los botones
- * "Girar" y "Ver reverso", y cada punto también está en la lista de la derecha.
- */
 const CardExplainer = {
   FRONT_IMAGE: 'assets/img/cards/blastoise-ex-151.webp',
   BACK_IMAGE: 'assets/img/cards/card-back.png',
 
-  // Posición (% del ancho / alto de la carta) y explicación en lenguaje sencillo
   POINTS: [
     { x: 8, y: 10, face: 'front', title: 'Fase de evolución', text: 'Indica si el Pokémon es básico o una evolución. Este es "Fase 2": evoluciona de Wartortle, que a su vez evoluciona de Squirtle.' },
     { x: 61, y: 6, face: 'front', title: 'Nombre', text: 'El nombre del Pokémon. Las letras "ex" significan que es una carta especial más poderosa.' },
@@ -91,7 +83,6 @@ const CardExplainer = {
   },
 
   renderHotspot(id, p, i) {
-    // Los puntos sobre la carta son para el ratón; con teclado se usa la lista (mismas acciones)
     return `<button type="button" class="explainer-hotspot" style="left:${p.x}%; top:${p.y}%" tabindex="-1" aria-hidden="true" data-point="${i}" onclick="event.stopPropagation(); CardExplainer.select('${id}', ${i})">${i + 1}</button>`;
   },
 
@@ -137,7 +128,6 @@ const CardExplainer = {
     const point = this.POINTS[index];
     if (!st || !point) return;
     st.active = index;
-    // Gira la carta hacia la cara donde está el punto
     const wantBack = point.face === 'back';
     if (wantBack !== this.isBack(st)) {
       st.rotY = wantBack ? 180 : 0;

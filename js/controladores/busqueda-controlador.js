@@ -1,11 +1,4 @@
-/**
- * Controlador de pages/busqueda.html
- * Explorar cartas: escribir, buscar en la API y abrir/cerrar el detalle.
- * Recibe las acciones del usuario, actualiza el modelo (Store / SupabaseAPI) y pide a la vista
- * (SearchResultsView, js/vistas/search-results.js) que se vuelva a dibujar.
- */
 const BusquedaControlador = {
-  // Lo llama app.renderCurrentView() después de dibujar la vista
   enlazar: () => {
     const input = document.getElementById('search-view-input');
     if (input && SearchResultsView.currentQuery) BusquedaControlador.executeSearch(SearchResultsView.currentQuery);
@@ -15,7 +8,6 @@ const BusquedaControlador = {
     }
   },
 
-  // Espera 400 ms desde la última tecla antes de consultar la API
   handleInput: (val) => {
     if (SearchResultsView._debounceTimer) {
       clearTimeout(SearchResultsView._debounceTimer);
@@ -56,7 +48,7 @@ const BusquedaControlador = {
 
   updateUrl: (q) => {
     if (typeof history === 'undefined' || typeof app === 'undefined') return;
-    try { history.replaceState(null, '', app.url('search-results', q ? { q } : null)); } catch (e) { /* sin historial */ }
+    try { history.replaceState(null, '', app.url('search-results', q ? { q } : null)); } catch (e) { }
   },
 
   executeSearch: async (query) => {
@@ -79,13 +71,12 @@ const BusquedaControlador = {
     let failed = false;
     try {
       const all = (typeof PokemonAPI !== 'undefined' && PokemonAPI.searchCards) ? await PokemonAPI.searchCards(q) : [];
-      // El respaldo local de PokemonAPI no se mezcla aquí: si las dos APIs fallan es un error de conexión
       items = (all || []).filter(c => c.fuente === 'pokemontcg.io' || c.fuente === 'tcgdex.net');
       failed = (all || []).length > 0 && items.length === 0;
     } catch (err) {
       failed = true;
     }
-    if (searchId !== SearchResultsView._searchId) return; // llegó una búsqueda más reciente
+    if (searchId !== SearchResultsView._searchId) return;
 
     SearchResultsView.results = items;
     SearchResultsView.isLoading = false;
@@ -131,10 +122,8 @@ const BusquedaControlador = {
       </div>
     `;
     SearchResultsView._dialogReturnFocus = trigger || null;
-    // El botón que abrió el diálogo recibe el foco al cerrarlo (también con Esc)
     if (trigger && trigger.focus) trigger.focus();
     app.openDialog('explore-card-dialog');
-    // Si la API del listado no trajo precio, se consulta el detalle de la carta
     if (!card.precioMercado && typeof PokemonAPI !== 'undefined' && PokemonAPI.fetchMarketPrice) {
       const cell = document.getElementById('explore-card-price');
       if (cell) cell.innerHTML = '<span class="font-normal text-slate-600">Consultando…</span>';

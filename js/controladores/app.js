@@ -17,7 +17,6 @@ const app = {
       }
       if (e.key !== 'Escape') return;
 
-      // Esc cierra solo la capa superior: diálogo, filtros móviles o buscador
       const topId = this._dialogStack[this._dialogStack.length - 1];
       if (topId) {
         if (topId === 'psa-guide-modal') this.closePSAGuideModal();
@@ -70,14 +69,12 @@ const app = {
       });
   },
 
-  // Iconos Lucide decorativos: ocultos para lectores de pantalla y con el mismo grosor
   refreshIcons() {
     if (typeof lucide !== 'undefined' && lucide.createIcons) {
       lucide.createIcons({ attrs: { 'aria-hidden': 'true', 'stroke-width': 2 } });
     }
   },
 
-  // Supabase no respondió: se muestra el catálogo de respaldo de data.js
   showOfflineNotice() {
     const main = document.getElementById('app-view');
     if (!main || document.getElementById('offline-notice')) return;
@@ -95,7 +92,6 @@ const app = {
     this.refreshIcons();
   },
 
-  // Cada vista es una página HTML independiente
   PAGES: {
     home: 'index.html',
     catalog: 'pages/catalogo.html',
@@ -110,8 +106,6 @@ const app = {
     'search-results': 'pages/busqueda.html',
     guide: 'pages/guia.html'
   },
-
-  // ------------------------------------------------ Menú desplegable "Expansiones"
 
   isExpansionsMenuOpen() {
     const menu = typeof document !== 'undefined' && document.getElementById('expansions-menu');
@@ -178,7 +172,6 @@ const app = {
         if (menu.contains(e.target) || (t && t.contains(e.target))) return;
         this.closeExpansionsMenu(false);
       });
-      // Flechas arriba/abajo recorren las expansiones; Tab fuera del panel lo cierra
       menu.addEventListener('keydown', (e) => {
         if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
         const links = Array.from(menu.querySelectorAll('.expansion-link'));
@@ -227,7 +220,6 @@ const app = {
       if (found) {
         Store.data.currentPdpProduct = found;
         Store.data.pdpSelectedCondition = ['raw', 'psa9'].includes(found.condicionPrincipal) ? found.condicionPrincipal : 'psa10';
-        // Si ese grado está agotado se abre la ficha en el primero que tenga stock
         if (typeof CatalogView !== 'undefined' && CatalogView.availableGrades && !CatalogView.isSealedItem(found)) {
           const inStock = CatalogView.availableGrades(found);
           if (inStock.length && !inStock.includes(Store.data.pdpSelectedCondition)) {
@@ -249,7 +241,6 @@ const app = {
       Store.data.catalogFilters.era = catParam ? 'all' : (eraParam || 'all');
       Store.data.catalogFilters.set = setParam && typeof EXPANSIONES !== 'undefined' && EXPANSIONES.some(e => e.slug === setParam) ? setParam : 'all';
       Store.data.catalogFilters.page = Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1;
-      // La búsqueda solo se aplica cuando viene en la URL (?q=)
       Store.data.catalogFilters.searchQuery = qParam;
       Store.data.searchQuery = qParam;
       const searchInput = document.getElementById('global-search');
@@ -265,7 +256,6 @@ const app = {
     if (route === 'tracking' || route === 'confirmation') {
       const orderParam = params.get('order');
       if (orderParam) Store.data.activeTrackingOrderId = orderParam;
-      // El seguimiento solo abre un pedido concreto si viene en la URL; si no, muestra la lista
       if (route === 'tracking') Store.data.trackingRequestedOrder = orderParam || null;
     }
 
@@ -381,7 +371,6 @@ const app = {
     this._firstRenderDone = true;
   },
 
-  // Controlador de cada página: enlaza los eventos que la vista no declara en su HTML
   CONTROLADORES: {
     catalog: 'CatalogoControlador', pdp: 'ProductoControlador', checkout: 'CheckoutControlador',
     auth: 'CuentaControlador', profile: 'PerfilControlador', tracking: 'SeguimientoControlador',
@@ -394,7 +383,6 @@ const app = {
     if (controlador && typeof controlador.enlazar === 'function') controlador.enlazar();
   },
 
-  // Re-renderizar reemplaza el HTML: se recuerda qué control tenía el foco para devolvérselo
   getFocusKey(container) {
     if (typeof document === 'undefined') return null;
     const el = document.activeElement;
@@ -419,7 +407,6 @@ const app = {
     return Array.from(main.querySelectorAll('[onclick]')).find(el => el.getAttribute('onclick') === code) || null;
   },
 
-  // Al llegar desde otra página del sitio, el foco empieza en el encabezado de la vista
   focusHeadingAfterNavigation() {
     if (typeof document === 'undefined' || !document.referrer || window.location.hash) return;
     try {
@@ -549,7 +536,6 @@ const app = {
       text.innerText = `Ítem "${removed.name}" eliminado de la bolsa.`;
       banner.classList.remove('hidden');
       this.refreshIcons();
-      // El botón que abrió el diálogo desapareció con el ítem: el foco va a "Deshacer"
       const undoBtn = document.getElementById('undo-action-btn');
       if (undoBtn && typeof undoBtn.focus === 'function') undoBtn.focus();
     }
@@ -580,7 +566,6 @@ const app = {
     }
   },
 
-  // ---- Diálogos modales: foco inicial, trampa de Tab, Esc y retorno del foco ----
   _dialogStack: [],
   _dialogTriggers: {},
 
@@ -633,7 +618,6 @@ const app = {
     const items = this.getFocusable(modal);
     const active = document.activeElement;
     if (!items.length) {
-      // Diálogo sin controles (pago en curso): el foco se queda en su contenido
       e.preventDefault();
       return;
     }
@@ -657,7 +641,6 @@ const app = {
     this.closeDialog('psa-guide-modal');
   },
 
-  // "Saltar al contenido": con <base href="../"> el href recargaría la página y perdería ?id=
   setupSkipLink() {
     if (typeof document.querySelector !== 'function') return;
     const link = document.querySelector('.skip-link');
@@ -706,7 +689,6 @@ const app = {
     }
   },
 
-  // Error persistente junto al formulario de acceso: el toast desaparece a los 2.5 s (WCAG 3.3.1)
   showFormError(message) {
     if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
     document.querySelectorAll('[data-form-error]').forEach(el => {
@@ -715,7 +697,6 @@ const app = {
     });
   },
 
-  // Guarda la sesión y trae desde Supabase el historial de órdenes del usuario
   async startSession(user) {
     Store.data.currentUser = user;
     Store.saveUserSession();
@@ -791,7 +772,6 @@ const app = {
 
     searchInput.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        // Cierra el desplegable sin sacar el foco del buscador
         e.stopPropagation();
         closeSpotlight();
       } else if (e.key === 'Enter') {
@@ -808,7 +788,6 @@ const app = {
       }
     });
 
-    // Flechas arriba/abajo recorren los resultados; Esc vuelve al buscador
     if (dropdown) {
       dropdown.addEventListener('keydown', (e) => {
         const items = resultButtons();
@@ -820,15 +799,12 @@ const app = {
           else items[Math.min(next, items.length - 1)].focus();
         } else if (e.key === 'Escape') {
           e.stopPropagation();
-          // Primero el foco (su listener reabre el desplegable) y luego se cierra
           searchInput.focus();
           closeSpotlight();
         }
       });
     }
 
-    // Si el foco sale del buscador con Tab, se cierra el fondo oscurecido
-    // (un clic dentro del buscador no cuenta: Safari no enfoca botones al pulsarlos)
     if (container) {
       let pointerInside = false;
       container.addEventListener('pointerdown', () => {
@@ -853,7 +829,6 @@ const app = {
 
     const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     const q = (rawQuery || '').toLowerCase().trim();
-    // Buscador de la tienda: solo inventario con stock
     const inStock = p => typeof CatalogView === 'undefined' || !CatalogView.matchesCategory || CatalogView.matchesCategory(p, 'all');
     const matches = PRODUCTS.filter(p => inStock(p) && (
       (p.nombre || '').toLowerCase().includes(q) ||
@@ -934,7 +909,6 @@ const app = {
     this.openProductPDP(cardId);
   },
 
-  // Enter en el buscador de la navbar: busca en el inventario de la tienda (catálogo)
   executeGlobalSearch(query) {
     const backdrop = document.getElementById('search-spotlight-backdrop');
     const dropdown = document.getElementById('search-live-dropdown');
@@ -953,7 +927,6 @@ const app = {
     const container = document.getElementById('toast-container');
     if (!container) return;
 
-    // Strict singleton: clear pending timer and existing toast
     if (this._activeToastTimeout) {
       clearTimeout(this._activeToastTimeout);
       this._activeToastTimeout = null;
@@ -993,7 +966,6 @@ const app = {
       toast.classList.add('translate-y-0', 'opacity-100');
     }
 
-    // Auto-dismiss after exactly 2.5 seconds (2500ms)
     this._activeToastTimeout = setTimeout(() => {
       toast.classList.add('opacity-0', 'translate-y-2');
       setTimeout(() => {

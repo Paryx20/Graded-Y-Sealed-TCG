@@ -1,9 +1,3 @@
-/**
- * Controlador de pages/perfil.html
- * Perfil: pestañas, guardar datos y cambiar la contraseña.
- * Recibe las acciones del usuario, actualiza el modelo (Store / SupabaseAPI) y pide a la vista
- * (ProfileView, js/vistas/profile.js) que se vuelva a dibujar.
- */
 const PerfilControlador = {
   switchTab: (tabName) => {
     Store.data.profileActiveTab = tabName;
@@ -16,7 +10,6 @@ const PerfilControlador = {
     return !!(input && user && input.value.trim().toLowerCase() !== (user.email || '').toLowerCase());
   },
 
-  // Muestra la contraseña actual solo si el correo cambió
   toggleEmailPassword: () => {
     const row = document.getElementById('prof-email-pass-row');
     if (row) row.classList.toggle('hidden', !PerfilControlador.emailChanged());

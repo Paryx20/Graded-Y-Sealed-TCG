@@ -1,8 +1,3 @@
-/**
- * Conexión a la base local SQLite (node:sqlite, incluido en Node 22.13+; no hay que compilar nada).
- * Si el archivo no existe, crea las tablas (base-datos/sqlite/schema.sql) y carga el catálogo
- * de js/modelos/data.js con el mismo seed que Supabase (servidor/base-datos/semilla.js).
- */
 const fs = require('fs');
 const path = require('path');
 const { DatabaseSync } = require('node:sqlite');
@@ -17,7 +12,6 @@ const crearTablas = db => {
   db.exec(generarSeed().sql);
 };
 
-// Ejecuta fn dentro de una transacción: si algo falla, se revierte todo
 const enTransaccion = (db, fn) => {
   db.exec('begin');
   try {
@@ -30,7 +24,6 @@ const enTransaccion = (db, fn) => {
   }
 };
 
-// ruta ':memory:' crea una base temporal (la usan los tests)
 const abrirBase = (ruta = process.env.SQLITE_RUTA || RUTA_POR_DEFECTO) => {
   const esNueva = ruta === ':memory:' || !fs.existsSync(ruta);
   if (ruta !== ':memory:') fs.mkdirSync(path.dirname(ruta), { recursive: true });

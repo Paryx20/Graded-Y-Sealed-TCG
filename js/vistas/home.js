@@ -1,7 +1,6 @@
 const HomeView = {
   render() {
     const featuredIds = ['charizard-ex-paldean', 'pikachu-crown-zenith', 'greninja-ex-twilight', 'umbreon-vmax-evolving-skies'];
-    // Solo se destaca lo que tiene stock; si un destacado se agota, entra otra carta disponible
     const available = p => typeof CatalogView === 'undefined' || !CatalogView.matchesCategory || CatalogView.matchesCategory(p, 'all');
     const featuredCards = featuredIds
       .map(id => PRODUCTS.find(p => p.id === id))
@@ -11,11 +10,9 @@ const HomeView = {
       .slice(0, featuredIds.length - featuredCards.length)
       .forEach(p => featuredCards.push(p));
 
-    // Sobres primero (lo más fácil para empezar) y luego cajas
     const sealedAll = PRODUCTS.filter(p => p.categoria === 'sealed' && available(p));
     const sealedProducts = [...sealedAll.filter(p => p.esSobre), ...sealedAll.filter(p => !p.esSobre)].slice(0, 4);
 
-    // Carta del hero: el slab PSA 10 más caro con stock (no repite los destacados)
     const priceOf = p => Number((p.precios && p.precios.psa10) || 0);
     const heroCard = PRODUCTS
       .filter(p => p.categoria !== 'sealed' && !featuredCards.includes(p) &&
@@ -23,7 +20,6 @@ const HomeView = {
       .sort((a, b) => priceOf(b) - priceOf(a))[0] || null;
     const heroOption = heroCard ? { label: 'PSA 10', price: priceOf(heroCard) } : null;
 
-    // Expansiones con más productos en stock
     const expansions = (typeof EXPANSIONES !== 'undefined' ? EXPANSIONES : [])
       .map(e => ({ ...e, count: PRODUCTS.filter(p => p.expansion === e.slug && available(p)).length }))
       .filter(e => e.count > 0)
@@ -34,9 +30,7 @@ const HomeView = {
 
     return `
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-14">
-        <!-- 1. HERO -->
         <section aria-labelledby="hero-heading" class="relative rounded-lg overflow-hidden bg-[#0F172A] text-white border border-slate-800">
-          <!-- Video de fondo decorativo: se reproduce desde afterRender (respeta prefers-reduced-motion) -->
           <video
             id="hero-video"
             class="absolute inset-0 w-full h-full object-cover pointer-events-none"
@@ -113,7 +107,6 @@ const HomeView = {
           </div>
         </section>
 
-        <!-- 2. VENTAJAS (cortas) -->
         <section aria-label="Envíos y pagos" class="reveal">
           <ul class="grid grid-cols-2 lg:grid-cols-4 gap-3">
             ${[
@@ -129,7 +122,6 @@ const HomeView = {
           </ul>
         </section>
 
-        <!-- 3. ¿QUÉ SON LAS CARTAS POKÉMON? (para quien no conoce el tema) -->
         <section id="que-son" aria-labelledby="que-son-heading" class="reveal scroll-mt-32">
           <div class="max-w-2xl">
             <p class="text-sm font-semibold text-[#BE123C]">Para quien empieza</p>
@@ -169,7 +161,6 @@ const HomeView = {
           </div>
         </section>
 
-        <!-- 4. CONOCE UNA CARTA (3D) -->
         <section aria-labelledby="explainer-heading" class="reveal bg-white border border-slate-200 rounded-lg p-6 sm:p-8">
           <div class="max-w-2xl mb-4">
             <h2 id="explainer-heading" class="text-2xl sm:text-3xl font-bold text-[#0F172A] tracking-tight">Conoce una carta por dentro</h2>
@@ -185,7 +176,6 @@ const HomeView = {
           </div>
         </section>
 
-        <!-- 5. DESTACADOS -->
         <section aria-labelledby="vault-highlights-heading" class="reveal space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-slate-200 pb-3">
             <h2 id="vault-highlights-heading" class="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">Destacados</h2>
@@ -243,7 +233,6 @@ const HomeView = {
           </div>
         </section>
 
-        <!-- 6. SOBRES Y PRODUCTO SELLADO -->
         ${sealedProducts.length ? `
         <section aria-labelledby="sealed-vintage-heading" class="reveal space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-slate-200 pb-3">
@@ -293,7 +282,6 @@ const HomeView = {
           </div>
         </section>` : ''}
 
-        <!-- 7. COMPRAR POR EXPANSIÓN -->
         ${expansions.length ? `
         <section aria-labelledby="collections-nav-heading" class="reveal space-y-4">
           <div class="border-b border-slate-200 pb-3">
@@ -315,7 +303,6 @@ const HomeView = {
           </div>
         </section>` : ''}
 
-        <!-- 8. PRECIO DE MERCADO DE CUALQUIER CARTA -->
         <section class="reveal border border-slate-200 bg-[#F1F5F9] rounded-lg px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 class="text-base font-semibold text-[#0F172A]">¿Cuánto vale una carta que tienes en casa?</h2>
@@ -330,7 +317,6 @@ const HomeView = {
     `;
   },
 
-  // Las secciones aparecen suavemente al entrar en pantalla
   setupReveal() {
     if (typeof document.querySelectorAll !== 'function') return;
     const items = Array.from(document.querySelectorAll('#app-view .reveal'));
@@ -348,7 +334,6 @@ const HomeView = {
       });
     }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
     items.forEach(el => io.observe(el));
-    // Si algo tiene el foco dentro de una sección aún oculta, se muestra de inmediato
     if (!this._revealFocusBound) {
       this._revealFocusBound = true;
       document.addEventListener('focusin', e => {
@@ -358,7 +343,6 @@ const HomeView = {
     }
   },
 
-  // null = el usuario aún no ha elegido; se conserva entre re-renderizados del home
   videoPausedByUser: null,
   visibilityListenerAdded: false,
 
@@ -388,7 +372,6 @@ const HomeView = {
 
     video.addEventListener('play', syncButton);
     video.addEventListener('pause', syncButton);
-    // Si el video no carga, queda el póster/gradiente y el botón deja de tener sentido
     video.querySelector('source').addEventListener('error', () => { toggle.hidden = true; });
 
     toggle.addEventListener('click', () => {

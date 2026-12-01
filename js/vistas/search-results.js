@@ -1,11 +1,3 @@
-/**
- * Explorar cartas (pages/busqueda.html, ruta "search-results").
- *
- * Consulta la base pública de cartas Pokémon (pokemontcg.io y, si falla, TCGdex)
- * a través de PokemonAPI. Es una página de referencia: muestra el precio de mercado
- * que informa la API (TCGplayer/Cardmarket) solo como dato, sin vender esas cartas. Si una carta coincide con un producto en stock de la tienda,
- * se enlaza a su ficha. El buscador de la tienda es otro: el de la navbar.
- */
 const SearchResultsView = {
   currentQuery: '',
   isLoading: false,
@@ -97,8 +89,6 @@ const SearchResultsView = {
     if (input) input.focus();
   },
 
-  // Producto en stock de la tienda que es la misma carta: mismo nombre y además
-  // mismo número de carta o mismo set. Si no se puede confirmar, no se enlaza.
   findStoreMatch(card) {
     if (typeof PRODUCTS === 'undefined' || !card) return null;
     const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -118,7 +108,6 @@ const SearchResultsView = {
     }) || null;
   },
 
-  // TCGdex no devuelve el nombre del set en la búsqueda: se muestra el código del id
   hasRealSet(card) {
     return Boolean(card && card.set && !/^(TCG Set|Expansion)$/i.test(card.set));
   },
@@ -169,7 +158,6 @@ const SearchResultsView = {
   },
 
   renderZeroState(query) {
-    // Además de escapar, se quitan atributos de evento escritos en la consulta
     const q = this._escapeHtml(query).replace(/on\w+\s*=/gi, '');
     return `
       <div id="search-zero-state" class="border border-slate-200 rounded-lg p-10 text-center bg-white">

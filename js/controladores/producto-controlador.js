@@ -1,11 +1,4 @@
-/**
- * Controlador de pages/producto.html
- * Ficha de producto: elegir estado/grado, cantidad, añadir a la bolsa y volver.
- * Recibe las acciones del usuario, actualiza el modelo (Store / SupabaseAPI) y pide a la vista
- * (PDPView, js/vistas/pdp.js) que se vuelva a dibujar.
- */
 const ProductoControlador = {
-  // "Volver": regresa a la página anterior de la tienda; si se llegó desde fuera, al catálogo
   goBack: () => {
     const product = Store.data.currentPdpProduct;
     let sameOrigin = false;
@@ -26,20 +19,17 @@ const ProductoControlador = {
       if (typeof app !== 'undefined' && app.showToast) app.showToast('Este grado está agotado.', 'info');
       return;
     }
-    // Pasar entre Raw (sin gradear) y un grado PSA cambia el inspector: sin slab ni certificado en Raw
     const crossesRaw = (Store.data.pdpSelectedCondition === 'raw') !== (condKey === 'raw');
     Store.data.pdpSelectedCondition = condKey;
     const product = Store.data.currentPdpProduct || PRODUCTS[0];
     const prices = PDPView.getConditionPrices(product);
     const price = prices[condKey] || prices.psa10 || 1000;
 
-    // 1. Update displayed price in DOM
     const priceEl = document.getElementById('pdp-price');
     if (priceEl) {
       priceEl.innerText = `$${Number(price).toLocaleString('en-US', { minimumFractionDigits: 2 })} USD`;
     }
 
-    // 2. Update certification badge in 3D scene (without touching 3D object/transform)
     const certBadge = document.getElementById('pdp-cert-badge');
     if (certBadge) {
       certBadge.innerText = PDPView.getCertBadgeText(product, condKey);
@@ -51,7 +41,6 @@ const ProductoControlador = {
     const qtyEl = document.getElementById('pdp-quantity-value');
     if (qtyEl) qtyEl.innerText = '1';
 
-    // El botón de compra refleja el stock del grado elegido
     const addBtn = document.getElementById('pdp-add-to-cart');
     if (addBtn) {
       const soldOut = Store.getStock(product.id, condKey) === 0;
@@ -60,7 +49,6 @@ const ProductoControlador = {
       if (label) label.textContent = soldOut ? 'Agotado' : 'Añadir a la bolsa';
     }
 
-    // 3. Update condition radiogroup button styles
     const radiogroup = document.querySelector('[role="radiogroup"][aria-label="Condición de la carta"]');
     if (radiogroup) {
       const buttons = radiogroup.querySelectorAll('button');
@@ -84,25 +72,21 @@ const ProductoControlador = {
         if (headerDiv) {
           headerDiv.className = `text-xs font-bold flex items-center justify-between ${isActive ? 'text-white' : 'text-[#0F172A]'}`;
           
-          // Requirement R1: Remove all check icons (both initial <i> and Lucide-rendered <svg>)
           const existingIcons = headerDiv.querySelectorAll ? headerDiv.querySelectorAll('i, svg, [data-lucide="check"]') : [];
           if (existingIcons.length > 0) {
             existingIcons.forEach(icon => {
               if (typeof icon.remove === 'function') icon.remove();
             });
           }
-          // Direct fallback removals for single-query mocks
           const iIcon = headerDiv.querySelector ? headerDiv.querySelector('i') : null;
           if (iIcon && typeof iIcon.remove === 'function') iIcon.remove();
           const svgIcon = headerDiv.querySelector ? headerDiv.querySelector('svg') : null;
           if (svgIcon && typeof svgIcon.remove === 'function') svgIcon.remove();
 
-          // Array-based children cleanup for test mock environments
           if (Array.isArray(headerDiv.children)) {
             headerDiv.children = headerDiv.children.filter(c => c && c.tagName !== 'I' && c.tagName !== 'SVG');
           }
 
-          // If active, insert exactly one check icon and initialize with Lucide
           if (isActive) {
             headerDiv.insertAdjacentHTML('beforeend', '<i data-lucide="check" class="w-3.5 h-3.5 text-[#047857]"></i>');
             app.refreshIcons();
@@ -115,15 +99,12 @@ const ProductoControlador = {
       });
     }
 
-    // 4. Update market chart & trend badge (if chart is rendered)
     if (document.getElementById('pdp-interactive-chart') && typeof PDPView.drawChart === 'function') {
       PDPView.drawChart();
     }
 
-    // Cabecera, insignia y modos del inspector dependen de si la carta está gradeada
     if (crossesRaw) PDPView.applyGradedState(product, condKey);
 
-    // 5. User feedback toast
     if (typeof app !== 'undefined' && app.showToast) {
       app.showToast(`Grado seleccionado: ${(condKey || 'RAW').toUpperCase()} ($${Number(price).toLocaleString('en-US', { minimumFractionDigits: 2 })})`, 'info');
     }

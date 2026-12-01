@@ -1,9 +1,3 @@
-/**
- * Controlador de pages/catalogo.html
- * Catálogo: filtros, orden, paginación y "añadir rápido".
- * Recibe las acciones del usuario, actualiza el modelo (Store / SupabaseAPI) y pide a la vista
- * (CatalogView, js/vistas/catalog.js) que se vuelva a dibujar.
- */
 const CatalogoControlador = {
   goToPage: (n) => {
     Store.data.catalogFilters.page = n;
@@ -78,7 +72,6 @@ const CatalogoControlador = {
     const toggle = document.querySelector('[aria-controls="catalog-sidebar-filters"]');
     if (toggle) toggle.setAttribute('aria-expanded', CatalogView.mobileFiltersOpen ? 'true' : 'false');
 
-    // Al abrir, el foco entra al panel; al cerrar (también con Esc) vuelve al botón "Filtros"
     if (CatalogView.mobileFiltersOpen) {
       const first = sidebar && app.getFocusable(sidebar)[0];
       if (first) first.focus();

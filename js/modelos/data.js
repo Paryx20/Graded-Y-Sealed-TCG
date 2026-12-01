@@ -5,16 +5,10 @@ const APP_CONFIG = {
   PICKUP_SHIPPING_FEE: 0.00,
 };
 
-/**
- * Precios de cartas: el Raw es el precio de mercado real de TCGplayer (consultado en la API
- * de TCGdex el día PRECIOS_FECHA y fijado aquí, igual que en Supabase, para que el checkout cuadre).
- * Los grados PSA son estimaciones a partir del Raw.
- */
 const PRECIOS_FECHA = '2026-11-03';
 const PRECIOS_FUENTE = 'TCGplayer';
 const MULTIPLICADORES_PSA = { psa8: 1.6, psa9: 2.4, psa10: 4.5 };
 
-// Cálculo en centavos enteros con redondeo half-up, idéntico a round() de PostgreSQL
 const precioPorMultiplicador = (raw, multiplicador) => {
   const centavos = Math.round(raw * 100);
   return Math.round(centavos * Math.round(multiplicador * 10) / 10) / 100;
@@ -27,9 +21,6 @@ const preciosDesdeRaw = raw => ({
   psa10: precioPorMultiplicador(raw, MULTIPLICADORES_PSA.psa10)
 });
 
-/**
- * Catálogo principal: 10 cartas Pokémon con precio real de mercado
- */
 const POKEMON_CARDS_CATALOG_10 = [
   {
     id: 'pikachu-crown-zenith',
@@ -235,10 +226,6 @@ const POKEMON_CARDS_CATALOG_10 = [
   }
 ];
 
-/**
- * 30 cartas más del catálogo (precio Raw real de TCGplayer al PRECIOS_FECHA)
- * imagen: ruta en images.pokemontcg.io · respaldo local en assets/img/cards/<id>.png
- */
 const POKEMON_CARDS_EXTRA = [
   ['alakazam-ex-151', 'Alakazam ex', 'Alakazam ex Special Illustration Rare #201/165', 'Pokemon 151 2023', 'Special Illustration Rare', 'Psíquico', 'psa', 'sv3pt5/201', 56.97, 14.6],
   ['bulbasaur-151', 'Bulbasaur', 'Bulbasaur Illustration Rare #166/165', 'Pokemon 151 2023', 'Illustration Rare', 'Planta', 'raw', 'sv3pt5/166', 53.60, 12.9],
@@ -265,7 +252,6 @@ const POKEMON_CARDS_EXTRA = [
   ['umbreon-vmax-evolving-skies', 'Umbreon VMAX', 'Umbreon VMAX Holo Rare #095/203', 'Evolving Skies 2021', 'Holo Rare VMAX', 'Oscuridad', 'psa', 'swsh7/95', 28.83, 15.2],
   ['venusaur-ex-151', 'Venusaur ex', 'Venusaur ex Special Illustration Rare #198/165', 'Pokemon 151 2023', 'Special Illustration Rare', 'Planta', 'psa', 'sv3pt5/198', 86.23, 15.8],
   ['zapdos-ex-151', 'Zapdos ex', 'Zapdos ex Special Illustration Rare #202/165', 'Pokemon 151 2023', 'Special Illustration Rare', 'Eléctrico', 'psa', 'sv3pt5/202', 70.67, 13.1],
-  // v24: 5 cartas más buscadas (precio Raw de TCGplayer consultado el 2026-11-06)
   ['charizard-ex-sir-151', 'Charizard ex', 'Charizard ex Special Illustration Rare #199/165', 'Pokemon 151 2023', 'Special Illustration Rare', 'Fuego', 'psa', 'sv3pt5/199', 323.37, 18.4],
   ['lugia-v-alt-silver-tempest', 'Lugia V', 'Lugia V Alternate Art #186/195', 'Silver Tempest 2022', 'Alternate Art Ultra Rare', 'Incoloro', 'psa', 'swsh12/186', 488.36, 20.1],
   ['charizard-ex-sir-paldean-fates', 'Charizard ex', 'Charizard ex Special Illustration Rare #234/091', 'Paldean Fates 2024', 'Special Illustration Rare', 'Oscuridad', 'raw', 'sv4pt5/234', 256.92, 14.7],
@@ -293,9 +279,6 @@ const POKEMON_CARDS_EXTRA = [
   historialBase: [0.88, 0.89, 0.90, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.00]
 }));
 
-/**
- * Productos Sellados Vintage WotC
- */
 const SEALED_PRODUCTS = [
   {
     id: 'booster-team-rocket',
@@ -381,7 +364,6 @@ const SEALED_PRODUCTS = [
     rendimientoAnual: 21.8,
     historialBase: [0.82, 0.83, 0.85, 0.86, 0.88, 0.90, 0.91, 0.93, 0.95, 0.97, 0.98, 1.00]
   },
-  // Booster Box con fotos de producto
   {
     id: 'booster-box-base-1999',
     nombre: 'Booster Box Base Set 1999 1st Edition (36 sobres)',
@@ -464,7 +446,6 @@ const SEALED_PRODUCTS = [
     rendimientoAnual: 78.4,
     historialBase: [0.56, 0.57, 0.58, 0.60, 0.62, 0.64, 0.68, 0.72, 0.79, 0.88, 0.96, 1.00]
   },
-  // Sobres individuales: fotos de producto generadas con IA
   ...[
     {
       id: 'booster-pack-base-1999',
@@ -542,8 +523,6 @@ const SEALED_PRODUCTS = [
       descripcion: 'Sobre individual de Evoluciones Prismáticas con 10 cartas y posibilidad de Eeveelutions especiales',
       rendimientoAnual: 22.7
     },
-    // Sobres de las expansiones que también tienen cartas sueltas en la tienda.
-    // fotoProvisional: se muestra una ilustración SVG (tools/generar_sobres.js) hasta tener la foto WebP.
     {
       id: 'booster-pack-evolving-skies-2021',
       nombre: 'Booster Pack Evolving Skies',
@@ -787,7 +766,6 @@ const SEALED_PRODUCTS = [
     edicionEspecial: true,
     condicionPrincipal: 'sealed',
     certNumber: p.certNumber,
-    // foto.png: foto oficial de pokemon.com · contenido.png: qué trae la caja (si existe)
     imagenLocal: `assets/img/sealed/${p.id}/foto.png`,
     imagenFallbackUrl: `assets/img/sealed/${p.id}/frontal.svg`,
     galeria_sellada: {
@@ -817,9 +795,6 @@ const SEALED_PRODUCTS = [
   }))
 ];
 
-/**
- * Fixtures históricos preservados para retrocompatibilidad total con pruebas unitarias existentes
- */
 const LEGACY_FIXTURE_PRODUCTS = {
   'charizard-base': {
     id: 'charizard-base',
@@ -1030,10 +1005,6 @@ const LEGACY_FIXTURE_PRODUCTS = {
   }
 };
 
-/**
- * Expansiones (colecciones) para el menú "Expansiones" y el filtro ?set= del catálogo.
- * sets: valores exactos del campo `set` de los productos que pertenecen a cada una.
- */
 const EXPANSIONES = [
   { slug: 'base-set', nombre: 'Base Set', anio: 1999, serie: 'Vintage (Wizards of the Coast)', sets: ['Base Set 1999'] },
   { slug: 'fossil', nombre: 'Fossil', anio: 1999, serie: 'Vintage (Wizards of the Coast)', sets: ['Fossil WotC 1999'] },
@@ -1053,16 +1024,12 @@ const EXPANSIONES = [
   { slug: 'ascended-heroes', nombre: 'Ascended Heroes', anio: 2026, serie: 'Megaevolución', sets: ['Ascended Heroes 2026'] }
 ];
 
-/**
- * Catálogo Oficial Integrado Graded & Sealed TCG
- */
 const PRODUCTS = [
   ...POKEMON_CARDS_CATALOG_10,
   ...POKEMON_CARDS_EXTRA,
   ...SEALED_PRODUCTS
 ];
 
-// Ensure all products have standardized discriminators
 PRODUCTS.forEach(p => {
   const exp = EXPANSIONES.find(e => e.sets.includes(p.set));
   if (exp) p.expansion = exp.slug;
@@ -1102,7 +1069,6 @@ PRODUCTS.forEach(p => {
   }
 });
 
-// Exportaciones para entornos globales y módulos Node
 if (typeof globalThis !== 'undefined') {
   globalThis.APP_CONFIG = APP_CONFIG;
   globalThis.POKEMON_CARDS_CATALOG_10 = POKEMON_CARDS_CATALOG_10;

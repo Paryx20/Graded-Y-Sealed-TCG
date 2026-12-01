@@ -1,9 +1,3 @@
-/**
- * Graded & Sealed TCG — Capa de acceso a Supabase (usuarios, órdenes y tracking)
- * Todas las operaciones pasan por funciones RPC (ver base-datos/supabase/funciones_rpc.sql):
- * las contraseñas se cifran con bcrypt en el servidor y las tablas no son
- * legibles directamente desde el navegador.
- */
 const SupabaseAPI = {
   ERRORS: {
     EMAIL_EXISTE: 'Ya existe una cuenta con ese correo. Inicia sesión.',
@@ -29,7 +23,6 @@ const SupabaseAPI = {
     ORDEN_NO_CANCELABLE: 'Este pedido ya salió de la tienda y no se puede cancelar.'
   },
 
-  // Dos bases con la misma interfaz: SQLite si la página la sirve Express, Supabase en otro caso
   client() {
     if (typeof LocalAPI !== 'undefined' && LocalAPI.activo()) return LocalAPI.cliente();
     return (typeof SupabaseConfig !== 'undefined') ? SupabaseConfig.getClient() : null;
@@ -58,7 +51,6 @@ const SupabaseAPI = {
     return data;
   },
 
-  // Convierte la fila de la tabla `usuarios` al formato que usa la interfaz
   toUser(row) {
     if (!row) return null;
     return {
@@ -90,7 +82,6 @@ const SupabaseAPI = {
     return this.toUser(row);
   },
 
-  // email y currentPassword solo se envían cuando el usuario cambia su correo
   async updateProfile(token, { name, phone, city, address, email, currentPassword }) {
     const row = await this.rpc('actualizar_perfil', {
       p_token: token,
@@ -104,27 +95,22 @@ const SupabaseAPI = {
     return this.toUser(row);
   },
 
-  // Cambia la contraseña con sesión iniciada (exige la actual)
   async changePassword(token, currentPassword, newPassword) {
     return this.rpc('cambiar_password', { p_token: token, p_actual: currentPassword, p_nueva: newPassword });
   },
 
-  // Recuperación sin correo: se verifica con el correo y la cédula de la cuenta
   async resetPassword(email, idCard, newPassword) {
     return this.rpc('restablecer_password', { p_email: email, p_cedula: idCard, p_nueva: newPassword });
   },
 
-  // Cancela un pedido en preparación y devuelve el stock al inventario
   async cancelOrder(token, orderId) {
     return this.rpc('cancelar_orden', { p_token: token, p_codigo: orderId });
   },
 
-  // items: [{ sku, grado, cantidad, precio, nombre, imagen }] · card: { marca, ultimos4, titular, mes, anio } o null
   async saveOrder(token, order, items, card) {
     return this.rpc('guardar_orden', { p_token: token, p_orden: order, p_items: items, p_tarjeta: card || null });
   },
 
-  // Catálogo público (vista v_catalogo): precios, stock por grado e historial de 12 meses
   async loadCatalog() {
     const sb = this.client();
     if (!sb) throw new Error('Sin conexión con la base de datos (Supabase).');
@@ -149,7 +135,6 @@ const SupabaseAPI = {
     });
   },
 
-  // ---- Panel de inventario (base-datos/supabase/admin_rpc.sql): el servidor exige rol ADMIN
   async adminListProducts(token) {
     return (await this.rpc('admin_listar_productos', { p_token: token })) || [];
   },

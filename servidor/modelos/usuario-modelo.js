@@ -1,8 +1,3 @@
-/**
- * Modelo de usuarios (SQLite). Replica registrar_usuario, iniciar_sesion, actualizar_perfil,
- * cambiar_password, restablecer_password y _exigir_admin de base-datos/supabase/*.sql.
- * Los errores se lanzan con los mismos códigos que Supabase (SupabaseAPI.ERRORS los traduce).
- */
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 
@@ -12,7 +7,6 @@ const texto = v => (v === null || v === undefined ? '' : String(v).trim());
 const EMAIL_VALIDO = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i;
 const SESION_ADMIN_MS = 8 * 60 * 60 * 1000;
 
-// Cédula/RUC ecuatoriano (Módulo 10), igual que _cedula_valida en PostgreSQL
 const cedulaValida = valor => {
   const p = texto(valor);
   if (!/^\d{10}(\d{3})?$/.test(p)) return false;
@@ -41,14 +35,12 @@ const crearUsuarioModelo = db => {
   const porEmail = email => db.prepare('select * from usuarios where lower(email) = lower(?)').get(texto(email));
   const porToken = token => (token ? db.prepare('select * from usuarios where token_sesion = ?').get(String(token)) : undefined);
 
-  // Devuelve la cédula del dueño de la sesión o lanza SESION_INVALIDA
   const cedulaDeSesion = token => {
     const u = porToken(token);
     if (!u) fallo('SESION_INVALIDA');
     return u.cedula_ruc;
   };
 
-  // Crea o actualiza la dirección predeterminada y devuelve su id (null si no hay calle)
   const guardarDireccion = (cedula, calle, ciudad) => {
     if (!texto(calle)) return null;
     const actual = db.prepare('select direccion_id, ciudad from direcciones_envio where usuario_cedula = ? and es_predeterminada = 1').get(cedula);
@@ -85,7 +77,6 @@ const crearUsuarioModelo = db => {
     return usuarioJson(u.cedula_ruc);
   };
 
-  // Cambiar el correo exige la contraseña actual y que el nuevo correo esté libre
   const actualizarPerfil = (token, { nombre, telefono, ciudad, direccion, email, password }) => {
     const u = porToken(token);
     if (!u) fallo('SESION_INVALIDA');
@@ -114,7 +105,6 @@ const crearUsuarioModelo = db => {
     return true;
   };
 
-  // "Olvidé mi contraseña": verifica correo + cédula y cierra las sesiones abiertas
   const restablecerPassword = (email, cedula, nueva) => {
     const u = db.prepare('select * from usuarios where lower(email) = lower(?) and cedula_ruc = ?').get(texto(email), texto(cedula));
     if (!u) fallo('DATOS_NO_COINCIDEN');
@@ -124,7 +114,6 @@ const crearUsuarioModelo = db => {
     return true;
   };
 
-  // Rol ADMIN con sesión iniciada hace menos de 8 horas
   const exigirAdmin = token => {
     const u = porToken(token);
     const vigente = u && u.ultimo_acceso && Date.now() - Date.parse(u.ultimo_acceso) < SESION_ADMIN_MS;
@@ -132,7 +121,6 @@ const crearUsuarioModelo = db => {
     return u.cedula_ruc;
   };
 
-  // Solo para la terminal (servidor/base-datos/crear-admin.js)
   const asignarAdmin = email => {
     const r = db.prepare("update usuarios set rol = 'ADMIN' where lower(email) = lower(?)").run(texto(email));
     return r.changes > 0;

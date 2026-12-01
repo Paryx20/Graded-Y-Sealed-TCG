@@ -1,9 +1,3 @@
-/**
- * Controlador de pages/login.html
- * Cuenta: pestañas de acceso, iniciar sesión, registro y recuperar contraseña.
- * Recibe las acciones del usuario, actualiza el modelo (Store / SupabaseAPI) y pide a la vista
- * (CheckoutView, js/vistas/checkout.js) que se vuelva a dibujar.
- */
 const CuentaControlador = {
   switchAuthTab: (tab) => {
     CheckoutView.authTab = tab;

@@ -1,14 +1,9 @@
-/**
- * Modelo del catálogo e inventario (SQLite). Replica la vista v_catalogo y las funciones
- * admin_listar_productos, admin_actualizar_grado y admin_cambiar_activo.
- */
 const ORDEN_GRADOS = ['raw', 'psa8', 'psa9', 'psa10', 'sealed'];
 const fallo = codigo => { throw new Error(codigo); };
 const redondear = n => Math.round(Number(n) * 100) / 100;
 const json = (valor, porDefecto) => (valor ? JSON.parse(valor) : porDefecto);
 
 const crearProductoModelo = db => {
-  // Misma forma que la vista v_catalogo de Supabase (precios, stock e historial como objetos)
   const catalogo = () => db.prepare('select * from v_catalogo').all().map(fila => ({
     ...fila,
     precios: json(fila.precios, {}),
@@ -31,7 +26,6 @@ const crearProductoModelo = db => {
       .sort((a, b) => ORDEN_GRADOS.indexOf(a.grado) - ORDEN_GRADOS.indexOf(b.grado))
   }));
 
-  // Cambia precio y stock de un grado y registra el precio en el historial del mes actual
   const actualizarGrado = (sku, grado, precio, stock) => {
     if (precio === null || precio === undefined || !(Number(precio) > 0)) fallo('PRECIO_INVALIDO');
     if (stock === null || stock === undefined || !Number.isInteger(Number(stock)) || Number(stock) < 0) fallo('STOCK_INVALIDO');

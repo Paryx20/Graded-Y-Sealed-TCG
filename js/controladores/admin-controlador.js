@@ -1,9 +1,3 @@
-/**
- * Controlador de pages/admin.html
- * Panel de inventario: acceso, cargar productos, guardar precios/stock y ocultar productos.
- * Recibe las acciones del usuario, actualiza el modelo (Store / SupabaseAPI) y pide a la vista
- * (AdminView, js/vistas/admin.js) que se vuelva a dibujar.
- */
 const AdminControlador = {
   loadProducts: async () => {
     AdminView.products = await SupabaseAPI.adminListProducts(AdminView.token);

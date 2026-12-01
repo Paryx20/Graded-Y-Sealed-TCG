@@ -1,6 +1,3 @@
-/**
- * Controlador del panel de inventario: cada acción exige rol ADMIN antes de tocar el modelo.
- */
 const crearAdminControlador = ({ usuarios, productos }) => {
   const comoAdmin = accion => a => {
     usuarios.exigirAdmin(a.p_token);

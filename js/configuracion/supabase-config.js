@@ -1,11 +1,3 @@
-/**
- * Graded & Sealed TCG — Configuración de Supabase (base de datos en la nube)
- * Solo lleva la clave pública (publishable/anon); nunca la service_role.
- * Si la tienda la sirve el servidor Express, se usa SQLite en su lugar (ver js/configuracion/entorno.js).
- *
- * Nota sobre funciones flecha: los métodos que usan `this` (isConfigured, getClient…) se escriben
- * como método abreviado `nombre() {}`; con una flecha `this` dejaría de apuntar al objeto.
- */
 ((global) => {
   'use strict';
 
@@ -22,7 +14,6 @@
         if (stored) return stored;
       }
     } catch (e) {
-      // Ignorar restricciones de almacenamiento local
     }
     return '';
   };

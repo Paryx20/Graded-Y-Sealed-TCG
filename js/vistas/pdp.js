@@ -19,13 +19,11 @@ const PDPView = {
     return map[condition] || 'PSA 10 GEM MT';
   },
 
-  // Una carta Raw no está gradeada: no lleva número de certificado PSA
   getCertBadgeText(product, condition) {
     if (condition === 'raw') return `${this.getConditionFullTitle('raw')} • Near Mint`;
     return `${this.getConditionFullTitle(condition)} • #${product.certNumber || '48291034'}`;
   },
 
-  // La ficha usa la versión grande de pokemontcg.io; la cuadrícula carga la pequeña
   hiresImage(url) {
     return /^https:\/\/images\.pokemontcg\.io\/.+(?<!_hires)\.png$/.test(url || '')
       ? url.replace(/\.png$/, '_hires.png')
@@ -43,15 +41,12 @@ const PDPView = {
 
       return `
         <div class="w-full max-w-[340px] mx-auto psa-acrylic-slab transition-all duration-300 relative select-none">
-          <!-- Official PSA White Paper Label with Signature Red Border Frame -->
           <div class="psa-flip-label psa-official-label mb-3 relative">
-            <!-- Header Bar: PROFESSIONAL SPORTS AUTHENTICATOR & PSA -->
             <div class="flex items-center justify-between text-xs sm:text-[8.5px] font-bold text-[#D8232A] tracking-wider uppercase border-b border-rose-100 pb-1 mb-1.5 select-none">
               <span class="tracking-widest">PROFESSIONAL SPORTS AUTHENTICATOR</span>
               <span>PSA</span>
             </div>
 
-            <!-- 3-Line Official Typography Grid -->
             <div class="grid grid-cols-12 gap-1 items-start text-[#0F172A] font-mono leading-tight">
               <div class="col-span-8 text-left space-y-0.5">
                 <div class="text-xs font-bold tracking-tight line-clamp-1 uppercase text-slate-900">${String(product.set || 'EXP').toUpperCase()}</div>
@@ -67,7 +62,6 @@ const PDPView = {
               </div>
             </div>
 
-            <!-- Bottom Row: Barcode, Center Hologram Security Foil & Cert Number -->
             <div class="mt-2 pt-1 border-t border-slate-200 flex items-center justify-between gap-1">
               <div class="psa-barcode flex-shrink-0" role="img" aria-label="Código de barras oficial"></div>
               <div class="psa-hologram-emblem flex-shrink-0 flex items-center justify-center px-1.5 py-0.5 rounded bg-gradient-to-r from-slate-200 via-amber-100 to-slate-200 border border-slate-300 text-xs font-bold shadow-xs" title="PSA Authentic Security Hologram">
@@ -77,15 +71,12 @@ const PDPView = {
             </div>
           </div>
 
-          <!-- Inner Acrylic Recess with 4 Structural Corner Notches ("Muescas") -->
           <div class="psa-inner-well aspect-[3/4] flex items-center justify-center relative overflow-hidden">
-            <!-- 4 Structural Corner Cutouts -->
             <div class="psa-notch psa-notch-tl" aria-hidden="true"></div>
             <div class="psa-notch psa-notch-tr" aria-hidden="true"></div>
             <div class="psa-notch psa-notch-bl" aria-hidden="true"></div>
             <div class="psa-notch psa-notch-br" aria-hidden="true"></div>
 
-            <!-- Centered Card Artwork without artificial overlay sticker -->
             <img 
               src="${mainImage}"
               alt="${product.nombre} encapsulada en Slab PSA"
@@ -98,7 +89,6 @@ const PDPView = {
             />
           </div>
 
-          <!-- Molded Acrylic PSA Emboss (Bottom-Right) -->
           <div class="psa-molded-logo" aria-hidden="true">PSA</div>
         </div>
       `;
@@ -174,7 +164,6 @@ const PDPView = {
     };
   },
 
-  // Ángulo válido para este producto (el guardado puede no existir en su galería)
   resolveSealedAngle(product, angle) {
     const gallery = this.getSealedGallery(product);
     if (gallery[angle]) return angle;
@@ -321,7 +310,6 @@ const PDPView = {
     const isSealed = product.tipo_discriminador === 'PRODUCTO_SELLADO' || product.categoria === 'sealed' || product.tipo_item === 'PRODUCTO_SELLADO';
     const condition = Store.data.pdpSelectedCondition || 'psa10';
     const isRaw = !isSealed && condition === 'raw';
-    // Una carta Raw no viene encapsulada: sin vista de slab PSA
     if (isRaw && Store.data.pdpInspectorMode === 'slab') Store.data.pdpInspectorMode = 'front';
     const mode = Store.data.pdpInspectorMode || 'front';
     const activeAngle = Store.data.pdpSealedAngle || 'perspectiva';
@@ -567,7 +555,6 @@ const PDPView = {
     `;
   },
 
-  // Relación sobre ↔ cartas de la misma expansión
   renderRelated(product, isSealed) {
     if (!product.expansion || typeof PRODUCTS === 'undefined') return '';
     const available = p => typeof CatalogView === 'undefined' || !CatalogView.matchesCategory || CatalogView.matchesCategory(p, 'all');
@@ -608,7 +595,6 @@ const PDPView = {
     `;
   },
 
-  // Stock real por grado leído de Supabase (certificaciones_psa)
   renderStockBadge(product, grade) {
     const stock = Store.getStock(product.id, grade);
     let text = 'Disponible bajo pedido';
@@ -631,7 +617,6 @@ const PDPView = {
     this.bindCard3DController();
   },
 
-  // Origen del precio: solo para las cartas de la bóveda (data.js), no para las traídas por la búsqueda
   renderPriceSourceNote(product) {
     if (!product || typeof PRECIOS_FECHA === 'undefined' || typeof PRODUCTS === 'undefined') return '';
     if (!PRODUCTS.some(p => p.id === product.id && p.tipo_discriminador === 'CARTA_INDIVIDUAL')) return '';
@@ -650,7 +635,6 @@ const PDPView = {
       return { raw: 50, psa8: 68, psa9: 105, psa10: 260 };
     }
 
-    // If complete explicit precios dictionary already exists, return it
     if (product.precios && 
         typeof product.precios.raw === 'number' && 
         typeof product.precios.psa8 === 'number' && 
@@ -659,7 +643,6 @@ const PDPView = {
       return product.precios;
     }
 
-    // Determine base price deterministically
     let basePrice = 50;
     if (product.precios && typeof product.precios.raw === 'number') {
       basePrice = product.precios.raw;
@@ -692,10 +675,8 @@ const PDPView = {
     const card = document.getElementById('pdp-3d-object');
     if (!scene || !card) return;
 
-    // Defensive check for headless/mock test environments
     if (typeof scene.addEventListener !== 'function') return;
 
-    // Abort previous event listeners to eliminate memory leaks across re-renders
     if (this._card3DAbort) {
       try { this._card3DAbort.abort(); } catch (_) {}
     }
@@ -704,7 +685,6 @@ const PDPView = {
 
     const mode = (typeof Store !== 'undefined' && Store.data && Store.data.pdpInspectorMode) || 'front';
 
-    // Initialize or synchronize internal rotation state
     if (!this._card3D || this._card3D.mode !== mode) {
       this._card3D = {
         mode,
@@ -748,7 +728,6 @@ const PDPView = {
     };
 
     const onPointerMove = (e) => {
-      // Sheen tracking remains active
       this.handleHoloMove(e);
 
       if (!this._card3D || !this._card3D.isDragging) return;
@@ -759,13 +738,10 @@ const PDPView = {
       const deltaX = pointer.clientX - this._card3D.startX;
       const deltaY = pointer.clientY - this._card3D.startY;
 
-      // Continuous horizontal rotation (0.55 deg/px)
       this._card3D.rotY = this._card3D.startRotY + deltaX * 0.55;
 
-      // Clamped vertical tilt (-40 deg to +40 deg, 0.35 deg/px)
       this._card3D.rotX = Math.max(-40, Math.min(40, this._card3D.startRotX - deltaY * 0.35));
 
-      // Calculate instantaneous velocity for release deceleration
       const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
       const dt = now - this._card3D.lastTime;
       if (dt > 10) {
@@ -789,7 +765,6 @@ const PDPView = {
         try { scene.releasePointerCapture(e.pointerId); } catch (_) {}
       }
 
-      // Smooth deceleration / momentum flick (sin inercia si el usuario pide menos movimiento)
       const vx = this._card3D.velocityX || 0;
       if (Math.abs(vx) > 0.15 && !this.prefersReducedMotion()) {
         const momentumY = Math.max(-60, Math.min(60, vx * 80));
@@ -806,7 +781,6 @@ const PDPView = {
     scene.addEventListener('pointerup', onPointerUp, listenerOpts);
     scene.addEventListener('pointercancel', onPointerUp, listenerOpts);
 
-    // Fallback mouse/touch listeners for environments without PointerEvent support
     scene.addEventListener('mousedown', onPointerDown, listenerOpts);
     scene.addEventListener('mousemove', onPointerMove, listenerOpts);
     scene.addEventListener('mouseup', onPointerUp, listenerOpts);
@@ -827,7 +801,6 @@ const PDPView = {
     scene.addEventListener('keydown', (e) => this.handleCard3DKey(e), listenerOpts);
   },
 
-  // Visor girable con el teclado: flechas giran/inclinan, Inicio o 0 restablece
   handleCard3DKey(e) {
     const moves = {
       ArrowLeft: [0, -15],
@@ -850,7 +823,6 @@ const PDPView = {
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   },
 
-  // Alternativa sin arrastre al visor 3D (WCAG 2.5.7)
   rotateCard3D(deltaX, deltaY) {
     if (!this._card3D) return;
     this._card3D.rotX = Math.max(-40, Math.min(40, this._card3D.rotX + deltaX));
@@ -908,11 +880,9 @@ const PDPView = {
     app.renderCurrentView();
   },
 
-  // Raw ⇄ PSA sin re-renderizar la vista (el visor 3D se conserva)
   applyGradedState(product, condKey) {
     const isRaw = condKey === 'raw';
     if (isRaw && Store.data.pdpInspectorMode === 'slab') {
-      // El slab no aplica a una carta sin gradear: el visor vuelve a la vista frontal
       this.setInspectorMode('front');
       return;
     }

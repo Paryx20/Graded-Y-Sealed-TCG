@@ -1,10 +1,3 @@
-/**
- * Aplicación Express (framework del servidor).
- *   - /js/configuracion/entorno.js → avisa al navegador que use la base SQLite.
- *   - /api/…               → rutas → controladores → modelos (servidor/rutas, controladores, modelos).
- *   - Resto                → las páginas de la tienda (vistas), igual que con un servidor estático.
- * Solo se publican las carpetas de la web: nunca servidor/, base-datos/, tests/ ni node_modules/.
- */
 const path = require('path');
 const express = require('express');
 const { crearRutasApi } = require('./rutas/api');

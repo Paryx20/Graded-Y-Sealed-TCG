@@ -1,26 +1,3 @@
-/**
- * ==============================================================================
- * PokemonAPI - Dual Search API with 3-Tier Automatic Failover Cascade
- * File: js/modelos/pokemon-api.js
- * 
- * Cascade Architecture:
- *   - Tier 1: pokemontcg.io (Primary Source, 4-second AbortController timeout)
- *   - Tier 2: tcgdex.net (Secondary Backup Source, 4-second AbortController timeout)
- *   - Tier 3: In-Memory Local Vault Catalog (Offline Fallback from PRODUCTS)
- * 
- * Standard Normalized Card Format:
- *   {
- *     id: string,
- *     nombre: string,
- *     set: string,
- *     rareza: string,
- *     imagen: string,
- *     precioEstimado: number,
- *     fuente: 'pokemontcg.io' | 'tcgdex.net' | 'local-vault'
- *   }
- * ==============================================================================
- */
-
 class PokemonAPI {
   constructor(localCatalog = null) {
     this.localCatalog = localCatalog;
@@ -32,19 +9,10 @@ class PokemonAPI {
     this._pendingResolve = null;
   }
 
-  /**
-   * Performs 3-tier cascade search: Primary -> Backup -> Offline Local
-   * @param {string} query - Search term
-   * @param {object} [options={}] - Mock / test options (failPrimary, failSecondary, primaryData, secondaryData, localCatalog)
-   * @returns {Promise<Array>} Normalized card objects
-   */
   async searchCards(query, options = {}) {
     const q = (query || '').trim();
     if (!q) return [];
 
-    // --------------------------------------------------------------------------
-    // TIER 1: pokemontcg.io (Primary Source)
-    // --------------------------------------------------------------------------
     try {
       if (options.failPrimary) {
         throw new Error('Primary source failure simulation (failPrimary=true)');
@@ -81,9 +49,6 @@ class PokemonAPI {
       console.warn('[PokemonAPI] Primary source (pokemontcg.io) failed, switching to backup (tcgdex.net)...', errPrimary.message || errPrimary);
     }
 
-    // --------------------------------------------------------------------------
-    // TIER 2: tcgdex.net (Secondary Backup Source)
-    // --------------------------------------------------------------------------
     try {
       if (options.failSecondary) {
         throw new Error('Secondary source failure simulation (failSecondary=true)');
@@ -120,13 +85,9 @@ class PokemonAPI {
       console.warn('[PokemonAPI] Backup source (tcgdex.net) failed, falling back to local vault catalogue...', errSecondary.message || errSecondary);
     }
 
-    // --------------------------------------------------------------------------
-    // TIER 3: Local Vault Catalogue (Offline Fallback)
-    // --------------------------------------------------------------------------
     return this._searchLocalCatalog(q, options);
   }
 
-  // Precio de mercado real informado por la API (TCGplayer o Cardmarket); null si no hay dato
   marketPriceOf(c) {
     if (!c) return null;
     const tp = (c.tcgplayer && c.tcgplayer.prices) || {};
@@ -148,7 +109,6 @@ class PokemonAPI {
   calculateRealisticPrice(c) {
     if (!c) return 25.00;
 
-    // 1. Direct API Market Data Check
     const marketPrice = 
       c.cardmarket?.prices?.averageSellPrice ||
       c.cardmarket?.prices?.trendPrice ||
@@ -164,7 +124,6 @@ class PokemonAPI {
       return Math.round(Number(marketPrice) * 100) / 100;
     }
 
-    // 2. Rarity Base Value
     const r = (c.rarity || c.rareza || '').toLowerCase();
     let base = 12.00;
     if (r.includes('secret') || r.includes('secreta') || r.includes('rainbow') || r.includes('hyper') || r.includes('alt art')) {
@@ -185,7 +144,6 @@ class PokemonAPI {
       base = 2.50;
     }
 
-    // 3. Vintage Era Multiplier
     const setAndId = `${c.set?.name || c.set || ''} ${c.id || ''}`.toLowerCase();
     let eraMultiplier = 1.0;
     if (/base|jungle|fossil|rocket|gym|neo|expedition|aquapolis|skyridge|1999|2000|2001|2002|wotc/i.test(setAndId)) {
@@ -198,7 +156,6 @@ class PokemonAPI {
       eraMultiplier = 1.2;
     }
 
-    // 4. Keyword Popularity Multiplier (Star Power)
     const name = (c.name || c.nombre || '').toLowerCase();
     let popMultiplier = 1.0;
     if (/charizard/i.test(name)) {
@@ -211,7 +168,6 @@ class PokemonAPI {
       popMultiplier = 1.3;
     }
 
-    // 5. Deterministic ID Hash Variance (Natural ±15% distribution)
     const cardId = String(c.id || name);
     let hash = 0;
     for (let i = 0; i < cardId.length; i++) {
@@ -241,7 +197,6 @@ class PokemonAPI {
   _normalizeSecondaryResults(cards) {
     if (!Array.isArray(cards)) return [];
 
-    // Sort cards with artwork first
     const sorted = [...cards].sort((a, b) => {
       const aHasImg = Boolean(a.image);
       const bHasImg = Boolean(b.image);
@@ -295,13 +250,6 @@ class PokemonAPI {
     }));
   }
 
-  /**
-   * Debounces user keystrokes by 400ms before triggering cascade search
-   * @param {string} query
-   * @param {Function} callback
-   * @param {object} [options={}]
-   * @returns {Promise<Array>}
-   */
   debounceSearch(query, callback, options = {}) {
     if (this._debounceTimer) {
       clearTimeout(this._debounceTimer);
@@ -321,7 +269,6 @@ class PokemonAPI {
     });
   }
 
-  // Static singleton methods for direct PokemonAPI.searchCards() usage
   static get instance() {
     if (!this._instance) {
       this._instance = new PokemonAPI();
@@ -337,7 +284,6 @@ class PokemonAPI {
     return this.instance.debounceSearch(query, callback, options);
   }
 
-  // El listado de TCGdex no trae precios: se piden al abrir el detalle de una carta
   static async fetchMarketPrice(card) {
     if (!card || card.fuente !== 'tcgdex.net' || !card.id || typeof fetch === 'undefined') return null;
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;

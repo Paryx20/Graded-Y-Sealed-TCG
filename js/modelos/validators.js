@@ -1,7 +1,3 @@
-/**
- * Graded & Sealed TCG — Validaciones de formularios
- * Cada validador devuelve '' si el valor es correcto o el mensaje de error.
- */
 const Validators = {
   NAME_RE: /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?:[ '-][A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)+$/,
   CITY_RE: /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?:[ .-][A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$/,
@@ -32,7 +28,6 @@ const Validators = {
     return '';
   },
 
-  // Devuelve los 9 dígitos del celular sin prefijo (+593 / 593 / 0)
   normalizePhone(value) {
     let d = (value || '').replace(/\D/g, '');
     if (d.startsWith('593')) d = d.slice(3);
@@ -69,8 +64,6 @@ const Validators = {
     if (!/[A-Za-z]/.test(v) || !/\d/.test(v)) return 'La contraseña debe combinar letras y números.';
     return '';
   },
-
-  // ---------------------------------------------------------------- Tarjetas
 
   cardBrand(number) {
     const n = (number || '').replace(/\D/g, '');
@@ -114,7 +107,6 @@ const Validators = {
     let year = parseInt(m[2], 10);
     if (year < 100) year += 2000;
     if (month < 1 || month > 12) return 'Mes de expiración inválido.';
-    // La tarjeta es válida hasta el último día del mes indicado
     const endOfMonth = new Date(year, month, 0, 23, 59, 59);
     if (endOfMonth < now) return 'La tarjeta está caducada.';
     if (year > now.getFullYear() + 10) return 'Fecha de expiración no válida.';
@@ -134,10 +126,6 @@ const Validators = {
     return '';
   },
 
-  /**
-   * Simulación de la respuesta del banco emisor. Las tarjetas de prueba
-   * permiten demostrar cada tipo de rechazo sin que se complete la compra.
-   */
   TEST_CARDS: {
     '4111111111111111': { approved: true },
     '4242424242424242': { approved: true },
@@ -157,8 +145,6 @@ const Validators = {
     return { approved: false, ...rule };
   },
 
-  // ------------------------------------------------------- Errores en línea
-
   showError(input, message) {
     if (!input) return;
     const anchor = input.closest('[data-field]') || input;
@@ -174,7 +160,6 @@ const Validators = {
     err.textContent = message || '';
     err.classList.toggle('hidden', !message);
     input.setAttribute('aria-invalid', message ? 'true' : 'false');
-    // El lector de pantalla lee el error al volver al campo (WCAG 3.3.1), sin perder la ayuda que ya tuviera
     const describedBy = ((input.getAttribute && input.getAttribute('aria-describedby')) || '')
       .split(' ').filter(id => id && id !== err.id);
     if (message) describedBy.push(err.id);
@@ -184,7 +169,6 @@ const Validators = {
     box.classList.toggle('!border-[#059669]', !message && !!input.value);
   },
 
-  // rules: { inputId: valueValidatorFn }. Devuelve true si todo es válido.
   validateAll(rules) {
     let firstInvalid = null;
     Object.entries(rules).forEach(([id, fn]) => {
@@ -198,7 +182,6 @@ const Validators = {
     return !firstInvalid;
   },
 
-  // Validación en vivo al salir del campo y al corregirlo
   attach(rules) {
     Object.entries(rules).forEach(([id, fn]) => {
       const input = document.getElementById(id);

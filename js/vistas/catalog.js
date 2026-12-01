@@ -2,7 +2,6 @@ const CatalogView = {
   mobileFiltersOpen: false,
   PAGE_SIZE: 12,
 
-  // Grados que cuenta cada categoría del catálogo
   CATEGORY_GRADES: {
     raw: ['raw'],
     psa: ['psa8', 'psa9', 'psa10'],
@@ -26,15 +25,12 @@ const CatalogView = {
     return Number((card.precios && card.precios[grade]) || 0);
   },
 
-  // Hay stock si el grado tiene precio y la base de datos no lo marca en 0.
-  // Sin conexión el stock es desconocido (null) y el producto se muestra.
   inStock(card, grade) {
     if (!(this.gradePrice(card, grade) > 0)) return false;
     const stock = Store.getStock(card.id, grade);
     return stock === null || stock > 0;
   },
 
-  // Grados con stock del producto, limitados a los de la categoría indicada
   availableGrades(card, category = 'all') {
     if (!card) return [];
     const own = this.isSealedItem(card) ? ['sealed'] : ['raw', 'psa8', 'psa9', 'psa10'];
@@ -44,13 +40,11 @@ const CatalogView = {
 
   matchesCategory(card, category) {
     if (!card) return false;
-    // Slabs PSA y Raw solo muestran cartas; las cajas y sobres van en Sellados
     if (category === 'sealed' && !this.isSealedItem(card)) return false;
     if ((category === 'psa' || category === 'raw') && this.isSealedItem(card)) return false;
     return this.availableGrades(card, category).length > 0;
   },
 
-  // Grado y precio que muestra la tarjeta: el más barato con stock dentro de la categoría
   getDisplayOption(card, category = Store.data.catalogFilters.category) {
     const grades = this.availableGrades(card, category);
     if (!grades.length) return { grade: this.isSealedItem(card) ? 'sealed' : 'raw', price: 0 };
@@ -58,7 +52,6 @@ const CatalogView = {
     return { grade, price: this.gradePrice(card, grade) };
   },
 
-  // Tipos de energía con al menos un producto en stock, en orden alfabético
   availableTypes() {
     return [...new Set(PRODUCTS.filter(card => this.matchesCategory(card, 'all')).map(card => card.tipo).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b, 'es'));
@@ -78,7 +71,6 @@ const CatalogView = {
 
       if (f.type !== 'all' && card.tipo !== f.type) return false;
 
-      // Sin el filtro de categoría (búsqueda ampliada) se exige igual que haya stock
       if (!useCategoryFilter && !this.matchesCategory(card, 'all')) return false;
 
       const refPrice = this.getDisplayOption(card, useCategoryFilter ? f.category : 'all').price;
@@ -104,8 +96,6 @@ const CatalogView = {
 
     let list = PRODUCTS.filter(card => testCard(card, true, true));
 
-    // Vault search fallback: If a text query produces 0 results within the selected category/era,
-    // fallback gracefully to searching across all categories in the vault so the user is never blocked.
     this.isVaultFallback = false;
     if (list.length === 0 && f.searchQuery) {
       const fallbackList = PRODUCTS.filter(card => testCard(card, false, false));
@@ -146,7 +136,6 @@ const CatalogView = {
     return 'Todo el catálogo';
   },
 
-  // Parámetros de la URL que describen el listado actual
   currentParams(extra) {
     const f = Store.data.catalogFilters;
     const params = {};
@@ -159,7 +148,6 @@ const CatalogView = {
     return Object.keys(params).length ? params : null;
   },
 
-  // Página actual (ajustada al total) y los productos que se muestran en ella
   paginate(list) {
     const f = Store.data.catalogFilters;
     const pages = Math.max(1, Math.ceil(list.length / this.PAGE_SIZE));
@@ -174,7 +162,6 @@ const CatalogView = {
     return `Mostrando ${pg.start + 1}–${pg.start + pg.items.length} de ${pg.total} productos`;
   },
 
-  // Números de página a mostrar: 1 … 4 5 6 … 10
   pageNumbers(page, pages) {
     const set = new Set([1, pages, page - 1, page, page + 1].filter(n => n >= 1 && n <= pages));
     const nums = [...set].sort((a, b) => a - b);
@@ -569,7 +556,6 @@ const CatalogView = {
     }).join('');
   },
 
-  // Grado y precio que se muestran en la tarjeta y que añade el botón rápido
   getQuickAddOption(card) {
     const f = Store.data.catalogFilters;
     return this.getDisplayOption(card, this.isVaultFallback ? 'all' : f.category);

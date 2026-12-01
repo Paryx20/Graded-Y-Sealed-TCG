@@ -1,17 +1,10 @@
-/**
- * Semilla del catálogo: genera los insert SQL a partir de js/modelos/data.js.
- * La usan el servidor (base SQLite nueva) y tools/generar_seed.js (seed de Supabase).
- * El SQL generado es compatible con PostgreSQL y con SQLite.
- */
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 
-// Stock inicial de la bóveda por grado
 const STOCK = { raw: 6, psa8: 3, psa9: 2, psa10: 2, sealed: 2, sobre: 5 };
-// Historial de 12 meses: dic-2025 a nov-2026
 const MONTHS = Array.from({ length: 12 }, (_, i) => {
   const d = new Date(Date.UTC(2025, 11 + i, 1));
   return d.toISOString().slice(0, 10);
@@ -23,7 +16,6 @@ const isSealed = p => p.tipo_discriminador === 'PRODUCTO_SELLADO' || p.categoria
 const localExists = img => img && !/^https?:/.test(img) && fs.existsSync(path.join(ROOT, img));
 const image = p => (localExists(p.imagenLocal) ? p.imagenLocal : (/^https?:/.test(p.imagenFallbackUrl || '') ? p.imagenFallbackUrl : p.imagenLocal));
 
-// Carga PRODUCTS de js/modelos/data.js en un contexto aislado (es un script del navegador)
 const cargarProductos = () => {
   const sandbox = {};
   sandbox.window = sandbox;
@@ -31,7 +23,6 @@ const cargarProductos = () => {
   return sandbox.__PRODUCTS;
 };
 
-// Devuelve { sql, resumen } con los insert del catálogo; con `solo` genera únicamente esos productos
 const generarSeed = ({ solo = [] } = {}) => {
   const todos = cargarProductos();
   const products = solo.length ? todos.filter(p => solo.includes(p.id)) : todos;
@@ -91,7 +82,6 @@ const generarSeed = ({ solo = [] } = {}) => {
     }
   });
 
-  // Solo se escriben las secciones con filas; con --solo cada insert ignora lo que ya existe
   const section = (header, rows) => {
     if (!rows.length) return;
     out.push(header);

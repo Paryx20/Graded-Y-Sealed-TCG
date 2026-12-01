@@ -1,7 +1,3 @@
-/**
- * Controlador de cuentas: traduce los parámetros de las RPC (p_…) a llamadas del modelo.
- * Los nombres de las acciones son los mismos que las funciones RPC de Supabase.
- */
 const crearUsuariosControlador = ({ usuarios }) => ({
   registrar_usuario: a => usuarios.registrar({
     cedula: a.p_cedula,

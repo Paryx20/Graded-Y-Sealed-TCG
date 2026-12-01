@@ -1,24 +1,9 @@
-/**
- * ==============================================================================
- * TrackingView - Mis pedidos y seguimiento de cada orden
- * File: js/vistas/tracking.js
- *
- * - Con sesión: lista de pedidos del usuario; al elegir uno se abre su detalle (?order=).
- * - Sin sesión: se busca un pedido con número de orden (o guía) + la cédula de la compra.
- * - El avance es simulado y depende del tiempo transcurrido desde la compra
- *   (MILESTONES_MIN), así que sigue avanzando aunque se cierre la página.
- * - Un pedido "En preparación" se puede cancelar: el stock vuelve al inventario.
- * ==============================================================================
- */
-
 const TrackingView = {
-  // Paso: 0 cancelado · 1 en preparación · 2 en camino / listo para retiro · 3 en reparto · 4 entregado / retirado
-  // Minutos desde la compra en que empieza cada paso (simulación para la demostración)
   MILESTONES_MIN: { 2: 2, 3: 5, 4: 10 },
   REFRESH_MS: 15000,
 
-  current: null,       // orden que se está mostrando
-  verifiedId: null,    // cédula con la que se abrió (para guardar el estado en Supabase)
+  current: null,
+  verifiedId: null,
   lookupError: '',
   confirmingCancel: false,
   _timer: null,
@@ -56,7 +41,6 @@ const TrackingView = {
     return Number.isFinite(t) ? t : null;
   },
 
-  // Paso según el tiempo transcurrido; nunca retrocede respecto al paso guardado
   getStep(order) {
     if (this.isCancelled(order)) return 0;
     const stored = typeof order.trackingStep === 'number' && order.trackingStep > 0 ? order.trackingStep : 1;
@@ -68,7 +52,6 @@ const TrackingView = {
     return Math.max(step, Math.min(stored, 4));
   },
 
-  // Fecha real o estimada de cada paso
   stepTime(order, step) {
     const start = this.createdAt(order);
     if (start === null) return null;
@@ -103,7 +86,6 @@ const TrackingView = {
   buildStages(order) {
     const step = this.getStep(order);
     const tpl = this.stageTemplates(order);
-    // Índice de la etapa activa según el paso
     const activeIdx = step === 4 ? tpl.length : tpl.reduce((idx, s, i) => (s.step <= step && i > 0 ? i : idx), 1);
     return tpl.map((s, idx) => {
       let status = 'pending';
@@ -131,7 +113,6 @@ const TrackingView = {
     return 'En preparación';
   },
 
-  // Porcentaje del recorrido completo (0 a 100)
   progressPercent(order) {
     const step = this.getStep(order);
     if (step === 0) return 0;
@@ -142,7 +123,6 @@ const TrackingView = {
     return Math.max(5, Math.min(99, Math.round(((Date.now() - start) / total) * 100)));
   },
 
-  // Guarda el paso calculado si cambió (local y en Supabase)
   syncStep(order) {
     const step = this.getStep(order);
     if (order.trackingStep === step && order.status === this.statusLabel(order)) return false;
@@ -163,9 +143,6 @@ const TrackingView = {
     }
   },
 
-  // -------------------------------------------------------------- Búsqueda
-
-  // Orden pedida en la URL (?order=) que pertenece al usuario con sesión
   resolveOrder() {
     const user = Store.data.currentUser;
     const wanted = Store.data.trackingRequestedOrder;
@@ -179,8 +156,6 @@ const TrackingView = {
     }
     return this.current;
   },
-
-  // ------------------------------------------------------------ Simulación
 
   afterRender() {
     this.clearSimulationTimer();
@@ -225,13 +200,9 @@ const TrackingView = {
     app.refreshIcons();
   },
 
-  // ----------------------------------------------------------- Cancelación
-
   canCancel(order) {
     return !!Store.data.currentUser && this.getStep(order) === 1;
   },
-
-  // ----------------------------------------------------------------- Vistas
 
   statusBadgeClass(order) {
     const step = this.getStep(order);

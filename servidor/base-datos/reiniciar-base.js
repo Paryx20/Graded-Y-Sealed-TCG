@@ -1,8 +1,3 @@
-/**
- * Vuelve la base SQLite al estado inicial (borra cuentas, pedidos y cambios de inventario).
- * Uso: npm run reiniciar-base   (con el servidor detenido)
- * No afecta a Supabase.
- */
 const fs = require('fs');
 const { abrirBase, RUTA_POR_DEFECTO } = require('./conexion');
 
