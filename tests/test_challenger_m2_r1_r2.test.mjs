@@ -1,19 +1,3 @@
-/**
- * ==============================================================================
- * ADVERSARIAL CHALLENGER TEST SUITE: MILESTONE 2 (R1 & R2)
- * File: tests/test_challenger_m2_r1_r2.test.mjs
- * 
- * Empirical verification, boundary stress tests, and attack harnesses for:
- *   - R1: Live tracking simulation progression (~2s automated timer) and
- *         delivery differentiation (pickup vs courier, Bóveda Quito card,
- *         suppression of truck graphics, timer cancellation on route change).
- *   - R2: Universal Google Sign-In containers (#auth login/register, checkout),
- *         JWT decoding fuzzing with hostile payloads, GIS dual-mode fallback,
- *         session state Store.data.currentUser updates, navbar reactivity,
- *         and clean sign-out protocol.
- * ==============================================================================
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -25,7 +9,6 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 
-// Factory for mock DOM elements
 function createMockElement(id = '', tag = 'div') {
   return {
     id,
@@ -65,7 +48,6 @@ function createMockElement(id = '', tag = 'div') {
   };
 }
 
-// Sandbox builder loading core application modules
 function createTestRuntime() {
   const elements = new Map();
 
@@ -121,7 +103,6 @@ function createTestRuntime() {
 
   const context = vm.createContext(sandbox);
 
-  // Load modules
   const dataCode = fs.readFileSync(path.join(ROOT_DIR, 'js/modelos/data.js'), 'utf8');
   vm.runInContext(dataCode + '\n; globalThis.APP_CONFIG = APP_CONFIG; globalThis.PRODUCTS = PRODUCTS; globalThis.POKEMON_CARDS_CATALOG_10 = POKEMON_CARDS_CATALOG_10; globalThis.LEGACY_FIXTURE_PRODUCTS = LEGACY_FIXTURE_PRODUCTS;', context);
 
@@ -149,7 +130,6 @@ function createTestRuntime() {
   return { context, sandbox, elements };
 }
 
-// Helper to construct valid mock Google JWT tokens
 function createMockGoogleJwt(payloadObject) {
   const header = { alg: 'RS256', typ: 'JWT', kid: 'mock-google-key' };
   const encodeB64Url = (obj) => {
@@ -159,10 +139,6 @@ function createMockGoogleJwt(payloadObject) {
   };
   return `${encodeB64Url(header)}.${encodeB64Url(payloadObject)}.mock_signature_bytes`;
 }
-
-// ==============================================================================
-// SUITE 1: Requirement R1 - Live Tracking Simulation Progression & Timer Lifecycle
-// ==============================================================================
 
 test('R1 Adversarial [1.1]: Accelerated ~2s simulation timer advances Stage 2 to completed and activates Stage 3', async () => {
   const { sandbox } = createTestRuntime();
@@ -184,14 +160,12 @@ test('R1 Adversarial [1.1]: Accelerated ~2s simulation timer advances Stage 2 to
   Store.data.orders = [testOrder];
   Store.data.activeTrackingOrderId = testOrder.orderId;
 
-  // Mount tracking view and trigger afterRender lifecycle
   TrackingView.afterRender();
 
   assert.ok(TrackingView._simulationTimer !== null, 'TrackingView must register an active _simulationTimer');
   assert.equal(testOrder.stages[1].status, 'active', 'Stage 2 must initially be active');
   assert.equal(testOrder.stages[2].status, 'pending', 'Stage 3 must initially be pending');
 
-  // Await exactly 2.15 seconds to simulate automated progression
   await new Promise(r => setTimeout(r, 2150));
 
   assert.equal(testOrder.stages[1].status, 'completed', 'Stage 2 must transition to completed after ~2s');
@@ -220,11 +194,9 @@ test('R1 Adversarial [1.2]: DOM updating renders checkmark ✓ for completed Sta
 
   const html = TrackingView.renderTimelineStages(order.stages);
 
-  // Stage 1 & 2 are completed -> must render data-lucide="check"
   const checkMatches = (html.match(/data-lucide="check"/g) || []).length;
   assert.equal(checkMatches, 2, 'Completed stages 1 and 2 must both display checkmark icon');
 
-  // Stage 3 is active -> must render data-lucide="package" with pulsating animation
   assert.ok(html.includes('data-lucide="package"'), 'Active Stage 3 must display package icon');
   assert.ok(html.includes('animate-pulse'), 'Active Stage 3 must have animate-pulse styling');
 });
@@ -249,22 +221,17 @@ test('R1 Adversarial [1.3]: Timer cancellation on route change prevents memory l
   Store.data.orders = [order];
   Store.data.activeTrackingOrderId = order.orderId;
 
-  // Mount tracking view and start simulation timer
   TrackingView.afterRender();
   assert.ok(TrackingView._simulationTimer !== null, 'Timer must be active initially');
 
-  // User immediately navigates away to #catalog before timer expires (at ~100ms)
   await new Promise(r => setTimeout(r, 100));
   sandbox.location.hash = '#catalog';
   app.handleRoute();
 
-  // Assert timer was cleaned up immediately by router
   assert.equal(TrackingView._simulationTimer, null, 'Router handleRoute must immediately clear _simulationTimer');
 
-  // Wait 2.2 seconds to confirm timer does NOT fire in background
   await new Promise(r => setTimeout(r, 2200));
 
-  // Stage 2 must still be active and Stage 3 pending (no zombie progression)
   assert.equal(order.stages[1].status, 'active', 'Stage 2 must not be modified after route cancellation');
   assert.equal(order.stages[2].status, 'pending', 'Stage 3 must remain pending');
 });
@@ -273,14 +240,12 @@ test('R1 Adversarial [1.4]: Idempotent and boundary timer handling (double-init,
   const { sandbox } = createTestRuntime();
   const { TrackingView, Store } = sandbox;
 
-  // Case A: Consecutive calls to clearSimulationTimer must never throw
   assert.doesNotThrow(() => {
     for (let i = 0; i < 25; i++) {
       TrackingView.clearSimulationTimer();
     }
   }, 'Consecutive clearSimulationTimer calls must be idempotent and safe');
 
-  // Case B: Order with Stage 2 already completed does NOT schedule new timer
   const completedOrder = {
     orderId: '#ADV-COMPLETED',
     stages: [
@@ -295,7 +260,6 @@ test('R1 Adversarial [1.4]: Idempotent and boundary timer handling (double-init,
   TrackingView.initSimulationTimer();
   assert.equal(TrackingView._simulationTimer, null, 'Must NOT set timer if Stage 2 is already completed');
 
-  // Case C: Malformed order with empty or null stages
   const brokenOrder = { orderId: '#ADV-BROKEN', stages: [] };
   Store.data.orders = [brokenOrder];
   Store.data.activeTrackingOrderId = brokenOrder.orderId;
@@ -305,7 +269,6 @@ test('R1 Adversarial [1.4]: Idempotent and boundary timer handling (double-init,
   }, 'initSimulationTimer must handle empty stages array gracefully');
   assert.equal(TrackingView._simulationTimer, null);
 
-  // Case D: Rapid consecutive afterRender calls cancel prior timers cleanly
   const normalOrder = {
     orderId: '#ADV-RAPID',
     stages: [
@@ -324,10 +287,6 @@ test('R1 Adversarial [1.4]: Idempotent and boundary timer handling (double-init,
   TrackingView.clearSimulationTimer();
   assert.equal(TrackingView._simulationTimer, null);
 });
-
-// ==============================================================================
-// SUITE 2: Requirement R1 - Delivery Differentiation (Pickup vs Home Courier)
-// ==============================================================================
 
 test('R1 Adversarial [2.1]: Pickup orders NEVER display truck icon or transit road animations', () => {
   const { sandbox } = createTestRuntime();
@@ -352,13 +311,11 @@ test('R1 Adversarial [2.1]: Pickup orders NEVER display truck icon or transit ro
   const html = TrackingView.render();
   const transitSection = TrackingView.renderPickupCard(pickupOrder);
 
-  // Strict check on pickup transit section: NO TRUCK ICONS
   assert.ok(!transitSection.includes('data-lucide="truck"'), 'renderPickupCard MUST NOT contain data-lucide="truck"');
   assert.ok(!transitSection.includes('Transporte Blindado'), 'renderPickupCard MUST NOT contain Transporte Blindado');
   assert.ok(!transitSection.includes('animate-ping'), 'renderPickupCard MUST NOT contain route animation (animate-ping)');
   assert.ok(!transitSection.includes('En Ruta de Entrega'), 'renderPickupCard MUST NOT contain road route graphics');
 
-  // In full page render: header must render shield-check, not truck
   assert.ok(html.includes('data-lucide="shield-check"'), 'Header badge must render shield-check for pickup');
   assert.ok(html.includes('Código de Retiro: RET-'), 'Must display collection code rather than shipping guide');
 });
@@ -375,18 +332,14 @@ test('R1 Adversarial [2.2]: Pickup orders DO display complete Bóveda Quito coll
 
   const cardHtml = TrackingView.renderPickupCard(pickupOrder);
 
-  // 1. Title and badge
   assert.ok(cardHtml.includes('Retiro Seguro en Bóveda Central Quito'), 'Must include vault security badge');
   assert.ok(cardHtml.includes('Listo para retiro presencial en Bóveda'), 'Must include readiness title');
 
-  // 2. Exact address
   assert.ok(cardHtml.includes('Av. República del Salvador N34-183 y Moscú'), 'Must display exact street address');
   assert.ok(cardHtml.includes('Edificio Bóveda Central, Piso 2, Quito'), 'Must display building and floor');
 
-  // 3. Opening hours
   assert.ok(cardHtml.includes('Lunes a Sábado: 09:00 - 18:00'), 'Must display exact operating schedule (09:00 - 18:00)');
 
-  // 4. Identity requirement and buyer reference
   assert.ok(cardHtml.includes('Cédula de Identidad original'), 'Must explicitly require original Cédula');
   assert.ok(cardHtml.includes('Valeria Cisneros'), 'Must reference registered buyer name in custody clause');
 });
@@ -410,17 +363,14 @@ test('R1 Adversarial [2.3]: Home courier orders DO display specialized armored t
   const html = TrackingView.render();
   const cardHtml = TrackingView.renderArmoredTransitCard(courierOrder);
 
-  // Must render armored truck icon with pulse animation
   assert.ok(cardHtml.includes('data-lucide="truck"'), 'Armored transit card must render truck icon');
   assert.ok(cardHtml.includes('animate-pulse'), 'Truck icon must have pulse animation');
   assert.ok(cardHtml.includes('Transporte Blindado Especializado en Tránsito'), 'Must render armored courier header');
 
-  // Route animation and GPS telemetry
   assert.ok(cardHtml.includes('animate-ping'), 'Must render animated transit beacon (animate-ping)');
   assert.ok(cardHtml.includes('En Ruta de Entrega'), 'Must show en route status');
   assert.ok(cardHtml.includes('GPS Activo • Valija Nivel IV'), 'Must display active GPS and Level IV security tag');
 
-  // Header guide
   assert.ok(html.includes('Guía: GUI-EC-948102-PSA'), 'Header must display tracking guide code');
 });
 
@@ -428,13 +378,11 @@ test('R1 Adversarial [2.4]: Delivery mode detection resilience (pickup vs quito 
   const { sandbox } = createTestRuntime();
   const { TrackingView, Store } = sandbox;
 
-  // Case A: metodo_entrega === 'pickup' -> pickup
   const orderA = { orderId: '#A', metodo_entrega: 'pickup' };
   Store.data.orders = [orderA];
   Store.data.activeTrackingOrderId = '#A';
   assert.ok(!TrackingView.render().includes('Transporte Blindado Especializado'));
 
-  // Case B: deliveryMethod regex match for 'retiro' even if metodo_entrega is undefined
   const orderB = { orderId: '#B', deliveryMethod: 'Retiro en Tienda / Bóveda Central' };
   Store.data.orders = [orderB];
   Store.data.activeTrackingOrderId = '#B';
@@ -442,7 +390,6 @@ test('R1 Adversarial [2.4]: Delivery mode detection resilience (pickup vs quito 
   assert.ok(htmlB.includes('Listo para retiro presencial en Bóveda'));
   assert.ok(!htmlB.includes('Transporte Blindado Especializado'));
 
-  // Case C: metodo_entrega === 'quito' (Local Express) -> counts as home delivery (not pickup)
   const orderC = { orderId: '#C', metodo_entrega: 'quito', deliveryMethod: 'Local Express (Quito)' };
   Store.data.orders = [orderC];
   Store.data.activeTrackingOrderId = '#C';
@@ -450,28 +397,20 @@ test('R1 Adversarial [2.4]: Delivery mode detection resilience (pickup vs quito 
   assert.ok(htmlC.includes('Transporte Blindado Especializado en Tránsito'), 'Local Express Quito is home delivery and must show transport');
 });
 
-// ==============================================================================
-// SUITE 3: Requirement R2 - Universal Google Sign-In Containers & Dual-Mode GIS
-// ==============================================================================
-
 test('R2 Adversarial [3.1]: Universal Google Sign-In containers present in #auth Login, Register, and Checkout', () => {
   const { sandbox } = createTestRuntime();
   const { CheckoutView, Store } = sandbox;
 
-  // 1. #auth Login tab
   const loginHtml = CheckoutView.renderAuth('login');
   assert.ok(loginHtml.includes('id="google-signin-container-auth-login"'), 'Must contain container in #auth login tab');
 
-  // 2. #auth Register tab
   const registerHtml = CheckoutView.renderAuth('register');
   assert.ok(registerHtml.includes('id="google-signin-container-auth-register"'), 'Must contain container in #auth register tab');
 
-  // 3. Checkout guest sidebar
   Store.data.currentUser = null;
   const checkoutGuestHtml = CheckoutView.renderCheckout();
   assert.ok(checkoutGuestHtml.includes('id="google-signin-container-checkout"'), 'Must contain container in Checkout guest sidebar');
 
-  // 4. Checkout authenticated mode: guest quick login and Google button are replaced by active session badge
   Store.data.currentUser = { id: 'usr-1', name: 'Ana Coleccionista', email: 'ana@tcg.ec' };
   const checkoutAuthHtml = CheckoutView.renderCheckout();
   assert.ok(!checkoutAuthHtml.includes('id="google-signin-container-checkout"'), 'Authenticated checkout must not show Google login container');
@@ -483,18 +422,15 @@ test('R2 Adversarial [3.2]: Dual-mode GIS initialization mounts Material Design 
   const { sandbox } = createTestRuntime();
   const { app } = sandbox;
 
-  // Unconfigured client ID placeholder
   sandbox.APP_CONFIG = { GOOGLE_CLIENT_ID: 'YOUR_GOOGLE_CLIENT_ID_HERE.apps.googleusercontent.com' };
 
   const container = sandbox.document.getElementById('test-google-mount');
   app.initGoogleSignIn('test-google-mount');
 
-  // Must mount fallback button
   assert.ok(container.innerHTML.includes('id="btn-google-fallback"'), 'Must render fallback button');
   assert.ok(container.innerHTML.includes('Continuar con Google'), 'Fallback button must have standard Google text');
   assert.ok(container.innerHTML.includes('app.handleSimulatedGoogleLogin()'), 'Fallback button must bind to simulated login handler');
   
-  // Must render 4-color Google logo paths
   assert.ok(container.innerHTML.includes('#4285F4'), 'Must render Google Blue SVG path');
   assert.ok(container.innerHTML.includes('#34A853'), 'Must render Google Green SVG path');
   assert.ok(container.innerHTML.includes('#FBBC05'), 'Must render Google Yellow SVG path');
@@ -505,7 +441,6 @@ test('R2 Adversarial [3.3]: Dual-mode GIS initialization mounts official GIS but
   const { context, sandbox } = createTestRuntime();
   const { app } = sandbox;
 
-  // Configured valid Client ID in VM context
   vm.runInContext("APP_CONFIG.GOOGLE_CLIENT_ID = '987654321-prodclient.apps.googleusercontent.com';", context);
 
   let initializedWith = null;
@@ -534,7 +469,6 @@ test('R2 Adversarial [3.4]: Resilience against nonexistent container ID and GIS 
   const { context, sandbox } = createTestRuntime();
   const { app } = sandbox;
 
-  // Null element lookup simulation
   const originalGetById = sandbox.document.getElementById;
   sandbox.document.getElementById = (id) => (id === 'missing-container' ? null : originalGetById(id));
 
@@ -542,7 +476,6 @@ test('R2 Adversarial [3.4]: Resilience against nonexistent container ID and GIS 
     app.initGoogleSignIn('missing-container');
   }, 'Nonexistent container must exit safely without error');
 
-  // GIS SDK throws an unexpected exception during initialize -> must catch and mount fallback
   vm.runInContext("APP_CONFIG.GOOGLE_CLIENT_ID = '987654321-prodclient.apps.googleusercontent.com';", context);
   sandbox.window.google = {
     accounts: {
@@ -559,15 +492,10 @@ test('R2 Adversarial [3.4]: Resilience against nonexistent container ID and GIS 
   assert.ok(errContainer.innerHTML.includes('id="btn-google-fallback"'), 'GIS error must trigger graceful fallback button mounting');
 });
 
-// ==============================================================================
-// SUITE 4: Requirement R2 - JWT Decoding Fuzzing & Malformed Payload Stress
-// ==============================================================================
-
 test('R2 Adversarial [4.1]: Fuzzing decodeJwtResponse with null, empty, non-string, and malformed inputs', () => {
   const { sandbox } = createTestRuntime();
   const { app } = sandbox;
 
-  // Boundary falsy and invalid types
   assert.equal(app.decodeJwtResponse(null), null);
   assert.equal(app.decodeJwtResponse(undefined), null);
   assert.equal(app.decodeJwtResponse(''), null);
@@ -575,17 +503,14 @@ test('R2 Adversarial [4.1]: Fuzzing decodeJwtResponse with null, empty, non-stri
   assert.equal(app.decodeJwtResponse({}), null);
   assert.equal(app.decodeJwtResponse(true), null);
 
-  // Single part or missing payload
   assert.equal(app.decodeJwtResponse('notajwttoken'), null);
   assert.equal(app.decodeJwtResponse('headeronly'), null);
   assert.equal(app.decodeJwtResponse('.'), null);
   assert.equal(app.decodeJwtResponse('header.'), null);
 
-  // Invalid base64 characters
   assert.equal(app.decodeJwtResponse('header.!!!invalid-base64!!!.sig'), null);
   assert.equal(app.decodeJwtResponse('header.@@@###$$$.sig'), null);
 
-  // Valid base64 but invalid JSON string
   const notJsonB64 = Buffer.from('hello plain text not json').toString('base64');
   assert.equal(app.decodeJwtResponse(`header.${notJsonB64}.sig`), null);
 });
@@ -594,7 +519,6 @@ test('R2 Adversarial [4.2]: decodeJwtResponse accurately parses Base64Url replac
   const { sandbox } = createTestRuntime();
   const { app } = sandbox;
 
-  // Payload containing characters that produce Base64Url '-' and '_'
   const testPayload = {
     sub: '109283746591029384756',
     name: 'Roberto Gómez-Bolaños',
@@ -637,7 +561,6 @@ test('R2 Adversarial [4.4]: decodeJwtResponse resistance to SQL/XSS injections a
   const { sandbox } = createTestRuntime();
   const { app } = sandbox;
 
-  // Injection vectors in payload
   const injectionPayload = {
     sub: "google-inject' OR 1=1 --",
     name: "<script>alert('xss')</script>",
@@ -652,7 +575,6 @@ test('R2 Adversarial [4.4]: decodeJwtResponse resistance to SQL/XSS injections a
   assert.equal(decoded.name, "<script>alert('xss')</script>");
   assert.equal(decoded.sub, "google-inject' OR 1=1 --");
 
-  // Stress test: 50 KB nested payload
   const largeArray = Array.from({ length: 500 }, (_, i) => ({ id: i, label: `Card Collection Item #${i} with metadata padding` }));
   const largePayload = { sub: 'large-user', email: 'large@tcg.ec', cards: largeArray };
   const largeJwt = createMockGoogleJwt(largePayload);
@@ -665,10 +587,6 @@ test('R2 Adversarial [4.4]: decodeJwtResponse resistance to SQL/XSS injections a
   assert.equal(largeDecoded.cards.length, 500);
   assert.ok(elapsed < 100, `Large payload decoding should take < 100ms, took ${elapsed.toFixed(2)}ms`);
 });
-
-// ==============================================================================
-// SUITE 5: Requirement R2 - Session State, Navbar Reactivity, and Sign-Out
-// ==============================================================================
 
 test('R2 Adversarial [5.1]: Simulated Google login updates Store.data.currentUser with pristine empty ID card and updates navbar', () => {
   const { sandbox } = createTestRuntime();
@@ -685,13 +603,11 @@ test('R2 Adversarial [5.1]: Simulated Google login updates Store.data.currentUse
   assert.equal(user.name, 'Patrick Mora');
   assert.equal(user.email, 'patrickmora2006@gmail.com');
   
-  // Strict check on ID card: must be empty string (no hardcoded default Cédula!)
   assert.equal(user.idCard, '', 'Google login must leave idCard empty for user input');
   assert.equal(user.phone, '');
   assert.equal(user.city, '');
   assert.equal(user.address, '');
 
-  // Navbar reactivity
   const navLabel = sandbox.document.getElementById('nav-user-label');
   assert.equal(navLabel.innerText, 'Patrick', 'Navbar must display user first name');
 
@@ -724,7 +640,6 @@ test('R2 Adversarial [5.2]: Real Google credential response login establishes se
   assert.equal(user.avatar, 'https://lh3.googleusercontent.com/avatar-carolina.png');
   assert.equal(user.authProvider, 'google');
 
-  // Verify redirection to profile when logging in from auth view
   assert.equal(sandbox.location.hash, '#profile', 'Logging in from #auth must redirect to #profile');
 });
 
@@ -734,19 +649,15 @@ test('R2 Adversarial [5.3]: Malformed credential response handles error graceful
 
   Store.data.currentUser = null;
 
-  // Case A: Missing response object
   app.handleGoogleCredentialResponse(null);
   assert.equal(Store.data.currentUser, null, 'Session must remain null');
 
-  // Case B: Response missing credential property
   app.handleGoogleCredentialResponse({});
   assert.equal(Store.data.currentUser, null);
 
-  // Case C: Response with malformed token
   app.handleGoogleCredentialResponse({ credential: 'totally.invalid.token' });
   assert.equal(Store.data.currentUser, null);
 
-  // Case D: Token missing email address
   const noEmailJwt = createMockGoogleJwt({ sub: 'no-email-user', name: 'No Email' });
   app.handleGoogleCredentialResponse({ credential: noEmailJwt });
   assert.equal(Store.data.currentUser, null);
@@ -765,7 +676,6 @@ test('R2 Adversarial [5.4]: Complete logout protocol resets session, navbar, and
     }
   };
 
-  // Log user in
   app.handleSimulatedGoogleLogin();
   assert.ok(Store.data.currentUser !== null);
 
@@ -774,19 +684,14 @@ test('R2 Adversarial [5.4]: Complete logout protocol resets session, navbar, and
   assert.equal(navLabel.innerText, 'Patrick');
   assert.ok(navBtn.classList.contains('border-[#D97706]'));
 
-  // Execute logout
   app.logoutUser();
 
-  // Assert session is null
   assert.equal(Store.data.currentUser, null, 'Store.data.currentUser must be null');
 
-  // Assert navbar is restored to guest state
   assert.equal(navLabel.innerText, 'Mi Cuenta', 'Navbar label must revert to Mi Cuenta');
   assert.ok(!navBtn.classList.contains('border-[#D97706]'), 'Navbar active highlight must be removed');
 
-  // Assert GIS disableAutoSelect was called
   assert.equal(disabledAutoSelectCalled, true, 'google.accounts.id.disableAutoSelect must be invoked');
 
-  // Assert navigation reverts to #home
   assert.equal(sandbox.location.hash, '#home', 'Logout outside of profile view must route to #home');
 });

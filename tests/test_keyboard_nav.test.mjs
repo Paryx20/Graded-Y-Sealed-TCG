@@ -1,11 +1,3 @@
-/**
- * Test Suite: Navegación por teclado (objetivo 6)
- * File: tests/test_keyboard_nav.test.mjs
- *
- * Diálogos con trampa de foco, Esc y retorno del foco (js/controladores/app.js),
- * enlace "Saltar al contenido" y visor 3D girable con flechas (js/vistas/pdp.js).
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -15,7 +7,6 @@ import vm from 'node:vm';
 const rootDir = process.cwd();
 const read = file => fs.readFileSync(path.join(rootDir, file), 'utf8');
 
-// DOM mínimo: elementos enfocables que registran document.activeElement
 function createDom() {
   const doc = { activeElement: null, referrer: '' };
 
@@ -65,7 +56,6 @@ function createDom() {
         }
         if (sel === '[onclick]') return nodes.filter(n => n.hasAttribute('onclick'));
         if (sel.startsWith('.')) return nodes.filter(n => n.cls === sel.slice(1));
-        // Selector de getFocusable
         return nodes.filter(n => n.tag === 'button' || n.tag === 'a');
       },
       ...extra
@@ -139,7 +129,6 @@ function setupApp() {
   vm.runInContext(read('js/controladores/app.js') + '\n;this.app = app;', sandbox);
 
   const app = sandbox.app;
-  // Solo se enlazan los listeners de teclado; init() completo necesita Supabase
   Object.assign(app, {
     updateNavbarUserUI() {}, updateCartBadge() {}, setupSearchSpotlight() {}, handleRoute() {}
   });
@@ -193,7 +182,6 @@ test('Trampa de foco: si el foco escapó del diálogo, Tab lo regresa adentro', 
 
 test('Eliminar del carrito: el diálogo enfoca "Cancelar" y Esc lo cierra devolviendo el foco', () => {
   const { app, doc, opener, delModal, delCancel, keydown } = setupApp();
-  // "opener" hace de botón "Eliminar" del ítem
   opener.focus();
   app.openDialog('delete-confirm-modal');
   assert.equal(doc.activeElement, delCancel);

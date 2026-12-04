@@ -393,12 +393,6 @@ html, body {
 }
 
 .brand-logo {
-  image-rendering: -webkit-optimize-contrast;
-  image-rendering: crisp-edges;
-  image-rendering: pixelated;
-  image-rendering: high-quality;
-  image-rendering: auto;
-  image-rendering: -webkit-optimize-contrast;
   object-fit: contain;
 }
 

@@ -1,19 +1,3 @@
-/**
- * ==============================================================================
- * Challenger 1 - Milestone 1 Iteration 2 Adversarial Empirical Test Suite
- * File: tests/test_challenger_m1_r2.test.mjs
- * 
- * Target:
- * 1. PDPView.handleHoloMove: simulated touch events, extreme coords (-9999, 999999, NaN)
- *    Strict verification that --holo-x and --holo-y remain in [0%, 100%].
- * 2. PDPView.updateQuantity(delta): large negative deltas (-10), zero, decimals,
- *    non-numeric strings, corrupted store states.
- *    Strict verification that quantity remains in [1, 10].
- * 3. Custom products missing 'era':
- *    Strict verification that PDPView.render() never throws unhandled errors.
- * ==============================================================================
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -109,19 +93,13 @@ function parsePercent(val) {
   return parseFloat(val.slice(0, -1));
 }
 
-// ==============================================================================
-// 1. ADVERSARIAL TESTS: handleHoloMove Coordinates & Touch Handling
-// ==============================================================================
-
 test('PDPView.handleHoloMove: Simulated touch events clamp correctly within [0%, 100%]', () => {
   const { PDPView, sceneStyles } = setupEnvironment();
 
-  // Test standard touch in center of bounds (rect is 100..300 x, 100..400 y)
   PDPView.handleHoloMove({ touches: [{ clientX: 200, clientY: 250 }] });
   assert.equal(sceneStyles['--holo-x'], '50.0%');
   assert.equal(sceneStyles['--holo-y'], '50.0%');
 
-  // Test touch outside top-left (e.g. clientX: 50, clientY: 50 -> relative x: -50, y: -50)
   PDPView.handleHoloMove({ touches: [{ clientX: 50, clientY: 50 }] });
   assert.equal(sceneStyles['--holo-x'], '0.0%');
   assert.equal(sceneStyles['--holo-y'], '0.0%');
@@ -130,12 +108,10 @@ test('PDPView.handleHoloMove: Simulated touch events clamp correctly within [0%,
   assert.ok(xVal1 >= 0 && xVal1 <= 100, `Expected --holo-x in [0, 100], got ${xVal1}`);
   assert.ok(yVal1 >= 0 && yVal1 <= 100, `Expected --holo-y in [0, 100], got ${yVal1}`);
 
-  // Test touch outside bottom-right (e.g. clientX: 500, clientY: 600)
   PDPView.handleHoloMove({ touches: [{ clientX: 500, clientY: 600 }] });
   assert.equal(sceneStyles['--holo-x'], '100.0%');
   assert.equal(sceneStyles['--holo-y'], '100.0%');
 
-  // Test changedTouches (as delivered in touchend)
   PDPView.handleHoloMove({ touches: [], changedTouches: [{ clientX: 150, clientY: 200 }] });
   assert.equal(sceneStyles['--holo-x'], '25.0%');
   assert.equal(sceneStyles['--holo-y'], '33.3%');
@@ -144,39 +120,31 @@ test('PDPView.handleHoloMove: Simulated touch events clamp correctly within [0%,
 test('PDPView.handleHoloMove: Extreme pointer coordinates (-9999, 999999, NaN) maintain bounds [0%, 100%]', () => {
   const { PDPView, sceneStyles } = setupEnvironment();
 
-  // Initial reference position
   PDPView.handleHoloMove({ clientX: 200, clientY: 250 });
   assert.equal(sceneStyles['--holo-x'], '50.0%');
   assert.equal(sceneStyles['--holo-y'], '50.0%');
 
-  // Extreme negative coordinate: clientX: -9999, clientY: -9999
   PDPView.handleHoloMove({ clientX: -9999, clientY: -9999 });
   assert.equal(sceneStyles['--holo-x'], '0.0%');
   assert.equal(sceneStyles['--holo-y'], '0.0%');
 
-  // Extreme positive coordinate: clientX: 999999, clientY: 999999
   PDPView.handleHoloMove({ clientX: 999999, clientY: 999999 });
   assert.equal(sceneStyles['--holo-x'], '100.0%');
   assert.equal(sceneStyles['--holo-y'], '100.0%');
 
-  // clientX: NaN, clientY: NaN -> should be ignored, NOT write "NaN%"
-  // Prior values should be preserved
   PDPView.handleHoloMove({ clientX: NaN, clientY: NaN });
   assert.equal(sceneStyles['--holo-x'], '100.0%');
   assert.equal(sceneStyles['--holo-y'], '100.0%');
 
-  // Mixed NaN and numbers
   PDPView.handleHoloMove({ clientX: 200, clientY: NaN });
-  assert.equal(sceneStyles['--holo-x'], '100.0%'); // Unchanged because ignored
+  assert.equal(sceneStyles['--holo-x'], '100.0%');
 
   PDPView.handleHoloMove({ clientX: NaN, clientY: 250 });
-  assert.equal(sceneStyles['--holo-y'], '100.0%'); // Unchanged because ignored
+  assert.equal(sceneStyles['--holo-y'], '100.0%');
 
-  // Touch with NaN coordinates
   PDPView.handleHoloMove({ touches: [{ clientX: NaN, clientY: NaN }] });
   assert.equal(sceneStyles['--holo-x'], '100.0%');
 
-  // Infinity and -Infinity handling
   PDPView.handleHoloMove({ clientX: Infinity, clientY: Infinity });
   assert.equal(sceneStyles['--holo-x'], '100.0%');
   assert.equal(sceneStyles['--holo-y'], '100.0%');
@@ -189,19 +157,16 @@ test('PDPView.handleHoloMove: Extreme pointer coordinates (-9999, 999999, NaN) m
 test('PDPView.handleHoloMove: Malformed events and DOM edge conditions handle safely', () => {
   const { PDPView, elements, sceneStyles } = setupEnvironment();
 
-  // Null, undefined, empty event
   assert.doesNotThrow(() => PDPView.handleHoloMove(null));
   assert.doesNotThrow(() => PDPView.handleHoloMove(undefined));
   assert.doesNotThrow(() => PDPView.handleHoloMove({}));
   assert.doesNotThrow(() => PDPView.handleHoloMove({ touches: [] }));
   assert.doesNotThrow(() => PDPView.handleHoloMove({ clientX: 'invalid', clientY: 200 }));
 
-  // Missing DOM scene element
   const originalScene = elements.get('pdp-3d-scene');
   elements.set('pdp-3d-scene', null);
   assert.doesNotThrow(() => PDPView.handleHoloMove({ clientX: 200, clientY: 200 }));
 
-  // Collapsed scene element (0 width and 0 height -> prevent division by zero)
   elements.set('pdp-3d-scene', {
     ...originalScene,
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 })
@@ -237,10 +202,6 @@ test('PDPView.handleHoloMove: 10,000 randomized adversarial coordinate iteration
   }
 });
 
-// ==============================================================================
-// 2. ADVERSARIAL TESTS: updateQuantity(delta) Clamping & Sanitization
-// ==============================================================================
-
 test('PDPView.updateQuantity: Large negative deltas (-10, -1000) strictly clamp to 1', () => {
   const { Store, PDPView, mockQtyElement } = setupEnvironment();
 
@@ -266,7 +227,6 @@ test('PDPView.updateQuantity: Zero delta preserves current quantity within [1, 1
   assert.equal(mockQtyElement.innerText, '4');
   assert.equal(res, 4);
 
-  // Zero delta when at boundaries
   Store.data.pdpQuantity = 1;
   PDPView.updateQuantity(0);
   assert.equal(Store.data.pdpQuantity, 1);
@@ -280,24 +240,20 @@ test('PDPView.updateQuantity: Decimal numbers keep quantity strictly within [1, 
   const { Store, PDPView, mockQtyElement } = setupEnvironment();
 
   Store.data.pdpQuantity = 1;
-  // Positive float increment
   PDPView.updateQuantity(2.5);
   assert.ok(Store.data.pdpQuantity >= 1 && Store.data.pdpQuantity <= 10, 'Quantity must be in [1, 10]');
 
-  // Large float increment beyond 10
   PDPView.updateQuantity(25.7);
   assert.equal(Store.data.pdpQuantity, 10, 'Float exceeding 10 must clamp to 10');
 
-  // Large float decrement below 1
   PDPView.updateQuantity(-99.9);
   assert.equal(Store.data.pdpQuantity, 1, 'Float below 1 must clamp to 1');
 
-  // String decimal deltas
   Store.data.pdpQuantity = 3;
-  PDPView.updateQuantity('2.8'); // parsed as integer 2
+  PDPView.updateQuantity('2.8');
   assert.equal(Store.data.pdpQuantity, 5);
 
-  PDPView.updateQuantity('-10.5'); // parsed as integer -10
+  PDPView.updateQuantity('-10.5');
   assert.equal(Store.data.pdpQuantity, 1);
 });
 
@@ -327,7 +283,6 @@ test('PDPView.updateQuantity: Non-numeric strings, NaN, and objects are safely r
     try {
       PDPView.updateQuantity(bad);
     } catch (e) {
-      // Symbol might throw on toString, which is caught
     }
     assert.equal(
       Store.data.pdpQuantity,
@@ -345,22 +300,18 @@ test('PDPView.updateQuantity: Non-numeric strings, NaN, and objects are safely r
 test('PDPView.updateQuantity: Corrupted store state auto-recovers to valid [1, 10]', () => {
   const { Store, PDPView, mockQtyElement } = setupEnvironment();
 
-  // Corrupted negative store value
   Store.data.pdpQuantity = -50;
   PDPView.updateQuantity(1);
   assert.equal(Store.data.pdpQuantity, 1, 'Clamps up to 1 from negative state');
 
-  // Corrupted NaN store value
   Store.data.pdpQuantity = NaN;
   PDPView.updateQuantity(1);
   assert.equal(Store.data.pdpQuantity, 2, 'Recovers from NaN state');
 
-  // Corrupted non-numeric string store value
   Store.data.pdpQuantity = 'corrupted';
   PDPView.updateQuantity(1);
   assert.equal(Store.data.pdpQuantity, 2, 'Recovers from string state');
 
-  // Corrupted oversized store value
   Store.data.pdpQuantity = 999;
   PDPView.updateQuantity(-1);
   assert.equal(Store.data.pdpQuantity, 10, 'Clamps down to 10 from oversized state');
@@ -374,11 +325,11 @@ test('PDPView.updateQuantity: 10,000 randomized operations guarantee 1 <= qty <=
   for (let i = 0; i < 10000; i++) {
     const selector = i % 5;
     let d;
-    if (selector === 0) d = Math.floor((Math.random() - 0.5) * 50); // numeric integer [-25..25]
-    else if (selector === 1) d = (Math.random() - 0.5) * 20; // float
-    else if (selector === 2) d = String(Math.floor((Math.random() - 0.5) * 20)); // numeric string
-    else if (selector === 3) d = 'invalid_' + i; // bad string
-    else d = i % 2 === 0 ? 1 : -1; // standard step
+    if (selector === 0) d = Math.floor((Math.random() - 0.5) * 50);
+    else if (selector === 1) d = (Math.random() - 0.5) * 20;
+    else if (selector === 2) d = String(Math.floor((Math.random() - 0.5) * 20));
+    else if (selector === 3) d = 'invalid_' + i;
+    else d = i % 2 === 0 ? 1 : -1;
 
     PDPView.updateQuantity(d);
 
@@ -388,10 +339,6 @@ test('PDPView.updateQuantity: 10,000 randomized operations guarantee 1 <= qty <=
     );
   }
 });
-
-// ==============================================================================
-// 3. ADVERSARIAL TESTS: Custom Products Missing 'era' Field
-// ==============================================================================
 
 test('PDPView.render: Custom products missing era do NOT throw unhandled errors', () => {
   const { Store, PDPView } = setupEnvironment();
@@ -405,7 +352,6 @@ test('PDPView.render: Custom products missing era do NOT throw unhandled errors'
       categoria: 'sealed',
       tipo_discriminador: 'PRODUCTO_SELLADO',
       tipo_item: 'PRODUCTO_SELLADO',
-      // era completely omitted
       imagenLocal: 'assets/img/sealed/team-rocket-box-front.png',
       imagenFallbackUrl: 'assets/img/sealed/team-rocket-box-perspective.png',
       precios: { sealed: 2500 }
@@ -455,7 +401,6 @@ test('PDPView.render: Custom products missing era do NOT throw unhandled errors'
       tipo_discriminador: 'CARTA_INDIVIDUAL',
       tipo: 'Pokémon Fuego',
       certNumber: '99887766',
-      // era omitted
       imagenLocal: 'img/charizard-base.png',
       imagenFallbackUrl: 'img/charizard-base.png',
       precios: { raw: 100, psa8: 200, psa9: 500, psa10: 1500 }
@@ -478,7 +423,6 @@ test('PDPView.render: Custom products missing era do NOT throw unhandled errors'
     assert.ok(html.length > 100, `render() HTML output must not be empty for "${prod.id}"`);
     assert.ok(html.includes(prod.nombre), `render() must contain product name for "${prod.id}"`);
 
-    // Sealed products missing era must gracefully fallback to 'VINTAGE'
     if (prod.tipo_discriminador === 'PRODUCTO_SELLADO') {
       assert.ok(
         html.includes('Era VINTAGE • Display Sellado'),

@@ -296,74 +296,68 @@ const app = {
     });
   },
 
+  VISTAS: {
+    home: {
+      pintar: () => HomeView.render(),
+      despues: () => app.llamarPrimero(HomeView, 'afterRender')
+    },
+    catalog: { pintar: () => CatalogView.render() },
+    pdp: {
+      pintar: () => PDPView.render(),
+      despues: () => PDPView.afterRender()
+    },
+    cart: { pintar: () => CartView.render() },
+    checkout: {
+      pintar: () => CheckoutView.renderCheckout(),
+      despues: () => app.llamarPrimero(typeof CheckoutView !== 'undefined' && CheckoutView, 'afterCheckoutRender', 'afterRender')
+    },
+    confirmation: { pintar: () => CheckoutView.renderConfirmation() },
+    error: { pintar: () => CheckoutView.renderPaymentError() },
+    auth: {
+      pintar: () => CheckoutView.renderAuth(),
+      despues: () => app.llamarPrimero(typeof CheckoutView !== 'undefined' && CheckoutView, 'afterAuthRender', 'afterRender')
+    },
+    profile: {
+      pintar: () => ProfileView.render(),
+      despues: () => app.llamarPrimero(typeof ProfileView !== 'undefined' && ProfileView, 'afterRender')
+    },
+    tracking: {
+      pintar: () => TrackingView.render(),
+      despues: () => app.llamarPrimero(typeof TrackingView !== 'undefined' && TrackingView, 'afterRender')
+    },
+    guide: {
+      pintar: () => (typeof GuideView !== 'undefined' ? GuideView.render() : HomeView.render()),
+      despues: () => app.llamarPrimero(typeof GuideView !== 'undefined' && GuideView, 'afterRender')
+    },
+    'search-results': {
+      pintar: () => (typeof SearchResultsView !== 'undefined' && SearchResultsView.render)
+        ? SearchResultsView.render(Store.data.searchQuery || '')
+        : '<div class="p-8 text-center text-slate-500 font-bold">Cargando motor de búsqueda...</div>',
+      despues: () => app.llamarPrimero(typeof SearchResultsView !== 'undefined' && SearchResultsView, 'afterRender')
+    }
+  },
+
+  llamarPrimero(objeto, ...metodos) {
+    if (!objeto) return;
+    const metodo = metodos.find(nombre => typeof objeto[nombre] === 'function');
+    if (metodo) objeto[metodo]();
+  },
+
   renderCurrentView() {
     const container = document.getElementById('app-view');
     if (!container) return;
     this.updateCategoryNav();
 
     const view = Store.data.currentView;
-    let html = '';
-
-    if (view === 'home') {
-      html = HomeView.render();
-    } else if (view === 'catalog') {
-      html = CatalogView.render();
-    } else if (view === 'pdp') {
-      html = PDPView.render();
-    } else if (view === 'cart') {
-      html = CartView.render();
-    } else if (view === 'checkout') {
-      html = CheckoutView.renderCheckout();
-    } else if (view === 'confirmation') {
-      html = CheckoutView.renderConfirmation();
-    } else if (view === 'error') {
-      html = CheckoutView.renderPaymentError();
-    } else if (view === 'auth') {
-      html = CheckoutView.renderAuth();
-    } else if (view === 'profile') {
-      html = ProfileView.render();
-    } else if (view === 'tracking') {
-      html = TrackingView.render();
-    } else if (view === 'guide' && typeof GuideView !== 'undefined') {
-      html = GuideView.render();
-    } else if (view === 'search-results') {
-      html = (typeof SearchResultsView !== 'undefined' && SearchResultsView.render)
-        ? SearchResultsView.render(Store.data.searchQuery || '')
-        : '<div class="p-8 text-center text-slate-500 font-bold">Cargando motor de búsqueda...</div>';
-    } else {
-      html = HomeView.render();
-    }
+    const vistaConocida = Object.prototype.hasOwnProperty.call(this.VISTAS, view) ? this.VISTAS[view] : null;
+    const html = (vistaConocida || this.VISTAS.home).pintar();
 
     const focusKey = this.getFocusKey(container);
     container.innerHTML = html;
     this.refreshIcons();
 
-    if (view === 'pdp') {
-      PDPView.afterRender();
-    } else if ((view === 'home' || !view) && typeof HomeView.afterRender === 'function') {
-      HomeView.afterRender();
-    } else if (view === 'search-results' && typeof SearchResultsView !== 'undefined' && SearchResultsView.afterRender) {
-      SearchResultsView.afterRender();
-    } else if (view === 'profile' && typeof ProfileView !== 'undefined' && ProfileView.afterRender) {
-      ProfileView.afterRender();
-    } else if (view === 'tracking' && typeof TrackingView !== 'undefined' && TrackingView.afterRender) {
-      TrackingView.afterRender();
-    } else if (view === 'guide' && typeof GuideView !== 'undefined' && GuideView.afterRender) {
-      GuideView.afterRender();
-    } else if (view === 'auth' && typeof CheckoutView !== 'undefined') {
-      if (typeof CheckoutView.afterAuthRender === 'function') {
-        CheckoutView.afterAuthRender();
-      } else if (typeof CheckoutView.afterRender === 'function') {
-        CheckoutView.afterRender();
-      }
-    } else if (view === 'checkout' && typeof CheckoutView !== 'undefined') {
-      if (typeof CheckoutView.afterCheckoutRender === 'function') {
-        CheckoutView.afterCheckoutRender();
-      } else if (typeof CheckoutView.afterRender === 'function') {
-        CheckoutView.afterRender();
-      }
-    }
-
+    const vistaDespues = vistaConocida || (!view ? this.VISTAS.home : null);
+    if (vistaDespues && vistaDespues.despues) vistaDespues.despues();
     this.enlazarControlador(view);
 
     if (focusKey) this.restoreFocus(focusKey);

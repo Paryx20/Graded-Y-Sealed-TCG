@@ -1,23 +1,3 @@
-/**
- * ==============================================================================
- * Master E2E Test Suite: Requirements R1 through R4 (Dual-Track Testing)
- * File: tests/e2e_requirements_r1_to_r4.test.mjs
- * 
- * Requirements Covered:
- *   - R1: Dynamic Google Sign-In Modal (client-side modal, custom credentials, no hardcoded Patrick)
- *   - R2: Anonymous Default Order Tracking (empty search view, 0 occurrences of Patricio Mora)
- *   - R3: Catalog Image Updates in data.js (Gengar, Mewtwo, Mimikyu, Fossil booster pack)
- *   - R4: Humanized UI Copy and Tone (natural Spanish across cart, checkout, errors, tracking)
- * 
- * 4-Tier Verification Matrix:
- *   - Tier 1: Feature Coverage (>=5 tests per feature for R1, R2, R3, R4 = 20 tests)
- *   - Tier 2: Boundary & Corner Cases (>=5 tests per feature for R1, R2, R3, R4 = 20 tests)
- *   - Tier 3: Cross-Feature Interactions (3 comprehensive pairwise tests)
- *   - Tier 4: Real-World Scenarios (3 end-to-end customer purchase journeys)
- * Total: 46 comprehensive, independent opaque-box tests.
- * ==============================================================================
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -41,15 +21,9 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-/**
- * -----------------------------------------------------------------------------
- * Sandbox Environment Initializer for R1-R4 E2E Tests
- * -----------------------------------------------------------------------------
- */
 function createE2ESandbox() {
   const { win, doc, localStorage, elementsById } = createMockEnvironment();
 
-  // Navigation & Shell elements
   const navUserLabel = new MockDOMElement('span', 'nav-user-label');
   navUserLabel.innerText = 'Mi Cuenta';
   elementsById.set('nav-user-label', navUserLabel);
@@ -59,7 +33,6 @@ function createE2ESandbox() {
   elementsById.set('btn-nav-account', btnNavAccount);
   doc.body.appendChild(btnNavAccount);
 
-  // Google Sign-In Modal Elements (R1)
   const googleModal = new MockDOMElement('div', 'google-signin-modal', 'hidden');
   const googleModalName = new MockDOMElement('input', 'google-modal-name');
   const googleModalEmail = new MockDOMElement('input', 'google-modal-email');
@@ -81,7 +54,6 @@ function createE2ESandbox() {
   elementsById.set('google-modal-submit', googleModalSubmit);
   elementsById.set('google-modal-close', googleModalClose);
 
-  // Tracking Search Elements (R2)
   const trackingSearchInput = new MockDOMElement('input', 'tracking-search-input');
   const trackingSearchBtn = new MockDOMElement('button', 'tracking-search-btn');
   const trackingSearchError = new MockDOMElement('div', 'tracking-search-error', 'hidden');
@@ -92,7 +64,6 @@ function createE2ESandbox() {
   elementsById.set('tracking-search-btn', trackingSearchBtn);
   elementsById.set('tracking-search-error', trackingSearchError);
 
-  // Undo and Cart Elements (R4)
   const undoBanner = elementsById.get('undo-banner') || new MockDOMElement('div', 'undo-banner', 'hidden');
   const undoText = elementsById.get('undo-text') || new MockDOMElement('span', 'undo-text');
   const btnUndo = new MockDOMElement('button', 'btn-undo-delete');
@@ -123,7 +94,6 @@ function createE2ESandbox() {
   context.globalThis = context;
   vm.createContext(context);
 
-  // Load modules into sandbox
   const loadModule = (relPath, exportsVar) => {
     const full = path.join(ROOT_DIR, relPath);
     if (fs.existsSync(full)) {
@@ -164,12 +134,6 @@ function createE2ESandbox() {
     POKEMON_CARDS_CATALOG_10: context.POKEMON_CARDS_CATALOG_10
   };
 }
-
-// ==============================================================================
-// TIER 1: FEATURE COVERAGE (HAPPY PATH CONTRACT TESTS)
-// ==============================================================================
-
-// --- Requirement R1: Dynamic Google Sign-In Modal (5 tests) ---
 
 test('TC-T1-R1-01 [R1]: Clicking Google Sign-In triggers modal opening instead of silent Patrick login', () => {
   const { app, doc, elementsById, Store } = createE2ESandbox();
@@ -236,8 +200,6 @@ test('TC-T1-R1-05 [R1]: Quick account selector populates and authenticates chose
   assert.equal(Store.data.currentUser.name, 'Coleccionista Quito');
   assert.equal(Store.data.currentUser.email, 'quito.collector@gmail.com');
 });
-
-// --- Requirement R2: Anonymous Default Order Tracking (5 tests) ---
 
 test('TC-T1-R2-01 [R2]: Navigating to #tracking in clean session renders empty search state', () => {
   const { TrackingView, Store } = createE2ESandbox();
@@ -312,12 +274,9 @@ test('TC-T1-R2-05 [R2]: Empty search state suppresses automated timeline progres
   Store.data.activeTrackingOrderId = null;
 
   TrackingView.render();
-  // If timer was started for non-existent order, TrackingView.timerId would be set
   assert.ok(!TrackingView.simulationTimerId && !TrackingView.liveTimerId,
     'Simulation timers must be suppressed when viewing empty search state');
 });
-
-// --- Requirement R3: Catalog Image Updates in data.js (5 tests) ---
 
 test('TC-T1-R3-01 [R3]: Product gengar-scarlet-violet specifies its pokemontcg.io image in js/modelos/data.js', () => {
   const dataPath = path.join(ROOT_DIR, 'js/modelos/data.js');
@@ -388,8 +347,6 @@ test('TC-T1-R3-05 [R3]: Local image fallbacks exist physically on disk with non-
     assert.ok(stats.size > 0, `Asset file must have non-zero size: ${assetRelPath} (size: ${stats.size} bytes)`);
   }
 });
-
-// --- Requirement R4: Humanized UI Copy and Tone (5 tests) ---
 
 test('TC-T1-R4-01 [R4]: Cart removal banner uses natural retail Spanish and clean Deshacer button', () => {
   const indexPath = path.join(ROOT_DIR, 'index.html');
@@ -477,19 +434,12 @@ test('TC-T1-R4-05 [R4]: Tracking stages use friendly collector status copy witho
   );
 });
 
-// ==============================================================================
-// TIER 2: BOUNDARY & CORNER CASES (ADVERSARIAL STRESS)
-// ==============================================================================
-
-// --- Requirement R1 Boundaries ---
-
 test('TC-T2-R1-01 [R1 Boundary]: Empty name or email submission is rejected with inline alert', () => {
   const { app, elementsById, Store } = createE2ESandbox();
   Store.data.currentUser = null;
 
   assert.equal(typeof app.submitGoogleSignInModal, 'function', 'app.submitGoogleSignInModal must be implemented');
 
-  // Case 1: Both empty
   elementsById.get('google-modal-name').value = '';
   elementsById.get('google-modal-email').value = '';
   app.submitGoogleSignInModal();
@@ -549,8 +499,6 @@ test('TC-T2-R1-05 [R1 Boundary]: Modal dismissal via close button or Escape leav
   assert.ok(modal.classList.contains('hidden'), 'Modal must be hidden after closing');
   assert.equal(Store.data.currentUser.name, 'Original User', 'Existing session must be preserved');
 });
-
-// --- Requirement R2 Boundaries ---
 
 test('TC-T2-R2-01 [R2 Boundary]: Empty tracking code submission prompts user without crash', () => {
   const { TrackingView, elementsById } = createE2ESandbox();
@@ -614,12 +562,9 @@ test('TC-T2-R2-05 [R2 Boundary]: Direct URL hash navigation with invalid order q
   Store.data.orders = [];
   Store.data.activeTrackingOrderId = '#INVALID-HASH-ORDER';
 
-  // Even if activeTrackingOrderId is set to a nonexistent order, render must fall back to empty search safely
   const html = TrackingView.render();
   assert.ok(!html.includes('Patricio Mora'), 'Fallback must not expose Patricio Mora');
 });
-
-// --- Requirement R3 Boundaries ---
 
 test('TC-T3-R3-01 [R3 Boundary]: Asset path containing spaces renders valid HTML attribute without breaking img tag', () => {
   const { CatalogView, PRODUCTS } = createE2ESandbox();
@@ -684,8 +629,6 @@ test('TC-T3-R3-05 [R3 Boundary]: Visual asset paths use normalized forward slash
   }
 });
 
-// --- Requirement R4 Boundaries ---
-
 test('TC-T2-R4-01 [R4 Boundary]: Ecuadorian phone accepts standard mobile and provides helpful format guidance', () => {
   assert.ok(validateEcuadorianPhoneContract('+593 991234567'), 'Valid standard +593 phone must be accepted');
   assert.ok(validateEcuadorianPhoneContract('+593987654321'), 'Valid unspaced +593 phone must be accepted');
@@ -742,29 +685,21 @@ test('TC-T2-R4-05 [R4 Boundary]: Elimination of English untranslated fragments a
   assert.ok(!code.includes('1-clic'), 'checkout.js must not contain awkward Spanglish "1-clic"');
 });
 
-// ==============================================================================
-// TIER 3: CROSS-FEATURE INTERACTIONS (PAIRWISE WORKFLOWS)
-// ==============================================================================
-
 test('TC-T3-01 [Cross-Feature]: Dynamic Auth + Profile + Tracking Flow', () => {
   const { app, Store, TrackingView, ProfileView } = createE2ESandbox();
 
-  // 1. Initial State: Unauthenticated visitor visits #tracking
   Store.data.orders = [];
   Store.data.activeTrackingOrderId = null;
   const initialTrackingHtml = TrackingView.render();
   assert.ok(!initialTrackingHtml.includes('Patricio Mora'), 'Step 1: Anonymous tracking must not expose user details');
 
-  // 2. User signs in dynamically with Google
   app.handleSimulatedGoogleLogin('Esteban Andrade', 'eandrade@gmail.com');
   assert.equal(Store.data.currentUser.name, 'Esteban Andrade');
 
-  // 3. User visits #profile -> sees dynamic name and Google Verified account
   const profileHtml = ProfileView.render();
   assert.ok(profileHtml.includes('Esteban Andrade'), 'Step 2: Profile must show dynamic name');
   assert.ok(profileHtml.includes('Google') || profileHtml.includes('google'), 'Step 2: Profile must reflect Google auth');
 
-  // 4. User places an order
   const order = {
     orderId: '#ORD-ESTEBAN-01',
     numero_orden: '#ORD-ESTEBAN-01',
@@ -776,7 +711,6 @@ test('TC-T3-01 [Cross-Feature]: Dynamic Auth + Profile + Tracking Flow', () => {
   Store.data.orders = [order];
   Store.data.activeTrackingOrderId = order.orderId;
 
-  // 5. Tracking now displays order tied to dynamic user Esteban Andrade
   const updatedTrackingHtml = TrackingView.render();
   assert.ok(updatedTrackingHtml.includes('#ORD-ESTEBAN-01'), 'Step 3: Tracking must reflect placed order');
   assert.ok(updatedTrackingHtml.includes('Esteban Andrade'), 'Step 3: Tracking must show dynamic buyer name');
@@ -785,12 +719,10 @@ test('TC-T3-01 [Cross-Feature]: Dynamic Auth + Profile + Tracking Flow', () => {
 test('TC-T3-02 [Cross-Feature]: Catalog Image Assets + PDP Multi-Angle Gallery + Cart + Undo Flow', () => {
   const { Store, CatalogView, PRODUCTS, elementsById, app } = createE2ESandbox();
 
-  // 1. Find Fossil sealed item and verify updated image
   const fossil = PRODUCTS.find(p => p.id === 'booster-box-fossil-1999');
   assert.ok(fossil, 'Fossil booster must exist in catalog');
   assert.equal(fossil.imagenLocal, 'assets/img/sealed/booster-box-fossil-1999/perspectiva.webp', 'Catalog must link new Fossil asset');
 
-  // 2. Add item to cart
   Store.data.cart = [{
     id: fossil.id,
     sku: fossil.id,
@@ -802,7 +734,6 @@ test('TC-T3-02 [Cross-Feature]: Catalog Image Assets + PDP Multi-Angle Gallery +
   }];
   assert.equal(Store.data.cart.length, 1);
 
-  // 3. Remove item from cart and verify humanized undo banner
   const removedItem = Store.data.cart[0];
   Store.data.lastDeletedItem = removedItem;
   Store.data.cart = [];
@@ -815,7 +746,6 @@ test('TC-T3-02 [Cross-Feature]: Catalog Image Assets + PDP Multi-Angle Gallery +
   assert.ok(undoText.innerText.includes('Producto retirado de tu bolsa'), 'Undo text must be humanized');
   assert.ok(!undoText.innerText.includes('Ítem eliminado'), 'Undo text must not be robotic');
 
-  // 4. Click Deshacer to restore item
   Store.data.cart.push(Store.data.lastDeletedItem);
   Store.data.lastDeletedItem = null;
   assert.equal(Store.data.cart.length, 1, 'Item must be restored to cart after undo');
@@ -825,21 +755,17 @@ test('TC-T3-02 [Cross-Feature]: Catalog Image Assets + PDP Multi-Angle Gallery +
 test('TC-T3-03 [Cross-Feature]: Checkout Cédula Validation + Humanized Card Rejection + Cash Pickup Recovery', () => {
   const { Store } = createE2ESandbox();
 
-  // 1. Invalid Ecuadorian Cédula fails validation contract
-  const invalidCedula = '1710034069'; // Invalid check digit
+  const invalidCedula = '1710034069';
   assert.equal(validateEcuadorianIdContract(invalidCedula), false, 'Invalid cédula must fail Module 10 contract');
 
-  // 2. Valid Ecuadorian Cédula passes
   const validCedula = '1710034065';
   assert.equal(validateEcuadorianIdContract(validCedula), true, 'Valid cédula must pass Module 10 contract');
 
-  // 3. Test card ending in 0000 triggers decline #DECLINED-SEC-054
   const testCardEnding0000 = '4532015114830000';
   const declineResult = checkSimulatedDeclineContract(testCardEnding0000);
   assert.equal(declineResult.approved, false);
   assert.equal(declineResult.code, '#DECLINED-SEC-054');
 
-  // 4. Recovery: customer switches to in-store pickup with cash
   const cartItems = [{ id: 'card-1', price: 100.00, quantity: 1 }];
   const pickupTotals = calculateOrderTotalsContract(cartItems, 'pickup');
   assert.equal(pickupTotals.subtotal, 100.00);
@@ -847,7 +773,6 @@ test('TC-T3-03 [Cross-Feature]: Checkout Cédula Validation + Humanized Card Rej
   assert.equal(pickupTotals.tax, 15.00, '15% VAT on $100 must be $15.00');
   assert.equal(pickupTotals.total, 115.00);
 
-  // 5. Order successfully completed under cash pickup
   const order = {
     orderId: '#ORD-RECOVERY-01',
     numero_orden: '#ORD-RECOVERY-01',
@@ -860,23 +785,16 @@ test('TC-T3-03 [Cross-Feature]: Checkout Cédula Validation + Humanized Card Rej
   assert.equal(Store.data.cart.length, 0, 'Cart must be cleared after recovery order');
 });
 
-// ==============================================================================
-// TIER 4: REAL-WORLD SCENARIOS (END-TO-END CUSTOMER JOURNEYS)
-// ==============================================================================
-
 test('TC-T4-01 [Real-World]: Collector Dynamic Onboarding & First Order Journey', () => {
   const { app, Store, TrackingView, PRODUCTS } = createE2ESandbox();
 
-  // Step 1: Customer arrives and uses dynamic Google Sign-In
   app.handleSimulatedGoogleLogin('Santiago Noboa', 'snoboa@gmail.com');
   assert.equal(Store.data.currentUser.name, 'Santiago Noboa');
 
-  // Step 2: Browses catalog, selects Gengar Holo card
   const gengar = PRODUCTS.find(p => p.id === 'gengar-scarlet-violet');
   assert.ok(gengar);
   assert.equal(gengar.imagenLocal, 'https://images.pokemontcg.io/sv3pt5/94.png');
 
-  // Step 3: Adds PSA 10 grade to cart
   const psa10Price = gengar.precios?.psa10 || 28.00;
   Store.data.cart = [{
     id: gengar.id,
@@ -887,14 +805,12 @@ test('TC-T4-01 [Real-World]: Collector Dynamic Onboarding & First Order Journey'
     imagen: gengar.imagenLocal
   }];
 
-  // Step 4: Checkout calculation with Quito local delivery ($3.00)
   const totals = calculateOrderTotalsContract(Store.data.cart, 'quito');
   assert.equal(totals.shipping, 3.00);
   assert.equal(totals.subtotal, 28.00);
-  assert.equal(totals.tax, 4.20); // 28 * 0.15 = 4.20
+  assert.equal(totals.tax, 4.20);
   assert.equal(totals.total, 35.20);
 
-  // Step 5: Completes checkout and arrives at tracking
   const completedOrder = {
     orderId: '#PKM-2026-9901',
     numero_orden: '#PKM-2026-9901',
@@ -919,7 +835,6 @@ test('TC-T4-01 [Real-World]: Collector Dynamic Onboarding & First Order Journey'
 test('TC-T4-02 [Real-World]: Anonymous Visitor Tracking Protection Journey', () => {
   const { TrackingView, Store, elementsById } = createE2ESandbox();
 
-  // Step 1: External visitor clicks #tracking from link without logging in
   Store.data.currentUser = null;
   Store.data.orders = [];
   Store.data.activeTrackingOrderId = null;
@@ -928,7 +843,6 @@ test('TC-T4-02 [Real-World]: Anonymous Visitor Tracking Protection Journey', () 
   assert.ok(!initialView.includes('Patricio Mora'), 'Visitor must see zero customer details by default');
   assert.ok(!initialView.includes('paryx'), 'Visitor must see zero customer emails');
 
-  // Step 2: Visitor inputs order code from an email receipt
   const receiptOrder = {
     orderId: '#RECEIPT-8899',
     numero_orden: '#RECEIPT-8899',
@@ -945,7 +859,6 @@ test('TC-T4-02 [Real-World]: Anonymous Visitor Tracking Protection Journey', () 
   elementsById.get('tracking-search-input').value = '#RECEIPT-8899';
   TrackingView.handleTrackingSearch();
 
-  // Step 3: Verified order renders with exact details
   const searchedView = TrackingView.render();
   assert.ok(searchedView.includes('#RECEIPT-8899'), 'Rendered tracking must show matched receipt order');
   assert.ok(searchedView.includes('Gabriela Villacís'), 'Must show legitimate recipient name');
@@ -954,7 +867,6 @@ test('TC-T4-02 [Real-World]: Anonymous Visitor Tracking Protection Journey', () 
 test('TC-T4-03 [Real-World]: Payment Decline Recovery & Safe Completion Journey', () => {
   const { Store, PRODUCTS } = createE2ESandbox();
 
-  // Step 1: Collector tries to purchase Mewtwo Holo Rare
   const mewtwo = PRODUCTS.find(p => p.id === 'mewtwo-151') || {
     id: 'mewtwo-151',
     nombre: 'Mewtwo 151 Holo Rare',
@@ -972,21 +884,17 @@ test('TC-T4-03 [Real-World]: Payment Decline Recovery & Safe Completion Journey'
     imagen: mewtwo.imagenLocal
   }];
 
-  // Step 2: Credit card fails with simulated decline #DECLINED-SEC-054
   const declineResult = checkSimulatedDeclineContract('4532015114830000');
   assert.equal(declineResult.approved, false);
   assert.equal(declineResult.code, '#DECLINED-SEC-054');
 
-  // Step 3: Friendly reassurance avoids panic (no charge was made)
   const reassuranceNotice = 'No te preocupes: no se ha realizado ningún cobro a tu tarjeta.';
   assert.ok(reassuranceNotice.includes('no se ha realizado ningún cobro'));
 
-  // Step 4: Collector switches to cash payment on store pickup
   const safeTotals = calculateOrderTotalsContract(Store.data.cart, 'pickup');
   assert.equal(safeTotals.shipping, 0.00);
-  assert.equal(safeTotals.total, 51.75); // 45 + (45 * 0.15) = 51.75
+  assert.equal(safeTotals.total, 51.75);
 
-  // Step 5: Order finishes with verified status
   const safeOrder = {
     orderId: '#ORD-SAFE-RECOVERY',
     numero_orden: '#ORD-SAFE-RECOVERY',

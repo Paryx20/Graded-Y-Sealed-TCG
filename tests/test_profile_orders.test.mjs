@@ -1,17 +1,3 @@
-/**
- * ==============================================================================
- * Test Suite: Dexie Persistence, User Profile, Orders & Tracking (Phases 7)
- * File: tests/test_profile_orders.test.mjs
- * Features Covered:
- *   - Feature 16: Dexie.js ACID Persistence (usuarios, ordenes_compra, items_orden)
- *   - Feature 21: Reactive User Profile View
- *   - Feature 22: "Mis Datos Personales" Editor
- *   - Feature 23: "Mis Últimas Compras" Order History Query
- *   - Feature 24: Live Tracking Deep Link [Ver Tracking en Vivo]
- *   - Feature 25: Session Logout [Cerrar Sesión]
- * ==============================================================================
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -23,11 +9,6 @@ import {
   validateEcuadorianPhoneContract
 } from './test_harness.mjs';
 
-// ==============================================================================
-// TIER 1: FEATURE COVERAGE (HAPPY PATH - >=5 tests per feature)
-// ==============================================================================
-
-// Feature 16: Dexie.js ACID Persistence
 test('Feature 16 [Tier 1]: Dexie Persistence - Schema defines tables for users, orders, and items', () => {
   const db = new MockDexieDB();
   assert.ok(db.usuarios);
@@ -110,7 +91,6 @@ test('Feature 16 [Tier 1]: Dexie Persistence - Executes atomic transactional ord
   assert.equal(savedOrder.estado, 'EN_PREPARACION');
 });
 
-// Feature 21: Reactive User Profile View
 test('Feature 21 [Tier 1]: User Profile - Profile view container element exists', () => {
   const { doc } = createMockEnvironment();
   const profileContainer = doc.createElement('div');
@@ -151,7 +131,6 @@ test('Feature 21 [Tier 1]: User Profile - Authenticated profile renders verified
   assert.ok(html.includes('Coleccionista Verificado'));
 });
 
-// Feature 22: "Mis Datos Personales" Editor
 test('Feature 22 [Tier 1]: Personal Data Editor - Form loads existing user values into inputs', () => {
   const user = {
     name: 'Carlos Mendoza',
@@ -209,7 +188,6 @@ test('Feature 22 [Tier 1]: Personal Data Editor - Generates success confirmation
   assert.ok(confirmationToast.includes('actualizados exitosamente'));
 });
 
-// Feature 23: "Mis Últimas Compras" Order History
 test('Feature 23 [Tier 1]: Order History - Queries orders for active user cedula', async () => {
   const db = new MockDexieDB();
   await db.ordenes_compra.put({ numero_orden: 'ORD-1', usuario_cedula: '1710034065', total: 100 });
@@ -263,7 +241,6 @@ test('Feature 23 [Tier 1]: Order History - Displays official logistic status pil
   assert.ok(renderStatusPill('EN_TRANSITO').includes('EN_TRANSITO'));
 });
 
-// Feature 24: Live Tracking Deep Link
 test('Feature 24 [Tier 1]: Tracking Link - Order card features Ver Tracking en Vivo button', () => {
   const renderTrackingButton = (orderId) => `
     <button onclick="app.viewOrderTracking('${orderId}')" class="btn-tracking">
@@ -304,7 +281,6 @@ test('Feature 24 [Tier 1]: Tracking Link - Displays custody chain verification m
   assert.ok(renderMilestones().includes('Custodia y Autenticación'));
 });
 
-// Feature 25: Session Logout
 test('Feature 25 [Tier 1]: Session Logout - Profile includes Cerrar Sesión button', () => {
   const renderLogoutButton = () => `
     <button onclick="app.logoutUser()" class="btn-logout">
@@ -344,10 +320,6 @@ test('Feature 25 [Tier 1]: Session Logout - Redirects router to home page (#home
   logout();
   assert.equal(activeHash, '#home');
 });
-
-// ==============================================================================
-// TIER 2: BOUNDARY & CORNER CASES (Empty States, Data Invariants, Session Security)
-// ==============================================================================
 
 test('Feature 23 [Tier 2 Boundary]: Order History - Zero purchases displays informative empty state', async () => {
   const db = new MockDexieDB();
@@ -391,10 +363,6 @@ test('Feature 24 [Tier 2 Boundary]: Tracking Deep Link - Missing order falls bac
   assert.equal(resolved.orderId, '#PKM-1');
 });
 
-// ==============================================================================
-// REQUIREMENT R5: PRELOADED LIVE TRACKING SIMULATION & ZERO CONTROLS
-// ==============================================================================
-
 function createTrackingTestEnvironment() {
   const rootDir = process.cwd();
   const dataCode = fs.readFileSync(path.join(rootDir, 'js/modelos/data.js'), 'utf8');
@@ -431,16 +399,13 @@ function createTrackingTestEnvironment() {
 test('Feature 24 [R5]: Preloaded Live Tracking Simulation on Empty Orders', () => {
   const { Store, TrackingView } = createTrackingTestEnvironment();
 
-  // Ensure store orders list is empty (new session)
   Store.data.orders = [];
   Store.data.activeTrackingOrderId = null;
 
   const html = TrackingView.render();
 
-  // Assert empty-state placeholder is eliminated
   assert.ok(!html.includes('No tienes pedidos activos en curso'), 'Must NOT display empty-order placeholder');
 
-  // Assert preloaded simulated order details are present
   assert.ok(html.includes('ORDEN #GS-2026-9481'), 'Must display simulated order ID #GS-2026-9481');
   assert.ok(html.includes('GUI-EC-948102-PSA'), 'Must display tracking guide GUI-EC-948102-PSA');
   assert.ok(html.includes('Servientrega Blindado'), 'Must display courier name');
@@ -453,7 +418,6 @@ test('Feature 24 [R5]: Invariant - Elimination of Manual Simulation Controls', (
 
   const html = TrackingView.render();
 
-  // Assert absence of manual simulation control buttons
   assert.ok(!html.includes('Avanzar paso'), 'Must not contain manual step advance button');
   assert.ok(!html.includes('Simular despacho'), 'Must not contain manual simulation trigger');
   assert.ok(!html.includes('Paso siguiente'), 'Must not contain manual step controls');
@@ -462,7 +426,6 @@ test('Feature 24 [R5]: Invariant - Elimination of Manual Simulation Controls', (
 test('Feature 24 [R5]: Real Checkout Order Attaches Tracking Metadata and Takes Display Priority', () => {
   const { Store, TrackingView } = createTrackingTestEnvironment();
 
-  // Place a real checkout order
   const realOrder = {
     orderId: '#GS-2026-1122',
     numero_orden: '#GS-2026-1122',
@@ -488,7 +451,6 @@ test('Feature 24 [R5]: Real Checkout Order Attaches Tracking Metadata and Takes 
 
   const html = TrackingView.render();
 
-  // Real order must take precedence over preloaded simulation
   assert.ok(html.includes('ORDEN #GS-2026-1122'), 'Real order must be rendered');
   assert.ok(html.includes('GUI-EC-112233-PSA'), 'Must render real tracking number');
   assert.ok(html.includes('Pikachu Illustrator'), 'Must render real line item');

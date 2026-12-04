@@ -1,13 +1,3 @@
-/**
- * ==============================================================================
- * Test Suite: Failover Search Subsystem & Decoupled Results View (Phases 6)
- * File: tests/test_search_failover.test.mjs
- * Features Covered:
- *   - Feature 19: Dual Search API with Automatic Failover (pokemontcg.io -> tcgdex.net -> local)
- *   - Feature 20: Decoupled `#search-results` View (400ms debounce, skeletons, zero-state)
- * ==============================================================================
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -20,11 +10,6 @@ const mockVaultCatalog = [
   { id: 'lugia-neo', nombre: 'Lugia 1st Edition Holo #9/111', set: 'Neo Genesis 2000', rareza: 'Holo Rare', imagenLocal: 'img/lugia-neo.png', precios: { psa10: 42000 } }
 ];
 
-// ==============================================================================
-// TIER 1: FEATURE COVERAGE (HAPPY PATH - >=5 tests per feature)
-// ==============================================================================
-
-// Feature 19: Dual Search API with Automatic Failover
 test('Feature 19 [Tier 1]: Search Cascade - Primary source (pokemontcg.io) returns normalized results', async () => {
   const engine = new SearchFailoverEngine(mockVaultCatalog);
   const results = await engine.searchCards('Charizard');
@@ -68,7 +53,6 @@ test('Feature 19 [Tier 1]: Search Cascade - Local fallback preserves pricing and
   assert.equal(card.precioEstimado, 18500);
 });
 
-// Feature 20: Decoupled #search-results View
 test('Feature 20 [Tier 1]: Decoupled View - Parses query parameter from hash route correctly', () => {
   const parseSearchHash = (hash) => {
     const raw = hash.replace(/^#/, '');
@@ -136,10 +120,6 @@ test('Feature 20 [Tier 1]: Decoupled View - Renders informative zero-results sta
   const html = renderZeroState('NonExistentDigimon');
   assert.ok(html.includes('No encontramos resultados para "NonExistentDigimon"'));
 });
-
-// ==============================================================================
-// TIER 2: BOUNDARY & CORNER CASES (Timeouts, Cascade Resiliency, Rate Limits)
-// ==============================================================================
 
 test('Feature 19 [Tier 2 Boundary]: Search Cascade - Empty query returns empty array immediately', async () => {
   const engine = new SearchFailoverEngine(mockVaultCatalog);

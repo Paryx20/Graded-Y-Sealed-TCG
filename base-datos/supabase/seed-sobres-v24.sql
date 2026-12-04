@@ -1,5 +1,3 @@
--- Generado por tools/generar_seed.js a partir de js/data.js. No editar a mano.
-
 insert into sets_expansiones (codigo_set, nombre_set, era, anio_lanzamiento) values
   ('pokemon-151-2023', 'Pokemon 151 2023', 'modern', 2023),
   ('silver-tempest-2022', 'Silver Tempest 2022', 'modern', 2022),

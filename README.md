@@ -18,6 +18,8 @@ Proyecto académico de la materia Interacción Humano-Computador (PUCE). No tien
 ## Stack
 
 - **Frontend:** HTML5, JavaScript (ES6+, funciones flecha), Tailwind CSS y Lucide Icons por CDN.
+- **React 18 (framework del frontend):** dibuja el panel de inventario (`pages/admin.html`) y "Explorar cartas"
+  (`pages/busqueda.html`). Se carga por CDN con `htm`, que permite escribir el HTML de los componentes sin compilar JSX.
 - **Servidor (framework):** Express.js, organizado en rutas → controladores → modelos.
 - **Bases de datos (dos):**
   - **Supabase** (PostgreSQL en la nube): la usa la tienda cuando se abre con el link o con un servidor estático.
@@ -38,6 +40,8 @@ js/
                                 supabase-api.js (interfaz común de las dos bases), local-api.js (SQLite vía Express),
                                 pokemon-api.js (API pública de cartas)
   vistas/                       VISTA: un archivo por página que dibuja el HTML (render) y sus efectos visuales
+    react/                      componentes React: base-react.js (html, Icono, usarVista, montar),
+                                panel-inventario.js y explorar-cartas.js
   controladores/                CONTROLADOR: reciben clics y formularios, cambian el modelo y redibujan la vista
     app.js                      controlador frontal: lee la página y la URL, elige la vista, navbar, bolsa y diálogos
     catalogo-controlador.js     filtros, orden, páginas y "añadir rápido"
@@ -59,8 +63,11 @@ base-datos/
   sqlite/                       esquema de SQLite (tienda.sqlite se genera sola, no se sube a git)
 tests/                          pruebas unitarias y de integración
 tools/                          scripts para regenerar el seed y las imágenes provisionales
-docs/                           guía de inventario, tarjetas de prueba y capturas
+docs/                           guía del código, guía de inventario, tarjetas de prueba y capturas
 ```
+
+La explicación paso a paso del código (MVC, recorrido de una compra, las dos bases, las APIs y React) está en
+[docs/guia-del-codigo.md](docs/guia-del-codigo.md).
 
 Ejemplo del flujo al elegir PSA 10 en la ficha de un producto: el clic en `pages/producto.html` llama a
 `ProductoControlador.selectCondition('psa10')` (controlador), que actualiza `Store` (modelo), y `PDPView`
@@ -110,6 +117,9 @@ npm run crear-admin -- correo@ejemplo.com  # da acceso al panel de inventario (p
 Comprime la carpeta **sin** `node_modules/` ni `base-datos/sqlite/tienda.sqlite` (se crean solos con
 `npm install` y `npm start`). Para que la página funcione bastan `index.html`, `favicon.ico`, `pages/`, `css/`,
 `js/`, `assets/`, `servidor/`, `base-datos/`, `package.json` y `package-lock.json`.
+
+Para los tests también se instalan `react`, `react-dom` y `htm` como dependencias de desarrollo (en el navegador
+se cargan por CDN).
 
 ### Base de datos en Supabase desde cero
 

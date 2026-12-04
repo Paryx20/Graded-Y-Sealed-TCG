@@ -1,14 +1,3 @@
--- ==============================================================================
--- Graded & Sealed TCG - Funciones del panel de inventario
--- Archivo: js/db/admin_rpc.sql  ·  Ejecutar después de funciones_rpc.sql
---
--- Solo una cuenta con rol 'ADMIN' puede usarlas. El rol se asigna a mano desde
--- el SQL Editor de Supabase (no existe ninguna función que lo cambie):
---     update public.usuarios set rol = 'ADMIN' where email = '<correo>';
--- Cada función valida el token de sesión y el rol en el servidor, y la sesión
--- de administrador caduca a las 8 horas del último inicio de sesión.
--- ==============================================================================
-
 alter table public.usuarios drop constraint if exists usuarios_rol_check;
 alter table public.usuarios
   add constraint usuarios_rol_check check (rol in ('CLIENTE_REGISTRADO', 'ADMIN'));
@@ -25,7 +14,6 @@ begin
   return v_cedula;
 end $$;
 
--- Todos los productos del inventario (también los ocultos) con precio y stock por grado
 create or replace function public.admin_listar_productos(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
@@ -50,7 +38,6 @@ begin
      where p.origen = 'BOVEDA');
 end $$;
 
--- Cambia el precio y el stock de un grado; registra el precio en el historial del mes actual
 create or replace function public.admin_actualizar_grado(
   p_token uuid, p_sku text, p_grado text, p_precio numeric, p_stock integer)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -72,7 +59,6 @@ begin
   return jsonb_build_object('sku', p_sku, 'grado', p_grado, 'precio', round(p_precio, 2), 'stock', p_stock);
 end $$;
 
--- Oculta o vuelve a mostrar un producto en la tienda
 create or replace function public.admin_cambiar_activo(p_token uuid, p_sku text, p_activo boolean)
 returns boolean language plpgsql security definer set search_path = '' as $$
 begin

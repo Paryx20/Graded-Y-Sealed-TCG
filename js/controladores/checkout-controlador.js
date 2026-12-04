@@ -41,244 +41,276 @@ const CheckoutControlador = {
     if (text) text.innerText = 'Cancelando el pago...';
   },
 
-  processPayment: async () => {
-    if (Store.data.cart.length === 0) {
-      app.showToast('Tu bolsa de compras está vacía.', 'error');
-      app.go('catalog');
-      return;
-    }
+  leerCampo: (id) => (document.getElementById(id)?.value || '').trim(),
 
-    const soldOut = Store.data.cart.find(c => {
-      const { sku, grade } = Store.parseCartItemId(c.id);
-      const stock = Store.getStock(sku, grade);
-      return stock !== null && c.quantity > stock;
-    });
-    if (soldOut) {
-      app.showToast(`No hay stock suficiente de "${soldOut.name}". Ajusta la cantidad en tu bolsa.`, 'error');
-      return;
-    }
+  productoSinStock: () => Store.data.cart.find(item => {
+    const { sku, grade } = Store.parseCartItemId(item.id);
+    const stock = Store.getStock(sku, grade);
+    return stock !== null && item.quantity > stock;
+  }),
 
-    const currentUser = Store.data.currentUser;
-    if (!Validators.validateAll(CheckoutView.billingRules(!currentUser))) {
-      app.showToast('Revisa los datos de facturación marcados en rojo.', 'error');
-      return;
-    }
+  leerFacturacion: () => {
+    const campo = CheckoutControlador.leerCampo;
+    return {
+      name: campo('guest-name').replace(/\s+/g, ' '),
+      email: campo('guest-email'),
+      idCard: campo('guest-id'),
+      address: campo('guest-address'),
+      city: campo('guest-city'),
+      password: document.getElementById('checkout-password')?.value || '',
+      phone: `+593 ${Validators.normalizePhone(campo('guest-phone'))}`
+    };
+  },
 
-    const val = id => (document.getElementById(id)?.value || '').trim();
-    const name = val('guest-name').replace(/\s+/g, ' ');
-    const email = val('guest-email');
-    const idCard = val('guest-id');
-    const address = val('guest-address');
-    const city = val('guest-city');
-    const password = document.getElementById('checkout-password')?.value || '';
-    const formattedPhone = `+593 ${Validators.normalizePhone(val('guest-phone'))}`;
+  metodoDePago: () => {
+    const opcion = document.querySelector('input[name="payment-method"]:checked');
+    return opcion ? opcion.value : 'card';
+  },
 
-    if (currentUser && currentUser.idCard && currentUser.idCard !== idCard) {
-      app.showToast('La cédula debe coincidir con la registrada en tu cuenta.', 'error');
-      document.getElementById('guest-id')?.focus();
-      return;
-    }
+  leerTarjeta: () => {
+    const campo = CheckoutControlador.leerCampo;
+    const digits = campo('card-number').replace(/\D/g, '');
+    const [month, year] = campo('card-exp').split('/').map(numero => parseInt(numero, 10));
+    return {
+      brand: Validators.cardBrand(digits),
+      last4: digits.slice(-4),
+      digits,
+      holder: campo('card-holder'),
+      month,
+      year: year < 100 ? 2000 + year : year
+    };
+  },
 
-    const paymentMethodEl = document.querySelector('input[name="payment-method"]:checked');
-    const paymentMethod = paymentMethodEl ? paymentMethodEl.value : 'card';
+  avisarTarjetaInvalida: () => {
+    const mensaje = Validators.cardExpiry(CheckoutControlador.leerCampo('card-exp'));
+    app.showToast(mensaje === 'La tarjeta está caducada.' ? 'Tarjeta caducada: la transacción no se realizó.' : 'Revisa los datos de la tarjeta.', 'error');
+  },
 
-    let cardInfo = null;
-    if (paymentMethod === 'card') {
-      if (!Validators.validateAll(CheckoutView.CARD_RULES)) {
-        const expMsg = Validators.cardExpiry(val('card-exp'));
-        app.showToast(expMsg === 'La tarjeta está caducada.' ? 'Tarjeta caducada: la transacción no se realizó.' : 'Revisa los datos de la tarjeta.', 'error');
-        return;
-      }
-      const digits = val('card-number').replace(/\D/g, '');
-      const [month, year] = val('card-exp').split('/').map(n => parseInt(n, 10));
-      cardInfo = {
-        brand: Validators.cardBrand(digits),
-        last4: digits.slice(-4),
-        digits,
-        holder: val('card-holder'),
-        month,
-        year: year < 100 ? 2000 + year : year
-      };
-    }
-
-    if (!currentUser) {
+  prepararCuenta: async (datos) => {
+    const usuario = Store.data.currentUser;
+    if (!usuario) {
       try {
-        const user = await SupabaseAPI.register({ idCard, name, email, password, phone: formattedPhone, city, address });
-        await app.startSession(user);
-        app.showToast(`Cuenta creada para ${user.name}.`, 'success');
+        const nuevo = await SupabaseAPI.register(datos);
+        await app.startSession(nuevo);
+        app.showToast(`Cuenta creada para ${nuevo.name}.`, 'success');
+        return true;
       } catch (err) {
         app.showToast(err.message, 'error');
-        return;
+        return false;
       }
-    } else if (currentUser.token) {
+    }
+    if (usuario.token) {
       try {
-        const updated = await SupabaseAPI.updateProfile(currentUser.token, { name, phone: formattedPhone, city, address });
-        Store.data.currentUser = { ...currentUser, ...updated };
+        const actualizado = await SupabaseAPI.updateProfile(usuario.token, { name: datos.name, phone: datos.phone, city: datos.city, address: datos.address });
+        Store.data.currentUser = { ...usuario, ...actualizado };
         Store.saveUserSession();
       } catch (err) {
         console.warn('[CheckoutView] No se pudo actualizar el perfil:', err.message);
       }
     }
+    return true;
+  },
 
-    const finalizeOrder = async (methodLabel) => {
-      const randomNum = Math.floor(10000 + Math.random() * 90000);
-      const orderId = `#PKM-2026-${randomNum}`;
-      const { subtotal, shipping, tax, total } = Store.getCartTotals();
-      const now = new Date();
-      const formattedDate = now.toLocaleDateString('es-EC', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      });
+  textoEntrega: () => {
+    const metodo = Store.data.deliveryMethod;
+    if (metodo === 'pickup') return 'Retiro en Local Central ($0.00)';
+    if (metodo === 'quito' || metodo === 'local_express') return 'Local Express Quito ($3.00)';
+    return 'Envío nacional ($5.00)';
+  },
 
-      let deliveryLabel = 'Envío nacional ($5.00)';
-      if (Store.data.deliveryMethod === 'pickup') {
-        deliveryLabel = 'Retiro en Local Central ($0.00)';
-      } else if (Store.data.deliveryMethod === 'quito' || Store.data.deliveryMethod === 'local_express') {
-        deliveryLabel = 'Local Express Quito ($3.00)';
-      }
-
-      const isPickupOrder = Store.data.deliveryMethod === 'pickup';
-      const trackingCode = isPickupOrder
-        ? `RET-UIO-${Math.floor(100000 + Math.random() * 900000)}`
-        : `GUI-EC-${Math.floor(100000 + Math.random() * 900000)}-PSA`;
-      const courierName = isPickupOrder
-        ? 'Retiro en tienda (Quito)'
-        : 'Servientrega';
-      const estimatedDelivery = isPickupOrder
-        ? 'Listo para retiro en tienda'
-        : '2 a 3 días hábiles (Entrega Garantizada)';
-
-      const orderRecord = {
-        numero_orden: orderId,
-        orderId,
-        trackingNumber: trackingCode,
-        courierName,
-        estimatedDelivery,
-        usuario_cedula: idCard,
-        buyerName: name,
-        buyerId: idCard,
-        buyerEmail: email,
-        buyerPhone: formattedPhone,
-        shippingAddress: isPickupOrder ? 'Tienda Graded & Sealed, Quito' : `${address}, ${city}`,
-        shippingStreet: address,
-        shippingCity: city,
-        fecha_creacion: now.toISOString(),
-        date: formattedDate,
-        subtotal,
-        tax,
-        shipping,
-        total,
-        paymentMethod: cardInfo ? `${methodLabel} (${cardInfo.brand} •••• ${cardInfo.last4})` : methodLabel,
-        metodo_entrega: Store.data.deliveryMethod,
-        deliveryMethod: deliveryLabel,
-        status: 'En preparación',
-        trackingStep: 1,
-        stepDates: { 1: formattedDate },
-        items: [...Store.data.cart]
-      };
-
-      const sessionUser = Store.data.currentUser;
-      const items = Store.data.cart.map(c => {
-        const { sku, grade } = Store.parseCartItemId(c.id);
-        return { sku, grado: grade, cantidad: c.quantity, precio: c.price, nombre: c.name, imagen: [c.imageLocal, c.imageFallback].find(u => /^https?:/.test(u || '')) || c.imageLocal };
-      });
-      try {
-        await SupabaseAPI.saveOrder(sessionUser.token, orderRecord, items, cardInfo && {
-          marca: cardInfo.brand,
-          ultimos4: cardInfo.last4,
-          titular: cardInfo.holder,
-          mes: cardInfo.month,
-          anio: cardInfo.year
-        });
-      } catch (err) {
-        await Store.loadCatalogFromServer();
-        app.showToast(`${err.message} No se realizó ningún cargo.`, 'error');
-        return;
-      }
-
-      Store.addOrder(orderRecord);
-      Store.data.cart = [];
-      Store.saveCart();
-      app.updateCartBadge();
-
-      app.showToast(`¡Orden ${orderId} confirmada con éxito!`, 'success');
-      app.go('confirmation', { order: orderId });
+  datosDeEnvio: () => {
+    const esRetiro = Store.data.deliveryMethod === 'pickup';
+    const aleatorio = () => Math.floor(100000 + Math.random() * 900000);
+    return {
+      esRetiro,
+      trackingCode: esRetiro ? `RET-UIO-${aleatorio()}` : `GUI-EC-${aleatorio()}-PSA`,
+      courierName: esRetiro ? 'Retiro en tienda (Quito)' : 'Servientrega',
+      estimatedDelivery: esRetiro ? 'Listo para retiro en tienda' : '2 a 3 días hábiles (Entrega Garantizada)'
     };
+  },
 
-    if (paymentMethod === 'cash') {
-      await finalizeOrder('Efectivo en Tienda');
+  crearOrden: (datos, cardInfo, methodLabel) => {
+    const orderId = `#PKM-2026-${Math.floor(10000 + Math.random() * 90000)}`;
+    const { subtotal, shipping, tax, total } = Store.getCartTotals();
+    const ahora = new Date();
+    const fecha = ahora.toLocaleDateString('es-EC', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const envio = CheckoutControlador.datosDeEnvio();
+    return {
+      numero_orden: orderId,
+      orderId,
+      trackingNumber: envio.trackingCode,
+      courierName: envio.courierName,
+      estimatedDelivery: envio.estimatedDelivery,
+      usuario_cedula: datos.idCard,
+      buyerName: datos.name,
+      buyerId: datos.idCard,
+      buyerEmail: datos.email,
+      buyerPhone: datos.phone,
+      shippingAddress: envio.esRetiro ? 'Tienda Graded & Sealed, Quito' : `${datos.address}, ${datos.city}`,
+      shippingStreet: datos.address,
+      shippingCity: datos.city,
+      fecha_creacion: ahora.toISOString(),
+      date: fecha,
+      subtotal,
+      tax,
+      shipping,
+      total,
+      paymentMethod: cardInfo ? `${methodLabel} (${cardInfo.brand} •••• ${cardInfo.last4})` : methodLabel,
+      metodo_entrega: Store.data.deliveryMethod,
+      deliveryMethod: CheckoutControlador.textoEntrega(),
+      status: 'En preparación',
+      trackingStep: 1,
+      stepDates: { 1: fecha },
+      items: [...Store.data.cart]
+    };
+  },
+
+  productosParaServidor: () => Store.data.cart.map(item => {
+    const { sku, grade } = Store.parseCartItemId(item.id);
+    const imagen = [item.imageLocal, item.imageFallback].find(url => /^https?:/.test(url || '')) || item.imageLocal;
+    return { sku, grado: grade, cantidad: item.quantity, precio: item.price, nombre: item.name, imagen };
+  }),
+
+  datosTarjetaParaServidor: (cardInfo) => cardInfo && {
+    marca: cardInfo.brand,
+    ultimos4: cardInfo.last4,
+    titular: cardInfo.holder,
+    mes: cardInfo.month,
+    anio: cardInfo.year
+  },
+
+  finalizeOrder: async (datos, cardInfo, methodLabel) => {
+    const orden = CheckoutControlador.crearOrden(datos, cardInfo, methodLabel);
+    try {
+      await SupabaseAPI.saveOrder(Store.data.currentUser.token, orden, CheckoutControlador.productosParaServidor(), CheckoutControlador.datosTarjetaParaServidor(cardInfo));
+    } catch (err) {
+      await Store.loadCatalogFromServer();
+      app.showToast(`${err.message} No se realizó ningún cargo.`, 'error');
       return;
     }
+    Store.addOrder(orden);
+    Store.data.cart = [];
+    Store.saveCart();
+    app.updateCartBadge();
+    app.showToast(`¡Orden ${orden.orderId} confirmada con éxito!`, 'success');
+    app.go('confirmation', { order: orden.orderId });
+  },
 
+  mostrarError: (error, cardInfo) => {
+    Store.data.lastPaymentError = { ...error, brand: cardInfo.brand, cardLast4: cardInfo.last4 };
+    Store.savePaymentError();
+    app.go('error');
+  },
+
+  abrirDialogoDePago: () => {
     const modal = document.getElementById('payment-modal');
-    const modalText = document.getElementById('payment-modal-text');
-    const progressBar = document.getElementById('payment-progress-bar');
-    const step = (pct, text) => {
-      if (progressBar) progressBar.style.width = pct;
-      if (modalText) modalText.innerText = text;
-    };
-    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-
+    const texto = document.getElementById('payment-modal-text');
+    const barra = document.getElementById('payment-progress-bar');
+    const botonCancelar = document.getElementById('payment-cancel-btn');
     CheckoutControlador._paymentCancelled = false;
-    const cancelBtn = document.getElementById('payment-cancel-btn');
-    if (cancelBtn) cancelBtn.disabled = false;
+    if (botonCancelar) botonCancelar.disabled = false;
     if (modal) {
       modal.dataset.locked = '1';
       app.openDialog('payment-modal', '.modal-content');
     }
-    const closeModal = () => {
-      if (modal) {
+    return {
+      avance: (porcentaje, mensaje) => {
+        if (barra) barra.style.width = porcentaje;
+        if (texto) texto.innerText = mensaje;
+      },
+      bloquearCancelar: () => { if (botonCancelar) botonCancelar.disabled = true; },
+      cerrar: () => {
+        if (!modal) return;
         delete modal.dataset.locked;
         app.closeDialog('payment-modal');
       }
     };
-    const cancelled = () => {
+  },
+
+  consultarBanco: async (cardInfo) => {
+    const esperar = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const dialogo = CheckoutControlador.abrirDialogoDePago();
+    const fueCancelado = () => {
       if (!CheckoutControlador._paymentCancelled) return false;
-      closeModal();
-      Store.data.lastPaymentError = {
-        code: 'CANCELADO',
-        cancelled: true,
-        title: 'Pago cancelado',
-        message: 'Cancelaste el pago antes de que el banco lo confirmara.',
-        brand: cardInfo.brand,
-        cardLast4: cardInfo.last4
-      };
-      Store.savePaymentError();
-      app.go('error');
+      dialogo.cerrar();
       return true;
     };
-    step('25%', 'Conectando con la pasarela bancaria...');
-    await wait(900);
-    if (cancelled()) return;
-    step('60%', `Consultando al banco emisor (${cardInfo.brand} •••• ${cardInfo.last4})...`);
-    await wait(1100);
-    if (cancelled()) return;
 
-    const bank = Validators.bankAuthorize(cardInfo.digits);
-    if (bank.approved) {
-      if (cancelBtn) cancelBtn.disabled = true;
-      step('100%', 'Pago autorizado. Registrando tu orden...');
-      await wait(400);
+    dialogo.avance('25%', 'Conectando con la pasarela bancaria...');
+    await esperar(900);
+    if (fueCancelado()) return { cancelado: true };
+    dialogo.avance('60%', `Consultando al banco emisor (${cardInfo.brand} •••• ${cardInfo.last4})...`);
+    await esperar(1100);
+    if (fueCancelado()) return { cancelado: true };
+
+    const respuesta = Validators.bankAuthorize(cardInfo.digits);
+    if (respuesta.approved) {
+      dialogo.bloquearCancelar();
+      dialogo.avance('100%', 'Pago autorizado. Registrando tu orden...');
+      await esperar(400);
     }
-    closeModal();
+    dialogo.cerrar();
+    return respuesta;
+  },
 
-    if (!bank.approved) {
-      Store.data.lastPaymentError = {
-        code: bank.code,
-        title: bank.title,
-        message: bank.message,
-        brand: cardInfo.brand,
-        cardLast4: cardInfo.last4
-      };
-      Store.savePaymentError();
-      app.go('error');
+  validarAntesDePagar: () => {
+    if (Store.data.cart.length === 0) {
+      app.showToast('Tu bolsa de compras está vacía.', 'error');
+      app.go('catalog');
+      return false;
+    }
+    const agotado = CheckoutControlador.productoSinStock();
+    if (agotado) {
+      app.showToast(`No hay stock suficiente de "${agotado.name}". Ajusta la cantidad en tu bolsa.`, 'error');
+      return false;
+    }
+    if (!Validators.validateAll(CheckoutView.billingRules(!Store.data.currentUser))) {
+      app.showToast('Revisa los datos de facturación marcados en rojo.', 'error');
+      return false;
+    }
+    return true;
+  },
+
+  processPayment: async () => {
+    if (!CheckoutControlador.validarAntesDePagar()) return;
+
+    const datos = CheckoutControlador.leerFacturacion();
+    const usuario = Store.data.currentUser;
+    if (usuario && usuario.idCard && usuario.idCard !== datos.idCard) {
+      app.showToast('La cédula debe coincidir con la registrada en tu cuenta.', 'error');
+      document.getElementById('guest-id')?.focus();
       return;
     }
 
-    await finalizeOrder('Tarjeta de crédito o débito');
+    const pagaConTarjeta = CheckoutControlador.metodoDePago() === 'card';
+    if (pagaConTarjeta && !Validators.validateAll(CheckoutView.CARD_RULES)) {
+      CheckoutControlador.avisarTarjetaInvalida();
+      return;
+    }
+    const cardInfo = pagaConTarjeta ? CheckoutControlador.leerTarjeta() : null;
+
+    if (!(await CheckoutControlador.prepararCuenta(datos))) return;
+
+    if (!pagaConTarjeta) {
+      await CheckoutControlador.finalizeOrder(datos, null, 'Efectivo en Tienda');
+      return;
+    }
+
+    const banco = await CheckoutControlador.consultarBanco(cardInfo);
+    if (banco.cancelado) {
+      CheckoutControlador.mostrarError({
+        code: 'CANCELADO',
+        cancelled: true,
+        title: 'Pago cancelado',
+        message: 'Cancelaste el pago antes de que el banco lo confirmara.'
+      }, cardInfo);
+      return;
+    }
+    if (!banco.approved) {
+      CheckoutControlador.mostrarError({ code: banco.code, title: banco.title, message: banco.message }, cardInfo);
+      return;
+    }
+    await CheckoutControlador.finalizeOrder(datos, cardInfo, 'Tarjeta de crédito o débito');
   }
 };
 

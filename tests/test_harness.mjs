@@ -1,30 +1,13 @@
-/**
- * ==============================================================================
- * Test Harness & Simulation Environment for Graded & Sealed TCG E-commerce
- * File: tests/test_harness.mjs
- * Description: Lightweight, zero-dependency Node.js v24 test harness providing:
- *              1. DOM & Web Storage environment emulation.
- *              2. Authoritative specification contract oracles (Module 10, Luhn, VAT, etc.)
- *              3. Dexie.js ACID mock persistence engine for 'usuarios' & 'ordenes_compra'.
- *              4. 3-Tier Search Failover simulation engine with 400ms debounce.
- *              5. Singleton Toast notification manager with 2500ms timer emulation.
- * ==============================================================================
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 export const ROOT_DIR = path.resolve(__dirname, '..');
 
-/**
- * -----------------------------------------------------------------------------
- * 1. MOCK DOM & WEB API ENVIRONMENT
- * -----------------------------------------------------------------------------
- */
 export class MockDOMElement {
   constructor(tagName = 'div', id = '', className = '') {
     this.tagName = tagName.toUpperCase();
@@ -277,19 +260,9 @@ export function createMockEnvironment() {
   return { win, doc, localStorage, elementsById };
 }
 
-/**
- * -----------------------------------------------------------------------------
- * 2. AUTHORITATIVE SPECIFICATION ORACLES (Module 10, Luhn, VAT, Shipping)
- * -----------------------------------------------------------------------------
- */
-
-/**
- * Ecuadorian Cédula (10 digits) & Natural RUC (13 digits ending in '001') Module 10 Algorithm
- */
 export function validateEcuadorianIdContract(id) {
   if (!id || typeof id !== 'string') return false;
   const trimmed = id.trim();
-  // Strictly digits only: if there are non-digit characters, reject immediately
   if (!/^\d+$/.test(trimmed)) return false;
 
   let base10 = '';
@@ -323,9 +296,6 @@ export function validateEcuadorianIdContract(id) {
   return digitoVerificador === digitoValidar;
 }
 
-/**
- * Credit Card Luhn Algorithm
- */
 export function validateLuhnContract(cardNumber) {
   if (!cardNumber || typeof cardNumber !== 'string') return false;
   const clean = cardNumber.replace(/\D/g, '');
@@ -345,9 +315,6 @@ export function validateLuhnContract(cardNumber) {
   return sum % 10 === 0;
 }
 
-/**
- * Simulated Bank Decline Check: Card ending in '0000' triggers #DECLINED-SEC-054
- */
 export function checkSimulatedDeclineContract(cardNumber) {
   if (!cardNumber || typeof cardNumber !== 'string') return { approved: false, error: 'INVALID_INPUT' };
   const clean = cardNumber.replace(/\D/g, '');
@@ -364,42 +331,26 @@ export function checkSimulatedDeclineContract(cardNumber) {
   return { approved: true, code: '00-APPROVED' };
 }
 
-/**
- * Ecuadorian Phone Validation (+593 followed by 9 digits)
- */
 export function validateEcuadorianPhoneContract(phone) {
   if (!phone || typeof phone !== 'string') return false;
   const trimmed = phone.trim();
-  // Match prefix +593 with or without spaces/dashes, followed by 9 digits (usually starts with 9 for mobile)
   const regex = /^\+593[\s-]?[0-9]{9}$/;
   return regex.test(trimmed);
 }
 
-/**
- * 15% VAT Calculation with exact half-up rounding
- */
 export function calculateVAT15Contract(subtotal) {
   if (typeof subtotal !== 'number' || isNaN(subtotal) || subtotal < 0) return 0;
   return Math.round(subtotal * 0.15 * 100) / 100;
 }
 
-/**
- * Flat Shipping Rates Contract:
- * - 'pickup' -> $0.00
- * - 'quito' -> $3.00
- * - 'national' / 'courier' -> $5.00
- */
 export function calculateShippingFeeContract(method) {
   const normalized = (method || '').toLowerCase();
   if (normalized === 'pickup' || normalized === 'retiro') return 0.00;
   if (normalized === 'quito' || normalized === 'local') return 3.00;
   if (normalized === 'national' || normalized === 'nacional' || normalized === 'courier') return 5.00;
-  return 5.00; // default courier
+  return 5.00;
 }
 
-/**
- * Complete Order Financial Breakdown Contract
- */
 export function calculateOrderTotalsContract(cartItems, shippingMethod) {
   const subtotal = cartItems.reduce((acc, item) => acc + (item.price * item.quantity), 0);
   const roundedSubtotal = Math.round(subtotal * 100) / 100;
@@ -409,21 +360,15 @@ export function calculateOrderTotalsContract(cartItems, shippingMethod) {
   return { subtotal: roundedSubtotal, shipping, tax, total };
 }
 
-/**
- * -----------------------------------------------------------------------------
- * 3. SINGLETON TOAST NOTIFICATION MANAGER
- * -----------------------------------------------------------------------------
- */
 export class SingletonToastManager {
   constructor(containerElement) {
     this.container = containerElement;
     this.currentToast = null;
     this.currentTimer = null;
-    this.autoDismissMs = 2500; // exactly 2.5s per specification
+    this.autoDismissMs = 2500;
   }
 
   showToast(message, type = 'info', onDismiss) {
-    // 1. Singleton enforcement: remove prior active toast immediately
     if (this.currentToast) {
       if (this.currentTimer) {
         clearTimeout(this.currentTimer);
@@ -433,14 +378,12 @@ export class SingletonToastManager {
       this.currentToast = null;
     }
 
-    // 2. Create new toast
     const toast = new MockDOMElement('div', '', 'toast-item');
     toast.setAttribute('data-type', type);
     toast.innerText = message;
     this.container.appendChild(toast);
     this.currentToast = toast;
 
-    // 3. Set exact 2.5s timer
     this.currentTimer = setTimeout(() => {
       this.dismissToast(toast, onDismiss);
     }, this.autoDismissMs);
@@ -465,11 +408,6 @@ export class SingletonToastManager {
   }
 }
 
-/**
- * -----------------------------------------------------------------------------
- * 4. QUANTITY STEPPER CONTRACT
- * -----------------------------------------------------------------------------
- */
 export class QuantityStepper {
   constructor(initial = 1, min = 1, max = 10) {
     this.quantity = Math.max(min, initial);
@@ -479,7 +417,7 @@ export class QuantityStepper {
 
   updateQuantity(delta) {
     const next = this.quantity + delta;
-    if (next < this.min) return this.quantity; // Enforce lower bound of 1
+    if (next < this.min) return this.quantity;
     if (next > this.max) return this.quantity;
     this.quantity = next;
     return this.quantity;
@@ -497,31 +435,19 @@ export class QuantityStepper {
   }
 }
 
-/**
- * -----------------------------------------------------------------------------
- * 5. DUAL SEARCH API WITH AUTOMATIC FAILOVER CASCADE (3-Tier)
- * -----------------------------------------------------------------------------
- */
 export class SearchFailoverEngine {
   constructor(localCatalog = []) {
     this.localCatalog = localCatalog;
     this.primaryUrl = 'https://api.pokemontcg.io/v2/cards';
     this.secondaryUrl = 'https://api.tcgdex.net/v2/en/cards';
-    this.debounceMs = 400; // 400ms debounce
+    this.debounceMs = 400;
     this._debounceTimer = null;
   }
 
-  /**
-   * 3-Tier Search Cascade Execution
-   * Tier 1: pokemontcg.io
-   * Tier 2: tcgdex.net
-   * Tier 3: in-memory local catalogue
-   */
   async searchCards(query, fetchMocks = {}) {
     const q = (query || '').trim();
     if (!q) return [];
 
-    // Tier 1: pokemontcg.io
     try {
       if (fetchMocks.failPrimary) {
         throw new Error('Primary API (pokemontcg.io) HTTP 503 / Timeout');
@@ -539,7 +465,6 @@ export class SearchFailoverEngine {
         fuente: 'pokemontcg.io'
       }));
     } catch (err1) {
-      // Cascade to Tier 2: tcgdex.net
       try {
         if (fetchMocks.failSecondary) {
           throw new Error('Secondary API (tcgdex.net) Network unreachable');
@@ -557,7 +482,6 @@ export class SearchFailoverEngine {
           fuente: 'tcgdex.net'
         }));
       } catch (err2) {
-        // Fallback to Tier 3: In-memory local catalogue
         const localMatches = this.localCatalog.filter(p =>
           (p.nombre || '').toLowerCase().includes(q.toLowerCase()) ||
           (p.set || '').toLowerCase().includes(q.toLowerCase())
@@ -594,11 +518,6 @@ export class SearchFailoverEngine {
   }
 }
 
-/**
- * -----------------------------------------------------------------------------
- * 6. DEXIE.JS ACID IN-MEMORY DATABASE MOCK
- * -----------------------------------------------------------------------------
- */
 export class MockDexieDB {
   constructor() {
     this.usuarios = new MockTable('usuarios', 'cedula_ruc');
@@ -608,18 +527,14 @@ export class MockDexieDB {
   }
 
   async transaction(mode, tables, txFunc) {
-    // In-memory atomic transaction simulation
     return await txFunc();
   }
 
   async procesarOrdenTransaccional({ usuario, orden, items }) {
-    // 1. Upsert user
     await this.usuarios.put(usuario);
 
-    // 2. Insert order
     await this.ordenes_compra.put(orden);
 
-    // 3. Insert line items
     for (const item of items) {
       await this.items_orden.put({
         ...item,
@@ -702,13 +617,6 @@ class MockTable {
   }
 }
 
-/**
- * -----------------------------------------------------------------------------
- * 7. WORKSPACE SOURCE CODE EVALUATOR
- * -----------------------------------------------------------------------------
- */
-// Las acciones de cada vista viven en su controlador (js/controladores/); se cargan juntos y,
-// para las suites heredadas, también quedan accesibles con el nombre de la vista.
 const CONTROLADORES_DE_VISTA = {
   'js/vistas/catalog.js': [['catalogo-controlador', 'CatalogoControlador'], 'CatalogView'],
   'js/vistas/pdp.js': [['producto-controlador', 'ProductoControlador'], 'PDPView'],
@@ -756,4 +664,15 @@ export function loadProjectFile(relativePath, context = {}) {
     console.warn(`[test_harness] Error evaluating ${relativePath}:`, err.message);
     return null;
   }
+}
+
+export function prepararReact(sandbox) {
+  if (!process.env.NODE_ENV) process.env.NODE_ENV = 'production';
+  const requerir = createRequire(import.meta.url);
+  const React = requerir('react');
+  const { renderToStaticMarkup } = requerir('react-dom/server');
+  sandbox.React = React;
+  sandbox.htm = requerir('htm');
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/react/base-react.js'), 'utf8'), sandbox);
+  return (Componente, props = {}) => renderToStaticMarkup(React.createElement(Componente, props));
 }

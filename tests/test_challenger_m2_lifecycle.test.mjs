@@ -1,28 +1,3 @@
-/**
- * ==============================================================================
- * Challenger 2: Adversarial Empirical UI & State Lifecycle Test Suite
- * Milestone 2: Phase 5 Cart, Mandatory Checkout & Ecuadorian Validations
- * File: tests/test_challenger_m2_lifecycle.test.mjs
- * 
- * Verifies:
- * 1. Toast Singleton Lifecycle:
- *    - 100 rapid sequential calls keeping DOM count strictly at 1.
- *    - Clock advance: 2490ms (toast present), 2510ms (auto-dismiss triggered), 2710ms (removed from DOM).
- *    - Race condition / timer leak stress test.
- * 2. Cart Removal Confirmation & Undo:
- *    - Request removal triggers #delete-confirm-modal and pending state.
- *    - Confirm removal extracts item to lastDeletedItem and shows #undo-banner.
- *    - Undo restores item to exact original index and hides banner.
- *    - Emptied cart restore and double undo idempotency.
- * 3. Mandatory Account Registration Flow:
- *    - Password validation rejection (missing, < 8 chars).
- *    - Invalid Ecuadorian Cédula / RUC (Module 10) rejection.
- *    - Invalid Ecuadorian Phone (+593 prefix / 9 digits) rejection.
- *    - Card ending in '0000' with valid Luhn triggers #DECLINED-SEC-054 and routes to #error.
- *    - Valid card completes order, empties cart, sets active session, and routes to #confirmation.
- * ==============================================================================
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -167,7 +142,7 @@ class VirtualClock {
           t.cleared = true;
           t.fn();
           keepGoing = true;
-          break; // re-sort as fn may schedule new timers
+          break;
         }
       }
     }
@@ -185,7 +160,6 @@ function createTestSandbox() {
     return elements.get(id);
   };
 
-  // Pre-seed critical DOM elements
   const toastContainer = getOrCreateElement('toast-container', 'div');
   const deleteModal = getOrCreateElement('delete-confirm-modal', 'div');
   const deleteItemName = getOrCreateElement('delete-confirm-item-name', 'p');
@@ -199,7 +173,6 @@ function createTestSandbox() {
   const paymentModalText = getOrCreateElement('payment-modal-text', 'p');
   const paymentProgressBar = getOrCreateElement('payment-progress-bar', 'div');
 
-  // Pre-seed checkout input elements
   const guestName = getOrCreateElement('guest-name', 'input');
   const guestId = getOrCreateElement('guest-id', 'input');
   const guestIdError = getOrCreateElement('guest-id-error', 'p');
@@ -271,7 +244,6 @@ function createTestSandbox() {
   context.globalThis = context;
   vm.createContext(context);
 
-  // Load production files
   vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/modelos/data.js'), 'utf8') + '\n; globalThis.PRODUCTS = PRODUCTS; globalThis.APP_CONFIG = APP_CONFIG;', context);
   vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/modelos/state.js'), 'utf8') + '\n; globalThis.Store = Store;', context);
   vm.runInContext(fs.readFileSync(path.join(rootDir, 'js/vistas/cart.js'), 'utf8') + '\n; globalThis.CartView = CartView;', context);
@@ -291,10 +263,6 @@ function createTestSandbox() {
   };
 }
 
-// ==============================================================================
-// 1. TOAST SINGLETON LIFECYCLE TESTS
-// ==============================================================================
-
 test('Toast Singleton [Stress]: Rapid fire 100 toasts keeps DOM count strictly at 1', () => {
   const { app, doc } = createTestSandbox();
   const container = doc.getElementById('toast-container');
@@ -308,7 +276,6 @@ test('Toast Singleton [Stress]: Rapid fire 100 toasts keeps DOM count strictly a
     );
   }
 
-  // Final toast in DOM must be the 100th invocation
   const activeToast = container.children[0];
   assert.ok(activeToast, 'Toast element must exist in container');
   assert.ok(
@@ -326,18 +293,15 @@ test('Toast Singleton [Lifecycle Timing]: 2490ms preserves toast, 2510ms trigger
   assert.equal(container.children.length, 1);
   const toast = container.children[0];
 
-  // 1. Advance clock by 2490ms (< 2500ms specification threshold)
   clock.advanceTime(2490);
   assert.equal(container.children.length, 1, 'Toast must remain in DOM at 2490ms');
   assert.equal(toast.classList.contains('opacity-0'), false, 'Toast must NOT have dismissal opacity at 2490ms');
 
-  // 2. Advance clock by 20ms (total 2510ms > 2500ms threshold)
   clock.advanceTime(20);
   assert.equal(container.children.length, 1, 'Toast element transitions out during 200ms exit window');
   assert.equal(toast.classList.contains('opacity-0'), true, 'Toast must have opacity-0 class applied at 2510ms');
   assert.equal(toast.classList.contains('translate-y-2'), true, 'Toast must have translate-y-2 dismissal class');
 
-  // 3. Advance clock past the 200ms exit transition (total 2710ms)
   clock.advanceTime(200);
   assert.equal(container.children.length, 0, 'Toast must be completely removed from DOM after exit animation');
   assert.equal(toast.parentNode, null, 'Toast node must be unparented');
@@ -347,36 +311,27 @@ test('Toast Singleton [Adversarial Concurrency]: Burst interleaving with clock a
   const { app, doc, clock } = createTestSandbox();
   const container = doc.getElementById('toast-container');
 
-  // Burst 1: 20 toasts
   for (let i = 0; i < 20; i++) {
     app.showToast(`Burst 1 - ${i}`, 'info');
     assert.equal(container.children.length, 1);
   }
-  clock.advanceTime(1000); // 1000ms elapsed
+  clock.advanceTime(1000);
   assert.equal(container.children.length, 1);
 
-  // Burst 2: 30 toasts at t=1000ms
   for (let i = 0; i < 30; i++) {
     app.showToast(`Burst 2 - ${i}`, 'success');
     assert.equal(container.children.length, 1);
   }
-  // Clock advance to t=3490ms (2490ms since Burst 2's last toast)
   clock.advanceTime(2490);
   assert.equal(container.children.length, 1);
   assert.equal(container.children[0].classList.contains('opacity-0'), false);
 
-  // Advance by 30ms -> t=3520ms (2520ms since Burst 2)
   clock.advanceTime(30);
   assert.equal(container.children[0].classList.contains('opacity-0'), true);
 
-  // Complete dismissal
   clock.advanceTime(200);
   assert.equal(container.children.length, 0);
 });
-
-// ==============================================================================
-// 2. CART REMOVAL CONFIRMATION & UNDO LIFECYCLE TESTS
-// ==============================================================================
 
 test('Cart Removal [Modal Trigger]: Requesting removal opens modal and sets pending item without mutating cart', () => {
   const { app, doc, Store } = createTestSandbox();
@@ -430,35 +385,28 @@ test('Cart Removal [Confirmation & Undo]: Confirm removal splices item, stores l
     { id: 'item-2', name: 'Team Rocket Booster Box', condition: 'RAW', price: 1350, quantity: 1 }
   ];
 
-  // 1. Request removal of middle item (index 1)
   app.requestRemoveItem('item-1');
   assert.equal(modal.classList.contains('active'), true);
 
-  // 2. Confirm removal
   app.confirmRemoveItem();
   assert.equal(modal.classList.contains('active'), false);
   assert.equal(Store.data.cart.length, 2);
   assert.deepEqual(Store.data.cart.map(c => c.id), ['item-0', 'item-2']);
 
-  // Verify lastDeletedItem metadata
   assert.ok(Store.data.lastDeletedItem, 'lastDeletedItem must be stored in Store');
   assert.equal(Store.data.lastDeletedItem.item.id, 'item-1');
   assert.equal(Store.data.lastDeletedItem.index, 1, 'Must record exact original index 1');
 
-  // Verify Undo banner visibility
   assert.equal(undoBanner.classList.contains('hidden'), false, 'Undo banner must be visible');
   assert.ok(undoText.innerText.includes('Raichu GX'), 'Undo text must reference deleted item name');
 
-  // 3. Trigger Undo
   app.undoLastDeletion();
 
-  // Verify exact index restoration
   assert.equal(Store.data.cart.length, 3, 'Cart length must return to 3');
   assert.equal(Store.data.cart[0].id, 'item-0');
   assert.equal(Store.data.cart[1].id, 'item-1', 'Item must be restored to its exact original index 1');
   assert.equal(Store.data.cart[2].id, 'item-2');
 
-  // Verify state reset
   assert.equal(Store.data.lastDeletedItem, null, 'lastDeletedItem must be cleared to null');
   assert.equal(undoBanner.classList.contains('hidden'), true, 'Undo banner must be hidden after undo');
   assert.equal(Store.getCartCount(), 4, 'Cart count must reconcile: 1 + 2 + 1 = 4');
@@ -472,7 +420,6 @@ test('Cart Removal [Edge Case]: Empty cart restoration via Undo', () => {
     { id: 'lone-card', name: 'Umbreon VMAX', condition: 'RAW', price: 650, quantity: 1 }
   ];
 
-  // Delete only item
   app.requestRemoveItem('lone-card');
   app.confirmRemoveItem();
 
@@ -480,7 +427,6 @@ test('Cart Removal [Edge Case]: Empty cart restoration via Undo', () => {
   assert.equal(Store.getCartCount(), 0);
   assert.equal(undoBanner.classList.contains('hidden'), false);
 
-  // Restore emptied cart
   app.undoLastDeletion();
 
   assert.equal(Store.data.cart.length, 1, 'Cart must be restored');
@@ -496,22 +442,16 @@ test('Cart Removal [Edge Case]: Double undo is an idempotent safe no-op', () => 
   app.requestRemoveItem('card-1');
   app.confirmRemoveItem();
 
-  // First undo
   app.undoLastDeletion();
   assert.equal(Store.data.cart.length, 1);
   assert.equal(Store.data.lastDeletedItem, null);
 
-  // Second undo invocation
   assert.doesNotThrow(() => {
     app.undoLastDeletion();
   });
   assert.equal(Store.data.cart.length, 1, 'Double undo must not alter cart length');
   assert.equal(Store.data.lastDeletedItem, null);
 });
-
-// ==============================================================================
-// 3. MANDATORY ACCOUNT REGISTRATION & CHECKOUT FLOW TESTS
-// ==============================================================================
 
 test('Mandatory Checkout [Validation 1]: Rejects checkout when password is missing or < 8 characters', async () => {
   const { CheckoutView, Store, doc } = createTestSandbox();
@@ -525,14 +465,12 @@ test('Mandatory Checkout [Validation 1]: Rejects checkout when password is missi
   doc.getElementById('guest-phone').value = '0991234567';
   doc.getElementById('card-number').value = '4532015112830366';
 
-  // Subtest 1a: Empty password
   doc.getElementById('checkout-password').value = '';
   doc.getElementById('guest-password').value = '';
   await CheckoutView.processPayment();
   assert.equal(Store.data.orders.length, 0, 'No order should be placed without password');
   assert.equal(Store.data.currentUser, null, 'No session should be created');
 
-  // Subtest 1b: Short password (length < 8)
   doc.getElementById('checkout-password').value = 'Abc1!';
   doc.getElementById('guest-password').value = 'Abc1!';
   await CheckoutView.processPayment();
@@ -552,19 +490,16 @@ test('Mandatory Checkout [Validation 2]: Rejects checkout with invalid Ecuadoria
   doc.getElementById('checkout-password').value = 'SecurePassword2026!';
   doc.getElementById('card-number').value = '4532015112830366';
 
-  // Subtest 2a: Invalid check digit
-  doc.getElementById('guest-id').value = '1710034069'; // Valid base, wrong check digit (must be 5)
+  doc.getElementById('guest-id').value = '1710034069';
   await CheckoutView.processPayment();
   assert.equal(Store.data.orders.length, 0, 'Cédula with invalid check digit must be rejected');
   assert.equal(Store.data.currentUser, null);
 
-  // Subtest 2b: Invalid province code (25)
   doc.getElementById('guest-id').value = '2510034065';
   await CheckoutView.processPayment();
   assert.equal(Store.data.orders.length, 0, 'Cédula with province > 24 must be rejected');
   assert.equal(Store.data.currentUser, null);
 
-  // Subtest 2c: Invalid RUC (doesn't end in 001)
   doc.getElementById('guest-id').value = '1710034065002';
   await CheckoutView.processPayment();
   assert.equal(Store.data.orders.length, 0, 'RUC not ending in 001 must be rejected');
@@ -582,12 +517,10 @@ test('Mandatory Checkout [Validation 3]: Rejects checkout with invalid Ecuadoria
   doc.getElementById('checkout-password').value = 'SecurePassword2026!';
   doc.getElementById('card-number').value = '4532015112830366';
 
-  // Subtest 3a: Non-Ecuadorian phone / insufficient digits
   doc.getElementById('guest-phone').value = '123456';
   await CheckoutView.processPayment();
   assert.equal(Store.data.orders.length, 0, 'Short phone must be rejected');
 
-  // Subtest 3b: Excessive digits (> 10 digits)
   doc.getElementById('guest-phone').value = '099123456789999';
   await CheckoutView.processPayment();
   assert.equal(Store.data.orders.length, 0, 'Excessive phone digits must be rejected');
@@ -605,12 +538,10 @@ test('Mandatory Checkout [Validation 4]: Valid details + card ending in 0000 tri
   doc.getElementById('guest-phone').value = '0991234567';
   doc.getElementById('checkout-password').value = 'SecurePassword2026!';
 
-  // Card ending in '0000' that satisfies Luhn checksum: 4532015114830000
   doc.getElementById('card-number').value = '4532 0151 1483 0000';
 
   await CheckoutView.processPayment();
 
-  // Must trigger simulated decline and route to error view
   assert.equal(win.location.hash, '#error', 'Must redirect to #error upon simulated bank decline');
   assert.equal(Store.data.orders.length, 0, 'No order record may be generated for declined card');
   assert.equal(Store.data.cart.length, 1, 'Cart items must be preserved so user can retry payment');
@@ -623,7 +554,7 @@ test('Mandatory Checkout [Validation 5]: Valid details + valid card creates orde
     { id: 'charizard', name: 'Charizard Base Set', condition: 'PSA 10', price: 100, quantity: 2 }
   ];
   Store.data.currentUser = null;
-  Store.data.deliveryMethod = 'courier'; // $5.00 national flat shipping
+  Store.data.deliveryMethod = 'courier';
 
   doc.getElementById('guest-name').value = 'Carlos Mendoza';
   doc.getElementById('guest-email').value = 'carlos@pkm.ec';
@@ -632,14 +563,12 @@ test('Mandatory Checkout [Validation 5]: Valid details + valid card creates orde
   doc.getElementById('guest-address').value = 'Av. Amazonas N24-196';
   doc.getElementById('guest-city').value = 'Quito';
   doc.getElementById('checkout-password').value = 'SecureCollector2026!';
-  doc.getElementById('card-number').value = '4532 0151 1283 0366'; // Valid Luhn card
+  doc.getElementById('card-number').value = '4532 0151 1283 0366';
 
   await CheckoutView.processPayment();
 
-  // Advance virtual clock through gateway processing simulation (800ms)
   clock.advanceTime(1000);
 
-  // 1. Order Verification
   assert.equal(Store.data.orders.length, 1, 'Order must be placed');
   const createdOrder = Store.data.orders[0];
   assert.ok(createdOrder.orderId.startsWith('#PKM-2026-'));
@@ -650,7 +579,6 @@ test('Mandatory Checkout [Validation 5]: Valid details + valid card creates orde
   assert.equal(createdOrder.shipping, 5.00, 'National flat shipping must be $5.00');
   assert.equal(createdOrder.total, 235.00, 'Total must reconcile: $200 + $30 + $5 = $235.00');
 
-  // 2. Mandatory Active Session Verification
   assert.ok(Store.data.currentUser, 'Active user session must be established');
   assert.equal(Store.data.currentUser.name, 'Carlos Mendoza');
   assert.equal(Store.data.currentUser.email, 'carlos@pkm.ec');
@@ -658,7 +586,6 @@ test('Mandatory Checkout [Validation 5]: Valid details + valid card creates orde
   assert.equal(Store.data.currentUser.has_account, true, 'User record must denote verified account registration');
   assert.equal(Store.data.currentUser.auth_tier, 'verified_collector');
 
-  // 3. Cart State Cleaned & Route updated
   assert.equal(Store.data.cart.length, 0, 'Cart must be emptied upon successful checkout');
   assert.equal(win.location.hash, '#confirmation', 'Navigation must route to #confirmation view');
 });

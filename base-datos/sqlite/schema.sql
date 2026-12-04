@@ -1,21 +1,4 @@
--- ==============================================================================
--- Graded & Sealed TCG - Esquema de la base local (SQLite)
--- Archivo: base-datos/sqlite/schema.sql
---
--- Es la traducción a SQLite de base-datos/supabase/schema.sql (mismas 13 tablas,
--- mismos nombres de columnas y la misma vista v_catalogo). La usa el servidor
--- Express (npm start); se crea sola la primera vez en base-datos/sqlite/tienda.sqlite.
---
--- Diferencias con PostgreSQL:
---   * Los booleanos son 0/1, las fechas texto ISO-8601 y los JSON texto.
---   * SQLite no tiene expresiones regulares: el formato de cédula, correo y
---     teléfono lo validan los modelos de servidor/modelos/.
---   * No hay RLS: el navegador nunca toca la base, solo la API de Express.
--- ==============================================================================
-
 pragma foreign_keys = on;
-
--- ---------------------------------------------------------------- Catálogo
 
 create table categorias_producto (
   slug_categoria   text primary key,
@@ -63,7 +46,6 @@ create table detalles_sellados (
   estado_sellado           text not null default 'Sellado de fábrica'
 );
 
--- Una fila por producto y grado disponible: precio y stock reales de la bóveda
 create table certificaciones_psa (
   producto_sku         text not null references productos (sku) on delete cascade,
   grado                text not null check (grado in ('raw', 'psa8', 'psa9', 'psa10', 'sealed')),
@@ -82,8 +64,6 @@ create table historial_precios (
   primary key (producto_sku, grado, mes),
   foreign key (producto_sku, grado) references certificaciones_psa (producto_sku, grado) on delete cascade
 );
-
--- ---------------------------------------------------------------- Clientes
 
 create table usuarios (
   cedula_ruc     text primary key,
@@ -120,8 +100,6 @@ create table metodos_pago_tokenizados (
   unique (usuario_cedula, marca_tarjeta, ultimos_4_digitos, mes_expiracion, anio_expiracion)
 );
 
--- ---------------------------------------------------------------- Ventas
-
 create table ordenes_compra (
   numero_orden          text primary key,
   usuario_cedula        text not null references usuarios (cedula_ruc),
@@ -136,7 +114,6 @@ create table ordenes_compra (
   metodo_entrega        text not null check (metodo_entrega in ('courier', 'quito', 'pickup')),
   direccion_envio_id    integer references direcciones_envio (direccion_id),
   guia_tracking         text unique,
-  -- 0 cancelado · 1 preparación · 2 en camino / listo para retiro · 3 en reparto · 4 entregado / retirado
   paso_tracking         integer not null default 1 check (paso_tracking in (-1, 0, 1, 2, 3, 4)),
   intentos_verificacion integer not null default 0 check (intentos_verificacion between 0 and 3),
   detalle               text not null,
@@ -164,8 +141,6 @@ create table eventos_tracking (
   creado_en    text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 create index idx_eventos_orden on eventos_tracking (numero_orden, creado_en);
-
--- ---------------------------------------------------------------- Vista pública del catálogo
 
 create view v_catalogo as
 select p.sku,

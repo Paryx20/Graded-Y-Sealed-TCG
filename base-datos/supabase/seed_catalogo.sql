@@ -1,5 +1,3 @@
--- Generado por tools/generar_seed.js a partir de js/modelos/data.js. No editar a mano.
-
 insert into categorias_producto (slug_categoria, nombre_categoria, descripcion, orden) values
   ('psa', 'Slabs certificados PSA', 'Cartas encapsuladas y graduadas por PSA', 1),
   ('raw', 'Cartas raw', 'Cartas sin graduar en condición Near Mint', 2),

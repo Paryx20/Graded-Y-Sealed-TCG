@@ -1,19 +1,3 @@
-/**
- * ==============================================================================
- * Acceptance Test Suite: Interactive 3D Card Viewer on PDP (Requirement R1)
- * File: tests/test_pdp_3d_drag.test.mjs
- * 
- * Verifies:
- * 1. 3D Card Scene Structure & Perspective
- * 2. Mouse Drag (mousedown -> mousemove) 3D Euler Rotation & 1:1 Response
- * 3. Mouse Release (mouseup) & Smooth Deceleration Transition Restoration
- * 4. Touch Drag (touchstart -> touchmove -> touchend) on Touch Devices
- * 5. Full 360° Front/Reverse Inspection & Backface Visibility
- * 6. Dynamic Holographic Sheen Tracking (--holo-x, --holo-y)
- * 7. Edge Cases: Boundary Events, NaN Coordinates, Non-Primary Buttons
- * ==============================================================================
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -139,17 +123,13 @@ test('R1 3D Drag [Test 1.2]: Mouse drag (mousedown -> mousemove) updates rotateX
   const { PDPView, mockScene, mockCard, sceneClassList } = create3DDragEnvironment();
   PDPView.afterRender();
 
-  // Pointer down at (200, 300)
   mockScene.dispatch('pointerdown', { button: 0, clientX: 200, clientY: 300, pointerId: 1, type: 'pointerdown' });
 
   assert.equal(mockCard.style.transition, 'none', 'Active drag must set transition: none for 1:1 instant tracking');
   assert.ok(sceneClassList.has('is-dragging'), 'Scene must receive is-dragging class');
 
-  // Drag 100px right (dx = +100), 40px down (dy = +40)
   mockScene.dispatch('pointermove', { clientX: 300, clientY: 340, pointerId: 1, type: 'pointermove' });
 
-  // rotY should be: 0 + 100 * 0.55 = 55.00 deg
-  // rotX should be: 0 - 40 * 0.35 = -14.00 deg
   assert.ok(mockCard.style.transform.includes('perspective(1000px)'), 'Transform must include perspective(1000px)');
   assert.ok(mockCard.style.transform.includes('rotateY(55.00deg)'), `Expected rotateY(55.00deg), got: ${mockCard.style.transform}`);
   assert.ok(mockCard.style.transform.includes('rotateX(-14.00deg)'), `Expected rotateX(-14.00deg), got: ${mockCard.style.transform}`);
@@ -159,14 +139,11 @@ test('R1 3D Drag [Test 1.3]: Vertical tilt is strictly clamped between [-40deg, 
   const { PDPView, mockScene, mockCard } = create3DDragEnvironment();
   PDPView.afterRender();
 
-  // Start drag at (200, 300)
   mockScene.dispatch('pointerdown', { button: 0, clientX: 200, clientY: 300, pointerId: 1 });
 
-  // Massive upward drag (dy = -500px -> unclamped would be +175deg)
   mockScene.dispatch('pointermove', { clientX: 200, clientY: -200, pointerId: 1 });
   assert.ok(mockCard.style.transform.includes('rotateX(40.00deg)'), 'Tilt must clamp at +40deg maximum');
 
-  // Massive downward drag (dy = +500px -> unclamped would be -175deg)
   mockScene.dispatch('pointermove', { clientX: 200, clientY: 800, pointerId: 1 });
   assert.ok(mockCard.style.transform.includes('rotateX(-40.00deg)'), 'Tilt must clamp at -40deg minimum');
 });
@@ -177,7 +154,6 @@ test('R1 3D Drag [Test 1.4]: Pointer release (pointerup) restores smooth transit
 
   mockScene.dispatch('pointerdown', { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
   
-  // Simulate high-speed flick: 50px delta across 20ms
   sandbox.performance.now = () => 1020;
   mockScene.dispatch('pointermove', { clientX: 150, clientY: 100, pointerId: 1 });
 
@@ -192,7 +168,6 @@ test('R1 3D Drag [Test 1.5]: Touch drag (touchstart -> touchmove -> touchend) op
   const { PDPView, mockScene, mockCard } = create3DDragEnvironment();
   PDPView.afterRender();
 
-  // Simulate mobile touchstart
   mockScene.dispatch('touchstart', {
     touches: [{ clientX: 150, clientY: 250 }],
     type: 'touchstart',
@@ -202,7 +177,6 @@ test('R1 3D Drag [Test 1.5]: Touch drag (touchstart -> touchmove -> touchend) op
 
   assert.equal(mockCard.style.transition, 'none');
 
-  // Simulate mobile touchmove
   mockScene.dispatch('touchmove', {
     touches: [{ clientX: 220, clientY: 210 }],
     type: 'touchmove',
@@ -210,12 +184,9 @@ test('R1 3D Drag [Test 1.5]: Touch drag (touchstart -> touchmove -> touchend) op
     preventDefault: () => {}
   });
 
-  // dx = +70px -> rotY = 70 * 0.55 = 38.50deg
-  // dy = -40px -> rotX = -(-40 * 0.35) = +14.00deg
   assert.ok(mockCard.style.transform.includes('rotateY(38.50deg)'), `Expected rotateY(38.50deg), got: ${mockCard.style.transform}`);
   assert.ok(mockCard.style.transform.includes('rotateX(14.00deg)'), `Expected rotateX(14.00deg), got: ${mockCard.style.transform}`);
 
-  // Simulate mobile touchend
   mockScene.dispatch('touchend', { type: 'touchend' });
   assert.equal(PDPView._card3D.isDragging, false);
 });
@@ -226,11 +197,9 @@ test('R1 3D Drag [Test 1.6]: Continuous 360° inspection allows full rotation pa
 
   mockScene.dispatch('pointerdown', { button: 0, clientX: 0, clientY: 300 });
 
-  // Rotate past 180° (reverso) -> ~360px drag = 198.00deg
   mockScene.dispatch('pointermove', { clientX: 360, clientY: 300 });
   assert.ok(mockCard.style.transform.includes('rotateY(198.00deg)'), 'Must smoothly rotate past 180 degrees');
 
-  // Rotate past 360° (full continuous revolution) -> ~720px drag = 396.00deg
   mockScene.dispatch('pointermove', { clientX: 720, clientY: 300 });
   assert.ok(mockCard.style.transform.includes('rotateY(396.00deg)'), 'Must rotate continuously past 360 degrees without resetting');
 });
@@ -239,12 +208,10 @@ test('R1 3D Drag [Test 1.7]: Pointer move updates holographic sheen coordinates 
   const { PDPView, mockScene, sceneStyles } = create3DDragEnvironment();
   PDPView.afterRender();
 
-  // Pointer at center of 400x600 scene: (200, 300) -> 50.0%, 50.0%
   mockScene.dispatch('pointermove', { clientX: 200, clientY: 300 });
   assert.equal(sceneStyles['--holo-x'], '50.0%');
   assert.equal(sceneStyles['--holo-y'], '50.0%');
 
-  // Pointer at top-left: (40, 60) -> 10.0%, 10.0%
   mockScene.dispatch('pointermove', { clientX: 40, clientY: 60 });
   assert.equal(sceneStyles['--holo-x'], '10.0%');
   assert.equal(sceneStyles['--holo-y'], '10.0%');
@@ -254,7 +221,6 @@ test('R1 3D Drag [Test 1.8]: Non-primary mouse buttons (right click / middle cli
   const { PDPView, mockScene, mockCard } = create3DDragEnvironment();
   PDPView.afterRender();
 
-  // Secondary button (button = 2) should not initiate drag
   mockScene.dispatch('pointerdown', { button: 2, clientX: 100, clientY: 100 });
   assert.equal(PDPView._card3D.isDragging, false, 'Right click must not trigger drag');
 

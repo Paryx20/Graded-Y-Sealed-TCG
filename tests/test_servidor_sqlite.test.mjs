@@ -1,7 +1,3 @@
-/**
- * Servidor Express + SQLite (servidor/): modelos con una base en memoria y la API por HTTP.
- * La API debe responder con los mismos códigos de error que las RPC de Supabase.
- */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

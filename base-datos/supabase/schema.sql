@@ -1,25 +1,3 @@
--- ==============================================================================
--- Graded & Sealed TCG - Esquema de base de datos (Supabase / PostgreSQL 17)
--- Archivo: js/db/schema.sql  ·  Versión 2
---
--- 13 tablas:
---   Catálogo .... categorias_producto, sets_expansiones, productos,
---                 detalles_cartas, detalles_sellados, certificaciones_psa
---                 (precio y stock por grado), historial_precios
---   Clientes .... usuarios, direcciones_envio, metodos_pago_tokenizados
---   Ventas ...... ordenes_compra, items_orden, eventos_tracking
---
--- Seguridad:
---   * El catálogo es de lectura pública (vista v_catalogo).
---   * Usuarios, direcciones, tarjetas y órdenes NO se pueden leer ni escribir
---     directamente con la clave pública: solo mediante las funciones RPC de
---     js/db/funciones_rpc.sql, que validan la sesión o la cédula del titular.
---   * Nunca se guarda el número completo de la tarjeta ni el CVV.
--- Datos iniciales del catálogo: js/db/seed_catalogo.sql
--- ==============================================================================
-
--- ---------------------------------------------------------------- Catálogo
-
 create table categorias_producto (
   slug_categoria   varchar(20) primary key,
   nombre_categoria varchar(80) not null,
@@ -43,7 +21,6 @@ create table productos (
   descripcion        text,
   imagen_url         text,
   rendimiento_anual  numeric(5, 2),
-  -- BOVEDA: inventario propio · API_TCG: carta pedida desde la búsqueda en la API Pokémon TCG
   origen             varchar(10) not null default 'BOVEDA' check (origen in ('BOVEDA', 'API_TCG')),
   activo             boolean not null default true,
   creado_en          timestamptz not null default now()
@@ -67,7 +44,6 @@ create table detalles_sellados (
   estado_sellado           varchar(120) not null default 'Sellado de fábrica'
 );
 
--- Una fila por producto y grado disponible: precio y stock reales de la bóveda
 create table certificaciones_psa (
   producto_sku         varchar(60) not null references productos (sku) on delete cascade,
   grado                varchar(10) not null check (grado in ('raw', 'psa8', 'psa9', 'psa10', 'sealed')),
@@ -75,7 +51,6 @@ create table certificaciones_psa (
   precio               numeric(10, 2) not null check (precio > 0),
   stock_disponible     integer not null default 0 check (stock_disponible >= 0),
   primary key (producto_sku, grado),
-  -- Solo los slabs PSA tienen número de certificado
   check ((grado like 'psa%') = (numero_certificacion is not null))
 );
 
@@ -87,8 +62,6 @@ create table historial_precios (
   primary key (producto_sku, grado, mes),
   foreign key (producto_sku, grado) references certificaciones_psa (producto_sku, grado) on delete cascade
 );
-
--- ---------------------------------------------------------------- Clientes
 
 create table usuarios (
   cedula_ruc     varchar(13) primary key check (cedula_ruc ~ '^\d{10}(\d{3})?$'),
@@ -111,7 +84,6 @@ create table direcciones_envio (
   es_predeterminada boolean not null default false,
   creado_en         timestamptz not null default now()
 );
--- Cada usuario tiene como máximo una dirección predeterminada
 create unique index ux_direccion_predeterminada on direcciones_envio (usuario_cedula) where es_predeterminada;
 
 create table metodos_pago_tokenizados (
@@ -125,8 +97,6 @@ create table metodos_pago_tokenizados (
   creado_en         timestamptz not null default now(),
   unique (usuario_cedula, marca_tarjeta, ultimos_4_digitos, mes_expiracion, anio_expiracion)
 );
-
--- ---------------------------------------------------------------- Ventas
 
 create table ordenes_compra (
   numero_orden          varchar(30) primary key,
@@ -142,7 +112,6 @@ create table ordenes_compra (
   metodo_entrega        varchar(10) not null check (metodo_entrega in ('courier', 'quito', 'pickup')),
   direccion_envio_id    integer references direcciones_envio (direccion_id),
   guia_tracking         varchar(30) unique,
-  -- 0 cancelado · 1 preparación · 2 en camino / listo para retiro · 3 en reparto · 4 entregado / retirado
   paso_tracking         smallint not null default 1 check (paso_tracking in (-1, 0, 1, 2, 3, 4)),
   intentos_verificacion smallint not null default 0 check (intentos_verificacion between 0 and 3),
   detalle               jsonb not null,
@@ -165,7 +134,6 @@ create table items_orden (
 );
 create index idx_items_sku on items_orden (sku);
 
--- Bitácora de la cadena de custodia: cada cambio de etapa y cada verificación de cédula
 create table eventos_tracking (
   evento_id    bigserial primary key,
   numero_orden varchar(30) not null references ordenes_compra (numero_orden) on delete cascade,
@@ -174,8 +142,6 @@ create table eventos_tracking (
   creado_en    timestamptz not null default now()
 );
 create index idx_eventos_orden on eventos_tracking (numero_orden, creado_en);
-
--- ---------------------------------------------------------------- Vista pública del catálogo
 
 create view v_catalogo with (security_invoker = true) as
 select p.sku,
@@ -193,8 +159,6 @@ select p.sku,
   from productos p
   left join sets_expansiones s on s.codigo_set = p.codigo_set
  where p.activo and p.origen = 'BOVEDA';
-
--- ---------------------------------------------------------------- Seguridad (RLS)
 
 alter table categorias_producto enable row level security;
 alter table sets_expansiones enable row level security;
@@ -217,7 +181,5 @@ create policy "Lectura pública" on detalles_cartas for select using (true);
 create policy "Lectura pública" on detalles_sellados for select using (true);
 create policy "Lectura pública" on certificaciones_psa for select using (true);
 create policy "Lectura pública" on historial_precios for select using (true);
--- usuarios, direcciones_envio, metodos_pago_tokenizados, ordenes_compra, items_orden
--- y eventos_tracking no tienen políticas: solo se acceden con las funciones RPC.
 
 grant select on v_catalogo to anon, authenticated;

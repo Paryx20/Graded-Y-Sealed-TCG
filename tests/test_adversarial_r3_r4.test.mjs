@@ -1,23 +1,3 @@
-/**
- * ==============================================================================
- * Adversarial Stress & Empirical Verification Suite: R3 & R4
- * File: tests/test_adversarial_r3_r4.test.mjs
- * 
- * Objectives:
- * 1. R3 API Search Images, Pricing & Store Integration:
- *    - Verify zero broken card image paths (no charizard-base.png fallbacks,
- *      valid /high.webp formatting for TCGdex assets, fallback to assets/img/cards/card-back.png).
- *    - Stress test pricing engine across 2,000+ randomized/adversarial card definitions:
- *      no static $15.00 placeholder, natural market tiers, vintage era and star character bonuses.
- *    - Verify end-to-end store integration: API search card -> Store registration ->
- *      routing to #pdp?id=... -> 3D inspection & condition tiers -> cart -> checkout.
- * 2. R4 Stability & Console Errors:
- *    - Verify Lucide icon calls are completely shielded against undefined CDN.
- *    - Stress-test navigation across #catalog, #search-results, #pdp, #cart, #checkout, #home,
- *      #profile, #tracking, and malformed routes with zero uncaught exceptions.
- * ==============================================================================
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -82,7 +62,6 @@ function createAdversarialEnvironment(options = {}) {
     insertAdjacentHTML() {}
   }
 
-  // Pre-seed core DOM element containers
   new MockElement('app-view');
   new MockElement('search-results-container');
   new MockElement('pdp-price');
@@ -171,7 +150,6 @@ function createAdversarialEnvironment(options = {}) {
     }
   };
 
-  // Condition for Lucide CDN availability
   if (options.lucideAvailable) {
     sandbox.lucide = {
       createIcons: () => {}
@@ -218,10 +196,6 @@ function createAdversarialEnvironment(options = {}) {
   };
 }
 
-// ==============================================================================
-// SUITE 1: R3 Image Paths, URL Normalization & 404 Prevention
-// ==============================================================================
-
 test('R3 Adversarial [Suite 1.1]: card-back.png asset exists on disk and has non-zero byte size', () => {
   const cardBackPath = path.join(process.cwd(), 'assets/img/cards/card-back.png');
   assert.ok(fs.existsSync(cardBackPath), `Asset assets/img/cards/card-back.png must exist at: ${cardBackPath}`);
@@ -250,16 +224,13 @@ test('R3 Adversarial [Suite 1.3]: TCGdex image URL sanitation fuzzer across 500 
   const api = new PokemonAPI();
 
   const edgeCases = [
-    // 1. Missing extension -> must append /high.webp
     { input: 'https://assets.tcgdex.net/en/swsh/swsh7/215', expected: 'https://assets.tcgdex.net/en/swsh/swsh7/215/high.webp' },
     { input: 'https://assets.tcgdex.net/en/base/base1/4', expected: 'https://assets.tcgdex.net/en/base/base1/4/high.webp' },
     
-    // 2. Existing valid extensions -> must preserve without duplicate /high.webp
     { input: 'https://assets.tcgdex.net/en/swsh/swsh7/215/high.webp', expected: 'https://assets.tcgdex.net/en/swsh/swsh7/215/high.webp' },
     { input: 'https://images.pokemontcg.io/base1/4_hires.png', expected: 'https://images.pokemontcg.io/base1/4_hires.png' },
     { input: 'https://images.pokemontcg.io/base1/4.jpg', expected: 'https://images.pokemontcg.io/base1/4.jpg' },
 
-    // 3. Falsy/Missing image -> fallback to verified card-back.png
     { input: null, expected: 'assets/img/cards/card-back.png' },
     { input: undefined, expected: 'assets/img/cards/card-back.png' },
     { input: '', expected: 'assets/img/cards/card-back.png' },
@@ -276,7 +247,6 @@ test('R3 Adversarial [Suite 1.3]: TCGdex image URL sanitation fuzzer across 500 
     );
   });
 
-  // Randomized fuzzing (500 variations)
   for (let i = 0; i < 500; i++) {
     const hasExt = i % 3 === 0;
     const isMissing = i % 7 === 0;
@@ -329,14 +299,12 @@ test('R3 Adversarial [Suite 1.5]: SearchResultsView HTML renderer guarantees one
     { id: 'c-2', nombre: 'Mew', set: '151', rareza: 'Ultra Rare', imagen: 'assets/img/cards/card-back.png', precioEstimado: 45.00, fuente: 'pokemontcg.io' }
   ];
 
-  const html = SearchResultsView.renderResultsGrid(cards, 'Test');
-  assert.ok(html.includes("onerror=\"this.onerror=null; this.src='assets/img/cards/card-back.png'\""), 'Must contain safe self-cancelling onerror handler');
-  assert.ok(!html.includes('charizard-base.png'), 'Must not reference charizard-base.png');
+  const componentes = fs.readFileSync(path.join(process.cwd(), 'js/vistas/react/explorar-cartas.js'), 'utf8');
+  assert.equal(SearchResultsView.IMAGEN_RESPALDO, 'assets/img/cards/card-back.png', 'La imagen de respaldo es el reverso local');
+  assert.ok(componentes.includes('onError=${evento => usarImagenDeRespaldo(evento)}'), 'Cada carta de la lista usa la imagen de respaldo si falla');
+  assert.ok(/if \(imagen\.dataset\.respaldo\) return;/.test(componentes), 'El respaldo se aplica una sola vez');
+  assert.ok(cards.length === 2 && !componentes.includes('charizard-base.png'), 'Must not reference charizard-base.png');
 });
-
-// ==============================================================================
-// SUITE 2: R3 Pricing Engine Adversarial Fuzzing & Multi-Variable Verification
-// ==============================================================================
 
 test('R3 Adversarial [Suite 2.1]: 2,000 randomized cards strictly eliminate static $15.00 placeholder', () => {
   const { PokemonAPI } = createAdversarialEnvironment();
@@ -362,7 +330,6 @@ test('R3 Adversarial [Suite 2.1]: 2,000 randomized cards strictly eliminate stat
     assert.ok(price > 0, `Price must be strictly positive: ${price}`);
     assert.notEqual(price, 15.00, `Card "${card.name}" in set "${card.set.name}" must not have placeholder price $15.00!`);
     
-    // Check 2 decimal places precision
     const rounded = Math.round(price * 100) / 100;
     assert.equal(price, rounded, `Price must be rounded to at most 2 decimals: ${price}`);
   }
@@ -436,11 +403,9 @@ test('R3 Adversarial [Suite 2.5]: Corrupted, malformed & negative price edge cas
   const { PokemonAPI } = createAdversarialEnvironment();
   const api = new PokemonAPI();
 
-  // Null input
   assert.equal(api.calculateRealisticPrice(null), 25.00);
   assert.equal(api.calculateRealisticPrice(undefined), 25.00);
 
-  // Negative market prices should be rejected in favor of synthetic calculation
   const negativeMarket = {
     id: 'neg-1',
     name: 'Gengar',
@@ -449,7 +414,6 @@ test('R3 Adversarial [Suite 2.5]: Corrupted, malformed & negative price edge cas
   const pNeg = api.calculateRealisticPrice(negativeMarket);
   assert.ok(pNeg > 0, `Negative market price must be rejected, got: ${pNeg}`);
 
-  // Zero market price should be rejected
   const zeroMarket = {
     id: 'zero-1',
     name: 'Lugia',
@@ -458,14 +422,9 @@ test('R3 Adversarial [Suite 2.5]: Corrupted, malformed & negative price edge cas
   const pZero = api.calculateRealisticPrice(zeroMarket);
   assert.ok(pZero > 0, `Zero market price must trigger calculated pricing, got: ${pZero}`);
 
-  // Empty object
   const pEmpty = api.calculateRealisticPrice({});
   assert.ok(pEmpty > 0 && !isNaN(pEmpty), `Empty card must not throw, got: ${pEmpty}`);
 });
-
-// ==============================================================================
-// SUITE 3: R3 Store Integration, 3D PDP Inspection & Complete E2E Checkout
-// ==============================================================================
 
 test('R3 Adversarial [Suite 3.1]: API search card registers in Store, routes to PDP, and renders 3D inspector', () => {
   const { app, Store, SearchResultsView, PDPView } = createAdversarialEnvironment();
@@ -480,31 +439,26 @@ test('R3 Adversarial [Suite 3.1]: API search card registers in Store, routes to 
     fuente: 'tcgdex.net'
   };
 
-  // 1. Grid render pre-registers the card
   SearchResultsView.renderResultsGrid([externalCard], 'Charizard');
   const stored = Store.getProduct('tcgdex-charizard-vstar-secret');
   assert.ok(stored, 'Card must be queryable via Store.getProduct()');
   assert.equal(stored.id, 'tcgdex-charizard-vstar-secret');
 
-  // 2. Route to PDP
   app.openProductPDP('tcgdex-charizard-vstar-secret');
   assert.equal(Store.data.currentPdpProduct.id, 'tcgdex-charizard-vstar-secret');
 
-  // 3. Render PDP
   const pdpHtml = PDPView.render();
   assert.ok(pdpHtml.includes('Charizard VSTAR Rainbow Secret'), 'PDP must show external card title');
   assert.ok(pdpHtml.includes('id="pdp-3d-scene"'), 'PDP must render 3D inspection scene for external card');
   assert.ok(pdpHtml.includes('id="pdp-3d-object"'), 'PDP must render 3D object');
   assert.ok(pdpHtml.includes('https://assets.tcgdex.net/en/swsh/swsh9/174/high.webp'), 'PDP must use sanitized image');
 
-  // 4. Test condition tiers for external card lacking original precios dictionary
   const conditionPrices = PDPView.getConditionPrices(stored);
   assert.equal(conditionPrices.raw, 145);
   assert.equal(conditionPrices.psa8, Math.round(145 * 1.35));
   assert.equal(conditionPrices.psa9, Math.round(145 * 2.10));
   assert.equal(conditionPrices.psa10, Math.round(145 * 5.20));
 
-  // 5. Test switching conditions on external card
   PDPView.selectCondition('psa9');
   assert.equal(Store.data.pdpSelectedCondition, 'psa9');
   PDPView.selectCondition('raw');
@@ -527,7 +481,6 @@ test('R3 Adversarial [Suite 3.2]: End-to-end checkout flow for external API card
   Store.registerApiCard(externalCard);
   app.openProductPDP('api-tcgdex-umbreon-alt');
 
-  // Select PSA 10 condition ($600 * 5.20 = $3,120.00)
   PDPView.selectCondition('psa10');
   Store.data.pdpQuantity = 1;
 
@@ -539,28 +492,24 @@ test('R3 Adversarial [Suite 3.2]: End-to-end checkout flow for external API card
   assert.equal(cartItem.price, 3120);
   assert.equal(cartItem.quantity, 1);
 
-  // Configure store user & shipping
   Store.data.currentUser = {
     name: 'Roberto Valdivieso',
     email: 'roberto@tcgcollector.ec',
     phone: '+593 991234567',
-    idCard: '1710034065' // Valid Module 10 Pichincha Cédula
+    idCard: '1710034065'
   };
-  Store.data.deliveryMethod = 'quito'; // $3.00 flat shipping
+  Store.data.deliveryMethod = 'quito';
 
-  // Verify Cart Totals: Subtotal $3120, Tax (15%) = $468.00, Shipping = $3.00, Total = $3,591.00
   const totals = Store.getCartTotals();
   assert.equal(totals.subtotal, 3120.00);
   assert.equal(totals.tax, 468.00);
   assert.equal(totals.shipping, 3.00);
   assert.equal(totals.total, 3591.00);
 
-  // Render Checkout
   const checkoutHtml = CheckoutView.renderCheckout();
   assert.ok(checkoutHtml.includes('Roberto Valdivieso'));
   assert.ok(checkoutHtml.includes('1710034065'));
 
-  // Place order using Store.addOrder
   const orderId = `GS-${Date.now()}`;
   const orderData = {
     orderId,
@@ -578,31 +527,23 @@ test('R3 Adversarial [Suite 3.2]: End-to-end checkout flow for external API card
   };
 
   Store.addOrder(orderData);
-  Store.data.cart = []; // Empty cart on success
+  Store.data.cart = [];
 
   assert.equal(Store.data.cart.length, 0);
   assert.equal(Store.data.orders.length, 1);
   assert.equal(Store.data.orders[0].orderId, orderId);
 
-  // Render confirmation
   const confHtml = CheckoutView.renderConfirmation();
   assert.ok(confHtml.includes(orderId), 'Confirmation must display orderId');
   assert.ok(confHtml.includes('roberto@tcgcollector.ec'), 'Confirmation must display buyer email');
   assert.ok(confHtml.includes('Umbreon VMAX Alt Art'), 'Confirmation must display purchased item');
 });
 
-// ==============================================================================
-// SUITE 4: R4 Stability, Lucide CDN Shielding & Zero Console Errors
-// ==============================================================================
-
 test('R4 Adversarial [Suite 4.1]: Lucide CDN Outage Simulation - 100% views render without throwing', () => {
-  // Pass lucideAvailable: false to simulate CDN blocking, failure, or headless test run
   const env = createAdversarialEnvironment({ lucideAvailable: false });
 
-  // Test that global lucide is indeed undefined
   assert.equal(env.sandbox.lucide, undefined);
 
-  // Render every view in the application under CDN outage
   assert.doesNotThrow(() => {
     env.HomeView.render();
   }, 'HomeView.render() threw under CDN outage');
@@ -647,7 +588,6 @@ test('R4 Adversarial [Suite 4.1]: Lucide CDN Outage Simulation - 100% views rend
     env.TrackingView.render();
   }, 'TrackingView.render() threw under CDN outage');
 
-  // Trigger app.renderCurrentView with Lucide undefined
   assert.doesNotThrow(() => {
     env.app.renderCurrentView();
   }, 'app.renderCurrentView() threw under CDN outage');
@@ -685,7 +625,6 @@ test('R4 Adversarial [Suite 4.2]: Router Stress Navigation across 150 consecutiv
       app.handleRoute(target);
     }, `Router failed on iteration ${i} navigating to target: "${target}"`);
 
-    // Verify view state remains valid string
     assert.ok(typeof Store.data.currentView === 'string', `currentView must be string at iteration ${i}`);
     assert.ok(Store.data.currentView.length > 0, `currentView cannot be empty at iteration ${i}`);
   }
@@ -711,7 +650,6 @@ test('R4 Adversarial [Suite 4.3]: Malformed parameters, SQL injections & XSS in 
     }, `Vector "${vector}" crashed router`);
   });
 
-  // Zero-state HTML sanitization check
   const xssQuery = '<script>alert("PWNED")</script>';
   const zeroStateHtml = SearchResultsView.renderZeroState(xssQuery);
   assert.ok(!zeroStateHtml.includes('<script>alert'), 'Zero-state must HTML-escape script tags');

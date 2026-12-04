@@ -1,8 +1,3 @@
-/**
- * Imágenes de cartas: URL real de images.pokemontcg.io, carga diferida,
- * tamaño definido y copia local en assets/img/cards/ si falla la descarga.
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -21,7 +16,6 @@ function loadGlobals(files, names) {
   return sandbox.__out;
 }
 
-// Bloques <img ...> de una plantilla
 const imgTags = code => code.match(/<img[\s\S]*?\/?>/g) || [];
 
 test('Cada carta del catálogo usa una imagen de images.pokemontcg.io con su copia local de respaldo', () => {
@@ -29,7 +23,6 @@ test('Cada carta del catálogo usa una imagen de images.pokemontcg.io con su cop
   assert.equal(POKEMON_CARDS_CATALOG_10.length, 10);
   for (const card of POKEMON_CARDS_CATALOG_10) {
     assert.match(card.imagenLocal, /^https:\/\/images\.pokemontcg\.io\/[\w-]+\/\w+\.png$/, `${card.id}: imagen de la API`);
-    // Si la API cae, se muestra la foto real de la carta guardada en el proyecto
     assert.equal(card.imagenFallbackUrl, `assets/img/cards/${card.id}.webp`, `${card.id}: respaldo local`);
     const file = path.join(ROOT, card.imagenFallbackUrl);
     assert.ok(fs.existsSync(file), `${card.imagenFallbackUrl} debe existir`);

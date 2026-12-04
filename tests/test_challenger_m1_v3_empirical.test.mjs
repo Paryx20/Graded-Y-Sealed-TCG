@@ -1,18 +1,3 @@
-/**
- * ==============================================================================
- * Empirical Challenger Verification Suite: Milestone 1 (v3)
- * File: tests/test_challenger_m1_v3_empirical.test.mjs
- * 
- * Adversarial Empirical Verification for:
- * 1. R1: PDP Condition Buttons Strict Mutual Exclusivity Checkmark (1,000 rapid clicks)
- *        with live Lucide SVG transformation and full HTML mount lifecycles.
- * 2. R2: PDP Statistics Box Complete Removal across all products & arbitrary API cards;
- *        prominent #pdp-price presence, valid USD currency format, and dynamic reactivity.
- * 3. R3: 3D Card Viewer Clean Reverse Side; zero centering-grid-overlay, zero coordinate text,
- *        solely authentic Pokémon card back image.
- * ==============================================================================
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -25,10 +10,6 @@ const stateCode = fs.readFileSync(path.join(ROOT_DIR, 'js/modelos/state.js'), 'u
 const pdpCode = (fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/pdp.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT_DIR, 'js/controladores/producto-controlador.js'), 'utf8') + '\n;[ProductoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(PDPView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
 const stylesCss = fs.readFileSync(path.join(ROOT_DIR, 'css/styles.css'), 'utf8');
 
-/**
- * Realistic DOM Node simulation supporting parent/child relationships,
- * querySelector, querySelectorAll, remove, insertAdjacentHTML, and Lucide SVG replacement.
- */
 class MockDOMNode {
   constructor(tag = 'div', id = '') {
     this.tagName = tag.toUpperCase();
@@ -164,9 +145,6 @@ class MockDOMNode {
   }
 }
 
-/**
- * Creates an adversarial testing environment with full DOM and Lucide transformation engine.
- */
 function createChallengerEnv() {
   const elements = new Map();
 
@@ -201,7 +179,6 @@ function createChallengerEnv() {
       ? 'p-3 rounded-xl text-left transition bg-[#0F172A] text-white shadow-md border-2 border-[#0F172A]' 
       : 'p-3 rounded-xl text-left transition bg-white border border-slate-200 hover:border-slate-400 text-[#0F172A]';
 
-    // Initial state: PSA 10 active with checkmark transformed to SVG
     if (idx === 3) {
       const initialSvg = new MockDOMNode('svg');
       initialSvg.className = 'lucide lucide-check w-3.5 h-3.5 text-[#059669]';
@@ -219,7 +196,6 @@ function createChallengerEnv() {
 
   const lucideMock = {
     createIcons: () => {
-      // Find all <i> elements with data-lucide in radiogroup
       for (const btn of conditionButtons) {
         const header = btn.children[0];
         if (!header) continue;
@@ -292,10 +268,6 @@ function createChallengerEnv() {
   };
 }
 
-// ==============================================================================
-// REQUIREMENT R1: EMPIRICAL STRESS TEST (1,000 RAPID RANDOM CLICKS)
-// ==============================================================================
-
 test('R1 Empirical Stress [1.1]: 1,000 rapid, random condition clicks strictly maintain exactly 1 checkmark at all times', () => {
   const env = createChallengerEnv();
   const { PDPView, Store, conditionButtons, conditionKeys, lucideTransformationStats, priceEl } = env;
@@ -306,17 +278,15 @@ test('R1 Empirical Stress [1.1]: 1,000 rapid, random condition clicks strictly m
   const targetIterations = 1000;
   let previousKey = 'psa10';
 
-  // Seeded deterministic pseudo-random sequence + edge case cycles
   const getRandomKey = (iter) => {
-    // Inject adversarial edge case sequences
-    if (iter === 10) return previousKey; // consecutive repeated click on same button
-    if (iter === 11) return previousKey; // double repeat
+    if (iter === 10) return previousKey;
+    if (iter === 11) return previousKey;
     if (iter === 20) return 'raw';
-    if (iter === 21) return 'psa10';      // max distance jump
-    if (iter === 22) return 'raw';        // rapid ping-pong
+    if (iter === 21) return 'psa10';
+    if (iter === 22) return 'raw';
     if (iter === 23) return 'psa10';
     if (iter % 50 === 0) return 'psa8';
-    if (iter % 50 === 1) return 'psa8';   // mid-tier repeat
+    if (iter % 50 === 1) return 'psa8';
 
     const randIdx = Math.floor(Math.random() * conditionKeys.length);
     return conditionKeys[randIdx];
@@ -325,13 +295,10 @@ test('R1 Empirical Stress [1.1]: 1,000 rapid, random condition clicks strictly m
   for (let iter = 1; iter <= targetIterations; iter++) {
     const selectedKey = getRandomKey(iter);
 
-    // Perform rapid condition click
     PDPView.selectCondition(selectedKey);
 
-    // Assert Store state
     assert.equal(Store.data.pdpSelectedCondition, selectedKey, `Iteration ${iter}: Store condition must equal ${selectedKey}`);
 
-    // Verify all 4 condition buttons
     let totalCheckmarksAcrossRadiogroup = 0;
     let buttonWithCheckmarkIndex = -1;
 
@@ -340,7 +307,6 @@ test('R1 Empirical Stress [1.1]: 1,000 rapid, random condition clicks strictly m
       const header = btn.children[0];
       const isActive = key === selectedKey;
 
-      // Collect all check icons in header
       const checkIcons = header.children.filter(c => 
         c && (
           c.tagName === 'I' || 
@@ -365,7 +331,6 @@ test('R1 Empirical Stress [1.1]: 1,000 rapid, random condition clicks strictly m
       totalCheckmarksAcrossRadiogroup += checkIcons.length;
     });
 
-    // Invariant: Total checkmark count across entire radiogroup must be STRICTLY 1
     assert.equal(
       totalCheckmarksAcrossRadiogroup, 
       1, 
@@ -377,14 +342,12 @@ test('R1 Empirical Stress [1.1]: 1,000 rapid, random condition clicks strictly m
       `Iteration ${iter}: Active checkmark was located on [${conditionKeys[buttonWithCheckmarkIndex]}], but expected on [${selectedKey}]`
     );
 
-    // Verify DOM price is updated accurately
     const expectedPrice = product.precios[selectedKey];
     assert.ok(priceEl.innerText.includes(expectedPrice.toLocaleString('en-US', { minimumFractionDigits: 2 })), `Iteration ${iter}: Price DOM updated to ${expectedPrice}`);
 
     previousKey = selectedKey;
   }
 
-  // Ensure Lucide transformation engine was engaged throughout stress test
   assert.ok(lucideTransformationStats.totalTransformations >= 700, `Lucide createIcons transformed icons at least 700 times (actual: ${lucideTransformationStats.totalTransformations})`);
 });
 
@@ -393,7 +356,6 @@ test('R1 Empirical Stress [1.2]: Consecutive clicks on the exact same button nev
   const { PDPView, conditionButtons, conditionKeys } = env;
 
   for (const key of conditionKeys) {
-    // Click 10 times consecutively on the same button
     for (let i = 0; i < 10; i++) {
       PDPView.selectCondition(key);
     }
@@ -412,10 +374,6 @@ test('R1 Empirical Stress [1.2]: Consecutive clicks on the exact same button nev
     assert.equal(totalCheckmarks, 1, `Total checkmarks strictly 1`);
   }
 });
-
-// ==============================================================================
-// REQUIREMENT R2: PDP STATISTICS BOX REMOVAL & PRICE CLARITY
-// ==============================================================================
 
 test('R2 Empirical Verification [2.1]: PDPView.render() across all PRODUCTS cards contains ZERO chart or market statistics elements', () => {
   const env = createChallengerEnv();
@@ -445,15 +403,12 @@ test('R2 Empirical Verification [2.1]: PDPView.render() across all PRODUCTS card
         );
       }
 
-      // Assert #pdp-price is present
       assert.ok(html.includes('id="pdp-price"'), `Card [${card.id}] must prominently include #pdp-price`);
 
-      // Extract price string
       const priceMatch = html.match(/<span id="pdp-price"[^>]*>([^<]+)<\/span>/);
       assert.ok(priceMatch, `Card [${card.id}] must render valid #pdp-price span`);
       const priceStr = priceMatch[1].trim();
 
-      // Assert valid USD currency format: $X,XXX.XX USD or $XX.XX USD
       const usdRegex = /^\$[0-9]{1,3}(,[0-9]{3})*\.[0-9]{2} USD$/;
       assert.ok(usdRegex.test(priceStr), `Price string "${priceStr}" for card [${card.id}] must match valid USD currency pattern`);
     }
@@ -516,7 +471,6 @@ test('R2 Empirical Verification [2.3]: Dynamic price reactivity in DOM across al
   const product = Store.getProduct('charizard-base');
   Store.data.currentPdpProduct = product;
 
-  // Expected tiers: raw: 750, psa8: 1800, psa9: 4850, psa10: 18500
   PDPView.selectCondition('raw');
   assert.equal(priceEl.innerText, '$750.00 USD');
 
@@ -529,7 +483,6 @@ test('R2 Empirical Verification [2.3]: Dynamic price reactivity in DOM across al
   PDPView.selectCondition('psa10');
   assert.equal(priceEl.innerText, '$18,500.00 USD');
 
-  // Verify defensive pricing for card with only base price ($100)
   const apiCard = {
     id: 'api-lugia',
     nombre: 'Lugia Neo Genesis',
@@ -539,21 +492,17 @@ test('R2 Empirical Verification [2.3]: Dynamic price reactivity in DOM across al
   Store.data.currentPdpProduct = apiCard;
 
   PDPView.selectCondition('raw');
-  assert.equal(priceEl.innerText, '$100.00 USD'); // 1.0x
+  assert.equal(priceEl.innerText, '$100.00 USD');
 
   PDPView.selectCondition('psa8');
-  assert.equal(priceEl.innerText, '$135.00 USD'); // 1.35x
+  assert.equal(priceEl.innerText, '$135.00 USD');
 
   PDPView.selectCondition('psa9');
-  assert.equal(priceEl.innerText, '$210.00 USD'); // 2.10x
+  assert.equal(priceEl.innerText, '$210.00 USD');
 
   PDPView.selectCondition('psa10');
-  assert.equal(priceEl.innerText, '$520.00 USD'); // 5.20x
+  assert.equal(priceEl.innerText, '$520.00 USD');
 });
-
-// ==============================================================================
-// REQUIREMENT R3: 3D CARD VIEWER CLEAN REVERSE SIDE
-// ==============================================================================
 
 test('R3 Empirical Verification [3.1]: PDPView.renderInspectorStage in back mode contains ZERO centering grid overlays or coordinate labels', () => {
   const env = createChallengerEnv();
@@ -574,7 +523,6 @@ test('R3 Empirical Verification [3.1]: PDPView.renderInspectorStage in back mode
     for (const cond of ['raw', 'psa8', 'psa9', 'psa10']) {
       const html = PDPView.renderInspectorStage(card, cond, 'back');
 
-      // Assert absence of all forbidden centering calibration markers
       for (const token of forbiddenBackfaceTokens) {
         assert.equal(
           html.includes(token),
@@ -583,7 +531,6 @@ test('R3 Empirical Verification [3.1]: PDPView.renderInspectorStage in back mode
         );
       }
 
-      // Assert presence of 3D flipped state and authentic card back image
       assert.ok(html.includes('is-flipped-y'), `3D object in back mode must include "is-flipped-y" class`);
       assert.ok(html.includes('card-3d-face card-3d-back'), `Must include backface container`);
       assert.ok(html.includes('src="assets/img/cards/card-back.png"'), `Must reference authentic card-back.png asset`);
@@ -599,7 +546,6 @@ test('R3 Empirical Verification [3.2]: Physical card-back.png asset integrity on
   const stat = fs.statSync(cardBackPath);
   assert.ok(stat.size > 50000, `card-back.png must be non-zero and high-resolution (${stat.size} bytes > 50KB)`);
 
-  // Assert CSS rule in styles.css guarantees .centering-grid-overlay is suppressed
   assert.ok(
     stylesCss.includes('.centering-grid-overlay'),
     'styles.css must reference .centering-grid-overlay rule'

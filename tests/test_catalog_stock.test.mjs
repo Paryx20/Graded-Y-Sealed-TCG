@@ -1,16 +1,9 @@
-/**
- * Catálogo con stock por grado y separación de buscadores:
- *  - Slabs PSA / Raw / Sellados / Todo solo muestran lo que tiene stock en sus grados.
- *  - Sin conexión (stock desconocido) no se oculta nada.
- *  - La bolsa toma el precio vigente de la base de datos.
- *  - Enter en la navbar busca en la tienda; "Explorar cartas" no vende ni muestra precios.
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { prepararReact } from './test_harness.mjs';
 
 const ROOT = process.cwd();
 const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -45,6 +38,7 @@ function load({ withApp = false } = {}) {
     get href() { return navigations[navigations.length - 1] || ''; }
   };
   vm.createContext(sandbox);
+  const dibujar = prepararReact(sandbox);
   const files = ['js/modelos/data.js', 'js/modelos/state.js', 'js/vistas/catalog.js', 'js/vistas/search-results.js'];
   if (withApp) files.push('js/controladores/app.js');
   const appStub = withApp ? '' : `
@@ -54,7 +48,8 @@ function load({ withApp = false } = {}) {
     };`;
   vm.runInContext(files.map(read).join('\n;\n') + appStub + `
     globalThis.__out = { PRODUCTS, Store, CatalogView, SearchResultsView, app };`, sandbox);
-  return { ...sandbox.__out, navigations };
+  const C = vm.runInContext(read('js/vistas/react/explorar-cartas.js') + '\n;ComponentesBusqueda', sandbox);
+  return { ...sandbox.__out, navigations, dibujar, C };
 }
 
 const firstCard = PRODUCTS => PRODUCTS.find(p => p.tipo_discriminador === 'CARTA_INDIVIDUAL' && p.precios.raw && p.precios.psa10);
@@ -130,18 +125,19 @@ test('La bolsa toma el precio vigente de la base de datos', () => {
 });
 
 test('Explorar cartas no muestra precios ni botones de compra', () => {
-  const { SearchResultsView } = load();
+  const { SearchResultsView, dibujar, C } = load();
   const cards = [
     { id: 'base1-4', nombre: 'Charizard', set: 'Base', rareza: 'Rare Holo', imagen: 'https://images.pokemontcg.io/base1/4.png', precioEstimado: 350, fuente: 'pokemontcg.io' },
     { id: 'swsh7-215', nombre: 'Umbreon VMAX', set: 'Evolving Skies', rareza: 'Secret Rare', imagen: 'x.webp', precioEstimado: 99, fuente: 'tcgdex.net' }
   ];
   SearchResultsView.results = cards;
-  const html = SearchResultsView.renderResultsGrid(cards, 'char');
+  const html = dibujar(C.GrillaResultados, { cartas: cards, consulta: 'char' });
   assert.ok(html.includes('id="search-results-grid"'));
   assert.ok(!html.includes('$350'), 'sin precio estimado');
   assert.ok(!/addToCart|Añadir a la bolsa|registerApiCard/.test(html), 'sin compra');
   assert.ok(html.includes('#4'), 'muestra el número de carta');
-  assert.ok(SearchResultsView.render('').includes('no forman parte de nuestro inventario'));
+  SearchResultsView.render('');
+  assert.ok(dibujar(C.ExplorarCartas).includes('no forman parte de nuestro inventario'));
 });
 
 test('Explorar cartas enlaza a la tienda solo si la carta está en stock', () => {

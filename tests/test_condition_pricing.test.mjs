@@ -1,19 +1,3 @@
-/**
- * ==============================================================================
- * Acceptance Test Suite: Dynamic Condition/Grade Pricing Updates on PDP (Requirement R2)
- * File: tests/test_condition_pricing.test.mjs
- * 
- * Verifies:
- * 1. Immediate in-place DOM update for #pdp-price on condition selection
- * 2. Active button styling and checkmark indicator updates without full re-render
- * 3. 3D canvas preservation (zero destructive re-renders on condition change)
- * 4. Defensive condition pricing engine (1.0x, 1.35x, 2.10x, 5.20x) for API cards
- * 5. Accurate cart addition synchronization (SKU, condition title, dynamic price)
- * 6. User feedback toast notification synchronization
- * 7. Sealed product pricing immunity from condition grade changes
- * ==============================================================================
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -69,12 +53,10 @@ function createPricingEnvironment() {
     }
 
     remove() {
-      // Remove self from parent children
       elements.delete(this.id);
     }
   }
 
-  // Setup DOM elements
   const priceEl = new MockDOMElement('pdp-price', 'span');
   priceEl.innerText = '$18,500.00 USD';
 
@@ -161,26 +143,21 @@ test('R2 Pricing [Test 2.1]: Selecting condition immediately updates #pdp-price 
 
   const product = Store.getProduct('charizard-base');
   Store.data.currentPdpProduct = product;
-  // Product pricing: raw: 750, psa8: 1200, psa9: 3500, psa10: 18500
 
-  // Select Raw
   PDPView.selectCondition('raw');
   assert.equal(Store.data.pdpSelectedCondition, 'raw');
   assert.ok(priceEl.innerText.includes('$750.00 USD'), `Expected $750.00 USD, got: ${priceEl.innerText}`);
   assert.equal(getFullReRenderCount(), 0, 'Must NOT trigger destructive full view re-render');
   assert.equal(cardObjEl.style.transform, 'perspective(1000px) rotateX(15.00deg) rotateY(45.00deg)', '3D rotation state must be preserved');
 
-  // Select PSA 8
   PDPView.selectCondition('psa8');
   assert.ok(priceEl.innerText.includes('$1,800.00 USD'), `Expected $1,800.00 USD, got: ${priceEl.innerText}`);
   assert.equal(getFullReRenderCount(), 0);
 
-  // Select PSA 9
   PDPView.selectCondition('psa9');
   assert.ok(priceEl.innerText.includes('$4,850.00 USD'), `Expected $4,850.00 USD, got: ${priceEl.innerText}`);
   assert.equal(getFullReRenderCount(), 0);
 
-  // Select PSA 10
   PDPView.selectCondition('psa10');
   assert.ok(priceEl.innerText.includes('$18,500.00 USD'), `Expected $18,500.00 USD, got: ${priceEl.innerText}`);
   assert.equal(getFullReRenderCount(), 0);
@@ -195,13 +172,11 @@ test('R2 Pricing [Test 2.2]: Active condition button receives highlight class an
 
   PDPView.selectCondition('psa9');
 
-  // Verify badge
   assert.ok(certBadgeEl.innerText.includes('PSA 9 MINT'), 'Cert badge must display PSA 9 MINT');
   assert.ok(certBadgeEl.innerText.includes(product.certNumber), 'Cert badge must retain certification serial');
 
-  // Verify radiogroup button styles
   const buttons = radiogroup.querySelectorAll('button');
-  const psa9Btn = buttons[2]; // index 2 is psa9
+  const psa9Btn = buttons[2];
   const rawBtn = buttons[0];
 
   assert.ok(psa9Btn.className.includes('bg-[#0F172A]'), 'Selected condition button must have active dark background');
@@ -212,18 +187,16 @@ test('R2 Pricing [Test 2.3]: Defensive pricing engine calculates deterministic c
   const env = createPricingEnvironment();
   const { Store, PDPView, priceEl } = env;
 
-  // External card without explicit precios dictionary
   const apiCard = {
     id: 'tcgdex-lugia-neo',
     nombre: 'Lugia Neo Genesis',
     set: 'Neo Genesis',
     rareza: 'Holo Rare',
-    precioEstimado: 100, // Base Price = 100
+    precioEstimado: 100,
     imagen: 'assets/img/cards/card-back.png'
   };
 
   const registeredProduct = Store.registerApiCard(apiCard);
-  // Remove precios to test runtime defensive calculation in PDPView
   delete registeredProduct.precios;
   Store.data.currentPdpProduct = registeredProduct;
 
@@ -233,11 +206,9 @@ test('R2 Pricing [Test 2.3]: Defensive pricing engine calculates deterministic c
   assert.equal(prices.psa9, 210, 'PSA 9 tier must equal 2.10x (100 * 2.10)');
   assert.equal(prices.psa10, 520, 'PSA 10 tier must equal 5.20x (100 * 5.20)');
 
-  // Select PSA 8
   PDPView.selectCondition('psa8');
   assert.ok(priceEl.innerText.includes('$135.00 USD'));
 
-  // Select PSA 10
   PDPView.selectCondition('psa10');
   assert.ok(priceEl.innerText.includes('$520.00 USD'));
 });
@@ -248,9 +219,7 @@ test('R2 Pricing [Test 2.4]: Selected condition grade and dynamic price transfer
 
   const product = Store.getProduct('umbreon-vmax');
   Store.data.currentPdpProduct = product;
-  // Umbreon prices in data.js: raw: 650, psa8: 720, psa9: 890, psa10: 1350
 
-  // Select PSA 8 and set quantity to 2
   PDPView.selectCondition('psa8');
   Store.data.pdpQuantity = 2;
 

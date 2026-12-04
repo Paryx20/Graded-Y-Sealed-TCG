@@ -1,30 +1,3 @@
-/**
- * ==============================================================================
- * CHALLENGER ADVERSARIAL STRESS TEST SUITE: R4, R5, R6 EMPIRICAL VERIFICATION
- * File: tests/challenger_stress_r4_r5_r6.test.mjs
- * 
- * Verifies Requirements R4, R5, R6 under hostile, edge-case, and boundary conditions:
- *   1. R4: Search Card Navigation & Cache Persistence
- *      - Action buttons with exotic card names (apostrophes, quotes, HTML entities, diacritics)
- *      - Assert ZERO syntax errors in onclick attributes
- *      - Full PDP navigation, multi-variable pricing, condition switching
- *      - Store.data.apiCardsCache persistence across simulated page reloads
- *      - Cart addition and order processing for external API search cards
- *   2. R5: Preloaded Live Tracking Simulation & Zero Manual Controls
- *      - Clean session without orders loads #GS-2026-9481, GUI-EC-948102-PSA
- *      - 4 custody timeline stages, no empty-state text
- *      - ZERO manual simulation control buttons
- *      - Real checkout order placement overrides simulation and updates tracking
- *      - Multi-order switching in tracking view
- *   3. R6: Google OAuth 2.0 Integration & Dynamic Profile
- *      - Zero hardcoded mock user data on initial unauthenticated load
- *      - Client-side decodeJwtResponse fuzzing (empty, malformed, non-string, truncated, UTF-8 accented)
- *      - Dual-mode GIS initialization (fallback button vs official google.accounts.id)
- *      - Dynamic profile session population with Google badge
- *      - Full logout protocol (google.accounts.id.disableAutoSelect, storage purge, navbar reset, guest UI)
- * ==============================================================================
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -36,7 +9,6 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 
-// Helper to build a comprehensive sandbox for testing
 function createChallengerSandbox() {
   const elements = new Map();
 
@@ -89,7 +61,6 @@ function createChallengerSandbox() {
     focus() {}
   }
 
-  // Pre-create common DOM elements
   new MockElement('app-view');
   new MockElement('toast-container');
   new MockElement('search-results-container');
@@ -160,7 +131,6 @@ function createChallengerSandbox() {
 
   vm.createContext(sandbox);
 
-  // Load production files
   vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'js/modelos/data.js'), 'utf8') + '\n; globalThis.APP_CONFIG = APP_CONFIG; globalThis.PRODUCTS = PRODUCTS;', sandbox);
   win.APP_CONFIG = sandbox.APP_CONFIG;
   win.PRODUCTS = sandbox.PRODUCTS;
@@ -197,15 +167,10 @@ function createChallengerSandbox() {
   };
 }
 
-// Helper to craft valid base64url JWTs
 function createJwt(payload, header = { alg: 'RS256', typ: 'JWT' }) {
   const b64url = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
   return `${b64url(header)}.${b64url(payload)}.mockSignature_XYZ123`;
 }
-
-// ==============================================================================
-// 1. REQUIREMENT R4: SEARCH CARD NAVIGATION & CACHE PERSISTENCE
-// ==============================================================================
 
 test('R4 Adversarial [1.1]: Search results render exotic card names without JavaScript syntax errors in HTML', () => {
   const { SearchResultsView } = createChallengerSandbox();
@@ -261,12 +226,10 @@ test('R4 Adversarial [1.1]: Search results render exotic card names without Java
   SearchResultsView.results = exoticCards;
   const gridHtml = SearchResultsView.renderResultsGrid(exoticCards, 'Exotic Query');
 
-  // Verify that rendered HTML does NOT contain unescaped single quotes inside JS onclick
   assert.ok(!gridHtml.includes("openQuoteModal('Blaine's"), 'Must not have unescaped quote in onclick');
   assert.ok(!gridHtml.includes("openQuoteModal('Lt. Surge's"), 'Must not have unescaped quote in onclick');
   assert.ok(!gridHtml.includes("openQuoteModal('Koga's"), 'Must not have unescaped quote in onclick');
 
-  // Verify safe invocation using clean card ID
   for (const card of exoticCards) {
     assert.ok(
       gridHtml.includes(`SearchResultsView.handleCardAction('${card.id}')`),
@@ -317,7 +280,6 @@ test('R4 Adversarial [1.3]: Store.data.apiCardsCache persistence across simulate
     Store.registerApiCard(card);
   }
 
-  // Verify localStorage has cached all 5 cards
   const rawCache = localStorage.getItem('gstcg_api_cards_cache');
   assert.ok(rawCache, 'localStorage must contain gstcg_api_cards_cache');
   const parsedCache = JSON.parse(rawCache);
@@ -325,13 +287,11 @@ test('R4 Adversarial [1.3]: Store.data.apiCardsCache persistence across simulate
   assert.ok(parsedCache['card-1']);
   assert.ok(parsedCache['card-5']);
 
-  // Simulate complete page reload: wipe in-memory state and re-initialize
   Store.data.apiCardsCache = {};
   assert.equal(Object.keys(Store.data.apiCardsCache).length, 0);
 
   Store.init();
 
-  // Verify all 5 cards are rehydrated into memory
   assert.equal(Object.keys(Store.data.apiCardsCache).length, 5);
   for (const card of testCards) {
     const loaded = Store.getProduct(card.id);
@@ -359,7 +319,6 @@ test('R4 Adversarial [1.4]: External API search card can be added to cart and co
   Store.data.pdpSelectedCondition = 'psa9';
   Store.data.pdpQuantity = 2;
 
-  // Add to cart via PDPView
   PDPView.addToCart();
 
   assert.equal(Store.data.cart.length, 1);
@@ -370,7 +329,6 @@ test('R4 Adversarial [1.4]: External API search card can be added to cart and co
   assert.equal(cartItem.price, registered.precios.psa9);
   assert.equal(cartItem.quantity, 2);
 
-  // Check totals calculation
   Store.data.deliveryMethod = 'courier';
   const totals = Store.getCartTotals();
   const expectedSubtotal = registered.precios.psa9 * 2;
@@ -379,7 +337,6 @@ test('R4 Adversarial [1.4]: External API search card can be added to cart and co
   assert.equal(totals.tax, Math.round(expectedSubtotal * 0.15 * 100) / 100);
   assert.equal(totals.total, Math.round((expectedSubtotal + 5.00 + totals.tax) * 100) / 100);
 
-  // Finalize order
   const newOrder = {
     orderId: '#GS-2026-API-01',
     numero_orden: '#GS-2026-API-01',
@@ -400,36 +357,27 @@ test('R4 Adversarial [1.4]: External API search card can be added to cart and co
   assert.equal(retrievedOrder.items[0].name, 'Espeon VMAX Alternate Art');
 });
 
-// ==============================================================================
-// 2. REQUIREMENT R5: PRELOADED LIVE TRACKING SIMULATION & ZERO CONTROLS
-// ==============================================================================
-
 test('R5 Adversarial [2.1]: Clean session with empty orders renders active simulated timeline #GS-2026-9481', () => {
   const { Store, TrackingView } = createChallengerSandbox();
 
-  // Clean session
   Store.data.orders = [];
   Store.data.activeTrackingOrderId = null;
 
   const html = TrackingView.render();
 
-  // Invariant 1: Absolutely no empty state text
   assert.ok(!html.includes('No tienes pedidos activos en curso'), 'Must NOT contain empty-order placeholder');
   assert.ok(!html.includes('Aún no registras órdenes'), 'Must NOT contain empty profile text');
 
-  // Invariant 2: Contains required order & tracking codes
   assert.ok(html.includes('#GS-2026-9481'), 'Must contain order #GS-2026-9481');
   assert.ok(html.includes('GUI-EC-948102-PSA'), 'Must contain tracking number GUI-EC-948102-PSA');
   assert.ok(html.includes('Servientrega Blindado • Bóveda G&S'), 'Must contain designated armored courier');
   assert.ok(html.includes('04 Nov 2026 (Entrega Garantizada en Mano)'), 'Must contain realistic delivery date');
 
-  // Invariant 3: Contains exactly 4 stages with expected custody titles
   assert.ok(html.includes('1. Orden Recibida'), 'Must contain stage 1');
   assert.ok(html.includes('2. Autenticación PSA'), 'Must contain stage 2');
   assert.ok(html.includes('3. Despacho Blindado'), 'Must contain stage 3');
   assert.ok(html.includes('4. En Reparto / Entrega'), 'Must contain stage 4');
 
-  // Invariant 4: Stage 2 is active (pulse / in-custody milestone)
   assert.ok(html.includes('Autenticación PSA Bóveda'), 'Active status must reflect PSA authentication');
 });
 
@@ -439,7 +387,6 @@ test('R5 Adversarial [2.2]: Invariant - Tracking view contains ZERO manual simul
 
   const html = TrackingView.render();
 
-  // Attack vectors: manual advance, state manipulation, step simulation
   const forbiddenControlPhrases = [
     'Avanzar paso',
     'Paso siguiente',
@@ -461,7 +408,6 @@ test('R5 Adversarial [2.2]: Invariant - Tracking view contains ZERO manual simul
     );
   }
 
-  // Verify only permitted action buttons exist (e.g. Descargar Factura)
   const buttonMatches = html.match(/<button[\s\S]*?<\/button>/gi) || [];
   for (const btn of buttonMatches) {
     const isSRIFactura = btn.includes('Factura') || btn.includes('app.showToast');
@@ -476,7 +422,6 @@ test('R5 Adversarial [2.2]: Invariant - Tracking view contains ZERO manual simul
 test('R5 Adversarial [2.3]: Placing real order updates tracking with real purchase details and overrides simulation', () => {
   const { Store, TrackingView } = createChallengerSandbox();
 
-  // Real purchase placed
   const realOrder = {
     orderId: '#GS-2026-7788',
     numero_orden: '#GS-2026-7788',
@@ -508,7 +453,6 @@ test('R5 Adversarial [2.3]: Placing real order updates tracking with real purcha
 
   const html = TrackingView.render();
 
-  // Invariant: Real order takes priority
   assert.ok(html.includes('#GS-2026-7788'), 'Must display real order ID');
   assert.ok(html.includes('GUI-EC-778899-PSA'), 'Must display real tracking code');
   assert.ok(html.includes('Umbreon VMAX Moonbreon #215/203'), 'Must display real item in order');
@@ -528,28 +472,20 @@ test('R5 Adversarial [2.4]: Multi-order tracking history allows selecting betwee
   assert.equal(Store.data.orders.length, 2);
   const html = TrackingView.render();
 
-  // Verify multi-order selector buttons
   assert.ok(html.includes('Seleccionar orden del historial (2)'), 'Must render multi-order picker');
   assert.ok(html.includes('#GS-2026-0001'), 'Must include button for order 1');
   assert.ok(html.includes('#GS-2026-0002'), 'Must include button for order 2');
 });
 
-// ==============================================================================
-// 3. REQUIREMENT R6: GOOGLE OAUTH 2.0 INTEGRATION & DYNAMIC PROFILE
-// ==============================================================================
-
 test('R6 Adversarial [3.1]: Initial unauthenticated load strictly contains ZERO hardcoded mock identity data', () => {
   const { Store, ProfileView, CheckoutView } = createChallengerSandbox();
 
-  // Assert Store currentUser is null
   assert.equal(Store.data.currentUser, null, 'Store.data.currentUser must be null on unauthenticated boot');
 
-  // Assert ProfileView renders clean guest prompt with #google-signin-container
   const profileHtml = ProfileView.render();
   assert.ok(profileHtml.includes('id="google-signin-container"'), 'Must render #google-signin-container');
   assert.ok(profileHtml.includes('Acceso a Bóveda &amp; Perfil de Custodia'), 'Must display guest prompt');
 
-  // Verify complete absence of hardcoded mock values
   const forbiddenMockData = [
     '1710034065',
     '0991234567',
@@ -566,7 +502,6 @@ test('R6 Adversarial [3.1]: Initial unauthenticated load strictly contains ZERO 
     );
   }
 
-  // Assert CheckoutView guest fields are empty strings
   const checkoutHtml = CheckoutView.renderCheckout();
   assert.ok(checkoutHtml.includes('id="guest-city" value=""'), 'Guest city must be empty string');
   assert.ok(checkoutHtml.includes('id="guest-id"'), 'Guest id field present');
@@ -575,7 +510,6 @@ test('R6 Adversarial [3.1]: Initial unauthenticated load strictly contains ZERO 
 test('R6 Adversarial [3.2]: Fuzzing client-side decodeJwtResponse with hostile, malformed & boundary inputs', () => {
   const { app } = createChallengerSandbox();
 
-  // 1. Primitive and malformed inputs
   assert.equal(app.decodeJwtResponse(null), null);
   assert.equal(app.decodeJwtResponse(undefined), null);
   assert.equal(app.decodeJwtResponse(12345), null);
@@ -592,11 +526,9 @@ test('R6 Adversarial [3.2]: Fuzzing client-side decodeJwtResponse with hostile, 
   assert.equal(app.decodeJwtResponse('part1.part2'), null, 'Invalid base64 payload should return null');
   assert.equal(app.decodeJwtResponse('part1.###not_base64###.part3'), null);
 
-  // 2. Valid Base64 but non-JSON payload
   const nonJsonB64 = Buffer.from('hello world, this is plain text').toString('base64');
   assert.equal(app.decodeJwtResponse(`header.${nonJsonB64}.sig`), null);
 
-  // 3. Valid JSON with standard claims
   const validClaims = {
     sub: 'google-sub-778899',
     name: 'Carlos Alberto Mora',
@@ -641,14 +573,12 @@ test('R6 Adversarial [3.4]: Dual-mode GIS initialization - Fallback button when 
   container.id = 'google-signin-container';
   elements.set('google-signin-container', container);
 
-  // When unconfigured (default placeholder client ID)
   app.initGoogleSignIn('google-signin-container');
 
   assert.ok(container.innerHTML.includes('id="btn-google-fallback"'), 'Must render fallback button');
   assert.ok(container.innerHTML.includes('Continuar con Google'), 'Must render Continuar con Google text');
   assert.ok(container.innerHTML.includes('<svg'), 'Must render Google SVG icon');
 
-  // Test triggering fallback login
   app.handleSimulatedGoogleLogin();
   assert.ok(Store.data.currentUser !== null);
   assert.equal(Store.data.currentUser.name, 'Patrick Mora');
@@ -694,7 +624,6 @@ test('R6 Adversarial [3.5]: Dual-mode GIS initialization - Official google.accou
   assert.equal(gisRenderEl, container);
   assert.ok(container.innerHTML.includes('google-official-btn'));
 
-  // Simulate Google identity callback delivery
   const token = createJwt({
     sub: 'google-sub-prod-99',
     name: 'Verónica Castro',
@@ -752,7 +681,6 @@ test('R6 Adversarial [3.7]: Complete Logout Protocol resets GIS, session, storag
     }
   };
 
-  // Setup active authenticated session
   Store.data.currentUser = {
     id: 'google-sub-88',
     name: 'María Augusta',
@@ -762,30 +690,22 @@ test('R6 Adversarial [3.7]: Complete Logout Protocol resets GIS, session, storag
   Store.saveUserSession();
   assert.ok(localStorage.getItem('gstcg_user') !== null);
 
-  // Update navbar to reflect logged-in state
   const navLabel = doc.getElementById('nav-user-label');
   app.updateNavbarUserUI();
   assert.equal(navLabel.innerText, 'María');
 
-  // View is currently #profile
   Store.data.currentView = 'profile';
 
-  // Execute logoutUser
   app.logoutUser();
 
-  // Invariant 1: google.accounts.id.disableAutoSelect was called
   assert.equal(autoSelectDisabled, true, 'google.accounts.id.disableAutoSelect must be called on logout');
 
-  // Invariant 2: Store.data.currentUser cleared
   assert.equal(Store.data.currentUser, null, 'currentUser must be set to null');
 
-  // Invariant 3: localStorage purged
   assert.equal(localStorage.getItem('gstcg_user'), null, 'gstcg_user must be purged from localStorage');
 
-  // Invariant 4: Navbar reset to guest label
   assert.equal(navLabel.innerText, 'Mi Cuenta', 'Navbar label must revert to Mi Cuenta');
 
-  // Invariant 5: Profile view resets to unauthenticated guest state
   const appView = doc.getElementById('app-view');
   assert.ok(
     appView.innerHTML.includes('google-signin-container') || ProfileView.render().includes('google-signin-container'),

@@ -1,16 +1,9 @@
-/**
- * Genera las ilustraciones de los productos sellados en assets/img/sealed/<id>/:
- * frontal.svg, lateral.svg, superior.svg y perspectiva.svg (vista 3D).
- *
- * Uso (desde la raíz del proyecto):  node tools/generar_cajas.js
- */
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const FONT = 'Arial, Helvetica, sans-serif';
 
-// w = ancho del frente, h = alto, d = profundidad (en unidades relativas)
 const BOXES = [
   { id: 'upc-pokemon-151', c1: '#7C3AED', c2: '#F472B6', side: '#5B21B6', titulo: ['POKÉMON 151', 'ULTRA-PREMIUM'], tipo: 'Collection', sobres: 16, extra: 'Mew metálica + 3 promos', cinta: 'EDICIÓN ESPECIAL', w: 320, h: 230, d: 95, emblema: 'pokeball' },
   { id: 'etb-prismatic-evolutions', c1: '#DB2777', c2: '#60A5FA', side: '#9D174D', titulo: ['PRISMATIC', 'EVOLUTIONS'], tipo: 'Elite Trainer Box', sobres: 9, extra: 'Promo de Eevee', cinta: 'EDICIÓN ESPECIAL', w: 250, h: 260, d: 130, emblema: 'estrella' },
@@ -21,9 +14,7 @@ const BOXES = [
 ];
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-// Tamaño de letra para que un texto quepa en `largo` sin pasar de `max`
 const ajustar = (texto, largo, max) => Math.min(max, largo / (String(texto).length * 0.75));
-// Recorta el contenido de una cara a su rectángulo
 const recorte = (w, h, cuerpo) => `<svg width="${w}" height="${h}" overflow="hidden">${cuerpo}</svg>`;
 
 const defs = (b) => {
@@ -35,12 +26,10 @@ const defs = (b) => {
 </defs>`;
 };
 
-// Emblema centrado en (cx, cy) con radio r
 const emblema = (tipo, cx, cy, r) => {
   const k = '#0F172A';
   const sw = Math.max(2, r * 0.09);
   if (tipo === 'fosil') {
-    // Amonita en espiral
     let d = '';
     for (let t = 0; t <= Math.PI * 6; t += 0.15) {
       const rr = r * 0.92 * Math.exp(-0.13 * (Math.PI * 6 - t)) ;
@@ -69,7 +58,6 @@ const emblema = (tipo, cx, cy, r) => {
   <path d="M${x0} ${y1} L${x0} ${y0} L${cx - r * 0.38} ${cy - r * 0.05} L${cx} ${y0 - r * 0.15} L${cx + r * 0.38} ${cy - r * 0.05} L${x1} ${y0} L${x1} ${y1}Z" fill="#FBBF24" stroke="${k}" stroke-width="${sw * 0.7}" stroke-linejoin="round"/>
   <rect x="${x0}" y="${y1 - r * 0.2}" width="${x1 - x0}" height="${r * 0.2}" fill="#1E3A8A"/>`;
   }
-  // Pokébola
   return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" stroke="${k}" stroke-width="${sw}"/>
   <path d="M${cx - r} ${cy}a${r} ${r} 0 0 1 ${2 * r} 0z" fill="#E11D48"/>
   <path d="M${cx - r} ${cy}h${2 * r}" stroke="${k}" stroke-width="${sw}"/>
@@ -88,8 +76,6 @@ const codigoBarras = (x, y, w, h) => {
   }
   return out;
 };
-
-// --- Caras de la caja, dibujadas en coordenadas locales (0,0)-(ancho,alto)
 
 const caraFrontal = (b, w, h) => recorte(w, h, frontalSinRecorte(b, w, h));
 const frontalSinRecorte = (b, w, h) => {
@@ -112,7 +98,6 @@ const frontalSinRecorte = (b, w, h) => {
   <rect width="${w}" height="${h}" fill="none" stroke="#0F172A" stroke-width="${base * 0.015}"/>`;
 };
 
-// Frente bajo y ancho (cajas tipo display): emblema a la izquierda y títulos a la derecha
 const frontalHorizontal = (b, w, h) => {
   const tinta = b.tinta || '#fff';
   const cinta = h * 0.16;
@@ -144,7 +129,6 @@ const lateralSinRecorte = (b, d, h) => {
   <rect width="${d}" height="${h}" fill="none" stroke="#0F172A" stroke-width="${base * 0.02}"/>`;
 };
 
-// Costado más ancho que alto: título horizontal
 const lateralHorizontal = (b, d, h) => {
   const tinta = b.tinta || '#fff';
   return `<rect width="${d}" height="${h}" fill="url(#gs)"/>
@@ -169,8 +153,6 @@ const superiorSinRecorte = (b, w, d) => {
   <rect width="${w}" height="${d}" fill="none" stroke="#0F172A" stroke-width="${base * 0.02}"/>`;
 };
 
-// --- Vistas completas (lienzo 800 x 800)
-
 const LIENZO = 800;
 const svg = (b, cuerpo) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${LIENZO} ${LIENZO}">\n${defs(b)}\n${cuerpo}\n</svg>\n`;
 
@@ -185,7 +167,7 @@ const centrada = (b, w, h, cara) => {
 };
 
 const perspectiva = (b) => {
-  const a = 0.62, k = 0.36; // proyección de la profundidad
+  const a = 0.62, k = 0.36;
   const totalW = b.w + b.d * a;
   const totalH = b.h + b.d * k;
   const s = Math.min(640 / totalW, 600 / totalH);

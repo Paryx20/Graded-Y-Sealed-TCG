@@ -1,18 +1,3 @@
-/**
- * ==============================================================================
- * Test Suite: Validations & Financial Rules (Phases 5)
- * File: tests/test_validations.test.mjs
- * Features Covered:
- *   - Feature 9: Mandatory Account Checkout (Password & Registration)
- *   - Feature 10: Ecuadorian Cédula & RUC Validation (Module 10)
- *   - Feature 11: Ecuadorian Telephone Prefix (+593)
- *   - Feature 12: Credit Card Luhn Algorithm Check
- *   - Feature 13: Simulated Decline `#DECLINED-SEC-054` for '0000'
- *   - Feature 14: 15% VAT Exact Calculation
- *   - Feature 15: Flat Shipping Rates ($0.00 Pickup, $3.00 Quito, $5.00 National)
- * ==============================================================================
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -25,10 +10,6 @@ import {
   calculateOrderTotalsContract,
   loadProjectFile
 } from './test_harness.mjs';
-
-// ==============================================================================
-// TIER 1: FEATURE COVERAGE (HAPPY PATH - >=5 tests per feature)
-// ==============================================================================
 
 test('Feature 9 [Tier 1]: Mandatory Account Checkout - Requires password field', () => {
   const accountPayload = {
@@ -91,7 +72,6 @@ test('Feature 9 [Tier 1]: Mandatory Account Checkout - Retains session credentia
   assert.equal(session.currentUser.idCard, '1722440383');
 });
 
-// Feature 10: Ecuadorian Cédula & RUC Validation
 test('Feature 10 [Tier 1]: Module 10 - Validates standard Pichincha cédula (1710034065)', () => {
   assert.equal(validateEcuadorianIdContract('1710034065'), true);
 });
@@ -112,7 +92,6 @@ test('Feature 10 [Tier 1]: Module 10 - Validates natural RUC with 001 suffix (09
   assert.equal(validateEcuadorianIdContract('0926629916001'), true);
 });
 
-// Feature 11: Ecuadorian Telephone Prefix (+593)
 test('Feature 11 [Tier 1]: Phone +593 - Accepts spaced standard mobile number (+593 991234567)', () => {
   assert.equal(validateEcuadorianPhoneContract('+593 991234567'), true);
 });
@@ -139,7 +118,6 @@ test('Feature 11 [Tier 1]: Phone +593 - Normalizes phone with canonical +593 pre
   assert.equal(normalizePhone('0991234567'), '+593 991234567');
 });
 
-// Feature 12: Credit Card Luhn Algorithm
 test('Feature 12 [Tier 1]: Luhn Check - Accepts valid Visa test card number (4532015112830366)', () => {
   assert.equal(validateLuhnContract('4532015112830366'), true);
 });
@@ -160,9 +138,7 @@ test('Feature 12 [Tier 1]: Luhn Check - Accepts valid Discover card (60111111111
   assert.equal(validateLuhnContract('6011111111111117'), true);
 });
 
-// Feature 13: Simulated Decline #DECLINED-SEC-054
 test('Feature 13 [Tier 1]: Decline #DECLINED-SEC-054 - Valid Luhn card ending in 0000 triggers decline', () => {
-  // 4532015114830000 has checksum 40, passes Luhn, ends in 0000
   const res = checkSimulatedDeclineContract('4532015114830000');
   assert.equal(res.approved, false);
   assert.equal(res.code, '#DECLINED-SEC-054');
@@ -174,7 +150,6 @@ test('Feature 13 [Tier 1]: Decline #DECLINED-SEC-054 - Returns human-readable er
 });
 
 test('Feature 13 [Tier 1]: Decline #DECLINED-SEC-054 - Card ending in 0001 with valid Luhn is approved', () => {
-  // 4532015112830366 ends in 0366, not 0000
   const res = checkSimulatedDeclineContract('4532015112830366');
   assert.equal(res.approved, true);
   assert.equal(res.code, '00-APPROVED');
@@ -194,7 +169,6 @@ test('Feature 13 [Tier 1]: Decline #DECLINED-SEC-054 - Declined status prevents 
   assert.equal(orderPlaced, false);
 });
 
-// Feature 14: 15% VAT Calculation
 test('Feature 14 [Tier 1]: 15% VAT - Calculates exact $15.00 on $100.00 subtotal', () => {
   assert.equal(calculateVAT15Contract(100.00), 15.00);
 });
@@ -215,7 +189,6 @@ test('Feature 14 [Tier 1]: 15% VAT - Calculates exact $202.50 on $1,350.00 subto
   assert.equal(calculateVAT15Contract(1350.00), 202.50);
 });
 
-// Feature 15: Flat Shipping Rates
 test('Feature 15 [Tier 1]: Flat Shipping - In-store pickup rate is $0.00', () => {
   assert.equal(calculateShippingFeeContract('pickup'), 0.00);
 });
@@ -245,10 +218,6 @@ test('Feature 15 [Tier 1]: Flat Shipping - Order total integrates selected flat 
   assert.equal(totalsNational.shipping, 5.00);
   assert.equal(totalsNational.total, 120.00);
 });
-
-// ==============================================================================
-// TIER 2: BOUNDARY & CORNER CASES (Adversarial, Invalid Inputs & Formatting)
-// ==============================================================================
 
 test('Feature 10 [Tier 2 Boundary]: Module 10 - Rejects cédula shorter than 10 digits', () => {
   assert.equal(validateEcuadorianIdContract('171003406'), false);
@@ -303,7 +272,7 @@ test('Feature 11 [Tier 2 Boundary]: Phone +593 - Rejects numbers without +593 pr
 
 test('Feature 11 [Tier 2 Boundary]: Phone +593 - Rejects numbers with insufficient digits', () => {
   assert.equal(validateEcuadorianPhoneContract('+593 1234'), false);
-  assert.equal(validateEcuadorianPhoneContract('+593 99123456'), false); // 8 digits
+  assert.equal(validateEcuadorianPhoneContract('+593 99123456'), false);
 });
 
 test('Feature 11 [Tier 2 Boundary]: Phone +593 - Rejects numbers with excessive digits', () => {
@@ -327,7 +296,7 @@ test('Feature 12 [Tier 2 Boundary]: Luhn Check - Rejects strings below minimum c
 });
 
 test('Feature 13 [Tier 2 Boundary]: Decline #DECLINED-SEC-054 - Card ending in 0000 that fails Luhn is rejected before bank code', () => {
-  const res = checkSimulatedDeclineContract('4532015112830001'); // ends in 0001
+  const res = checkSimulatedDeclineContract('4532015112830001');
   assert.notEqual(res.code, '#DECLINED-SEC-054');
 });
 

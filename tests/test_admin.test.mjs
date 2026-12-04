@@ -1,13 +1,9 @@
-/**
- * Panel de inventario (pages/admin.html + js/vistas/admin.js + RPC de base-datos/supabase/admin_rpc.sql).
- * Se prueba con un cliente Supabase simulado: el permiso real lo valida el servidor.
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { prepararReact } from './test_harness.mjs';
 
 const ROOT = process.cwd();
 const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -48,9 +44,11 @@ function load(rpcImpl) {
     }
   };
   vm.createContext(sandbox);
+  const dibujar = prepararReact(sandbox);
   vm.runInContext(read('js/modelos/supabase-api.js') + '\n;\n' + (read('js/vistas/admin.js') + '\n' + read('js/controladores/admin-controlador.js') + '\n;[AdminControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(AdminView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));') +
-    '\nglobalThis.__out = { SupabaseAPI, AdminView };', sandbox);
-  return { ...sandbox.__out, calls, elements, sandbox };
+    '\n' + read('js/vistas/react/panel-inventario.js') +
+    '\nglobalThis.__out = { SupabaseAPI, AdminView, PanelInventario };', sandbox);
+  return { ...sandbox.__out, calls, elements, sandbox, dibujar };
 }
 
 test('Los métodos de admin llaman a las RPC correctas con el token', async () => {
@@ -64,29 +62,32 @@ test('Los métodos de admin llaman a las RPC correctas con el token', async () =
 });
 
 test('NO_AUTORIZADO del servidor se traduce y el panel vuelve al formulario', async () => {
-  const { AdminView, elements, sandbox } = load(async (fn) => {
+  const { AdminView, PanelInventario, sandbox, dibujar } = load(async (fn) => {
     if (fn === 'iniciar_sesion') return { nombre: 'Cliente', email: 'c@x.ec', cedula_ruc: '1', token_sesion: 'tok-cliente' };
     throw new Error('NO_AUTORIZADO');
   });
   const ok = await AdminView.login('c@x.ec', 'secreto123');
   assert.equal(ok, false);
-  assert.equal(elements.get('admin-login-error').textContent, 'Acceso no autorizado.');
+  assert.equal(AdminView.errorAcceso, 'Acceso no autorizado.');
   assert.equal(AdminView.token, null);
   assert.equal(sandbox.sessionStorage.getItem('gstcg_admin'), null, 'el token se descarta');
-  assert.ok(elements.get('admin-panel').classList.contains('hidden'), 'el panel queda oculto');
+  assert.equal(AdminView.panelVisible, false, 'el panel queda oculto');
+  const pantalla = dibujar(PanelInventario);
+  assert.ok(pantalla.includes('Acceso no autorizado.') && pantalla.includes('id="admin-login-form"'), 'vuelve el formulario con el aviso');
+  assert.ok(!pantalla.includes('id="admin-panel"'));
 });
 
 test('Un administrador ve el inventario completo, incluidos los ocultos', async () => {
-  const { AdminView, elements } = load(async (fn) => {
+  const { AdminView, PanelInventario, dibujar } = load(async (fn) => {
     if (fn === 'iniciar_sesion') return { nombre: 'Admin', email: 'a@x.ec', cedula_ruc: '2', token_sesion: 'tok-admin' };
     if (fn === 'admin_listar_productos') return PRODUCTS;
     return null;
   });
   assert.equal(await AdminView.login('a@x.ec', 'secreto123'), true);
-  const rows = elements.get('admin-rows').innerHTML;
+  const rows = dibujar(PanelInventario);
   assert.ok(rows.includes('data-sku="pikachu-1"') && rows.includes('data-sku="box-151"'));
   assert.ok(rows.includes('Oculto'), 'muestra el estado oculto');
-  assert.match(elements.get('admin-summary').textContent, /2 de 2 productos · 1 ocultos/);
+  assert.match(rows, /id="admin-summary"[^>]*>2 de 2 productos · 1 ocultos/);
 });
 
 test('Validación de precio y stock antes de enviar', () => {

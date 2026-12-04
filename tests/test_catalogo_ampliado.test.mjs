@@ -1,8 +1,3 @@
-/**
- * Catálogo ampliado: 25 cartas más con imagen real de images.pokemontcg.io,
- * copia local de respaldo y precio real de TCGplayer (PSA estimado con multiplicadores).
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -57,7 +52,6 @@ test('Los precios PSA salen del precio Raw real con los multiplicadores', () => 
   assert.deepEqual({ ...MULTIPLICADORES_PSA }, { psa8: 1.6, psa9: 2.4, psa10: 4.5 });
   assert.deepEqual({ ...preciosDesdeRaw(10) }, { raw: 10, psa8: 16, psa9: 24, psa10: 45 });
 
-  // Redondeo half-up en centavos, igual que round() de PostgreSQL (64.05 × 4.5 = 288.225 → 288.23)
   assert.equal(preciosDesdeRaw(64.05).psa10, 288.23);
   assert.equal(preciosDesdeRaw(28.83).psa10, 129.74);
   const halfUp = (raw, m) => Math.round(Math.round(raw * 100) * Math.round(m * 10) / 10) / 100;

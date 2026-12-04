@@ -1,13 +1,3 @@
-/*
-  Migración v24 · aplicar UNA vez en el SQL Editor de Supabase sobre la base actual.
-  No borra datos ni toca precios o stock del inventario.
-  - Pedidos cancelados (paso_tracking = 0) y la RPC cancelar_orden
-  - Seguimiento sin verificación de cédula al entregar; el avance no retrocede
-  - Primer evento según el método de pago (efectivo = pago pendiente)
-  - Cambiar contraseña y "Olvidé mi contraseña" (correo + cédula)
-*/
-
--- 1. Permitir el estado "cancelado" (0) en paso_tracking
 do $$
 declare c record;
 begin
@@ -22,8 +12,6 @@ end $$;
 alter table public.ordenes_compra
   add constraint ordenes_compra_paso_tracking_check check (paso_tracking in (-1, 0, 1, 2, 3, 4));
 
--- 2. Detalle de la orden con la fecha de creación del servidor
--- Detalle de la orden para la interfaz, con el estado de tracking actualizado desde las columnas
 create or replace function public._orden_json(o public.ordenes_compra)
 returns jsonb language sql stable set search_path = '' as $$
   select o.detalle || jsonb_build_object(
@@ -32,8 +20,6 @@ returns jsonb language sql stable set search_path = '' as $$
     'fecha_creacion', o.fecha_creacion);
 $$;
 
--- 3. Cuentas: cambiar y restablecer contraseña
--- Cambia la contraseña con la sesión iniciada; exige la contraseña actual
 create or replace function public.cambiar_password(p_token uuid, p_actual text, p_nueva text)
 returns boolean language plpgsql security definer set search_path = '' as $$
 declare u public.usuarios;
@@ -51,10 +37,6 @@ begin
   return true;
 end $$;
 
-/*
-  "Olvidé mi contraseña" sin servidor de correo (proyecto académico): se verifica
-  la identidad con el correo y la cédula de la cuenta. Cierra las sesiones abiertas.
-*/
 create or replace function public.restablecer_password(p_email text, p_cedula text, p_nueva text)
 returns boolean language plpgsql security definer set search_path = '' as $$
 declare u public.usuarios;
@@ -70,14 +52,6 @@ begin
   return true;
 end $$;
 
--- 4. Órdenes y seguimiento
-/*
-  p_orden:   detalle de la orden (orderId, trackingNumber, totales, metodo_entrega, ...)
-  p_items:   [{ sku, grado, cantidad, precio, nombre, imagen }]
-  p_tarjeta: { marca, ultimos4, titular, mes, anio } o null si paga en efectivo
-  Descuenta el stock y valida que el precio coincida con la bóveda. Si algo
-  falla, la transacción completa se revierte y no se crea la orden.
-*/
 create or replace function public.guardar_orden(p_token uuid, p_orden jsonb, p_items jsonb, p_tarjeta jsonb default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -118,7 +92,6 @@ begin
   for v_item in select * from jsonb_array_elements(p_items) loop
     v_cant := (v_item->>'cantidad')::int;
 
-    -- Solo se venden productos del inventario que estén activos
     if not exists (select 1 from public.productos
                     where sku = v_item->>'sku' and activo and origen = 'BOVEDA') then
       raise exception 'PRODUCTO_NO_DISPONIBLE:%', v_item->>'nombre';
@@ -132,7 +105,6 @@ begin
     if not found then
       raise exception 'GRADO_NO_DISPONIBLE:%', v_item->>'nombre';
     end if;
-    -- El precio lo define la base de datos, no el navegador
     if abs(v_precio - (v_item->>'precio')::numeric) > 0.009 then
       raise exception 'PRECIO_CAMBIO:%', v_item->>'nombre';
     end if;
@@ -157,11 +129,6 @@ exception
     raise;
 end $$;
 
-/*
-  Guarda el avance simulado del seguimiento (lo calcula el navegador según el
-  tiempo desde la compra). Nunca retrocede ni modifica un pedido cancelado;
-  la cancelación solo se hace con cancelar_orden.
-*/
 create or replace function public.actualizar_estado_orden(p_codigo text, p_cedula text, p_orden jsonb)
 returns boolean language plpgsql security definer set search_path = '' as $$
 declare
@@ -187,7 +154,6 @@ begin
   return true;
 end $$;
 
--- Cancela un pedido propio que sigue en preparación y devuelve el stock al inventario
 create or replace function public.cancelar_orden(p_token uuid, p_codigo text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -201,7 +167,6 @@ begin
    where numero_orden = p_codigo and usuario_cedula = v_cedula
    for update;
   if o.numero_orden is null then raise exception 'ORDEN_NO_ENCONTRADA'; end if;
-  -- Solo mientras está en preparación (los 2 primeros minutos de la simulación)
   if o.paso_tracking <> 1 or now() - o.fecha_creacion > interval '2 minutes' then
     raise exception 'ORDEN_NO_CANCELABLE';
   end if;
@@ -223,7 +188,6 @@ begin
   return jsonb_build_object('numero_orden', o.numero_orden, 'estado', 'Cancelado');
 end $$;
 
--- 5. Permisos
 revoke all on function public._orden_json(public.ordenes_compra) from public, anon, authenticated;
 grant execute on function public.guardar_orden(uuid, jsonb, jsonb, jsonb) to anon, authenticated;
 grant execute on function public.actualizar_estado_orden(text, text, jsonb) to anon, authenticated;

@@ -39,8 +39,6 @@ const generarSeed = ({ solo = [] } = {}) => {
   });
 
   const out = [];
-  out.push('-- Generado por tools/generar_seed.js a partir de js/modelos/data.js. No editar a mano.');
-  out.push('');
   if (!solo.length) {
     out.push(`insert into categorias_producto (slug_categoria, nombre_categoria, descripcion, orden) values
   ('psa', 'Slabs certificados PSA', 'Cartas encapsuladas y graduadas por PSA', 1),

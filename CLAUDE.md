@@ -25,8 +25,8 @@ node tools/generar_sobres.js                    # SVG provisionales de los sobre
 python tools/optimizar_sobres.py assets/img/packs/_originales   # fotos de sobres -> WebP 800x1200 en assets/img/packs/
 ```
 
-No hay build, bundler ni linter: Tailwind, Lucide y `@supabase/supabase-js` se cargan por CDN.
-Dependencias npm (solo servidor): `express` y `bcryptjs`. SQLite es `node:sqlite` (Node 22.13+), sin compilar nada.
+No hay build, bundler ni linter: Tailwind, Lucide, `@supabase/supabase-js`, React 18 y `htm` se cargan por CDN.
+Dependencias npm: `express` y `bcryptjs` (servidor); `react`, `react-dom` y `htm` solo como devDependencies para los tests. SQLite es `node:sqlite` (Node 22.13+), sin compilar nada.
 
 Base de datos desde cero (editor SQL de Supabase), en este orden:
 `base-datos/supabase/schema.sql` → `base-datos/supabase/funciones_rpc.sql` → `base-datos/supabase/admin_rpc.sql` → `base-datos/supabase/seed_catalogo.sql`.
@@ -144,10 +144,20 @@ cancelar desde el diálogo (`CheckoutControlador.cancelPayment`) y la tarjeta `4
 cancelación del banco. Contraseñas: `cambiar_password` (perfil) y `restablecer_password` (login `?tab=recover`,
 verifica correo + cédula, sin correo electrónico).
 
-**Panel de inventario.** `pages/admin.html` + `js/vistas/admin.js` + `js/controladores/admin-controlador.js` (no enlazado desde la tienda, `noindex`,
-no carga `app.js`). Usa las RPC de `base-datos/supabase/admin_rpc.sql`, que exigen `usuarios.rol = 'ADMIN'` en el servidor
+**Panel de inventario.** `pages/admin.html` + `js/vistas/admin.js` (estado) + `js/controladores/admin-controlador.js` +
+`js/vistas/react/panel-inventario.js` (componentes React; no enlazado desde la tienda, `noindex`, no carga `app.js`). Usa las RPC de `base-datos/supabase/admin_rpc.sql`, que exigen `usuarios.rol = 'ADMIN'` en el servidor
 (`_exigir_admin`, sesión de 8 h). El rol solo se asigna a mano en el SQL Editor; nunca escribir correos reales
 en el repositorio.
+
+**React.** Solo en el panel de inventario y en "Explorar cartas". React 18.3.1 UMD + ReactDOM + `htm` 3.1.1 desde unpkg
+(React 19 ya no publica UMD) y `js/vistas/react/base-react.js` (`html`, `Icono` con los iconos de `lucide.icons`,
+`usarVista`, `montar`). El estado vive en la vista (`AdminView`, `SearchResultsView`, con `suscribir/notificar/version`);
+el controlador lo cambia y llama a `notificar()`; los componentes leen con `usarVista()` (useSyncExternalStore).
+`SearchResultsView.render()` devuelve `<div id="raiz-busqueda">` y `afterRender()` monta `ExplorarCartas`; el diálogo
+de la carta sigue usando `app.openDialog/closeDialog`. En los componentes usar nombres de React (`className`, `htmlFor`,
+`onClick`), nunca `onclick` en texto ni `innerHTML`. Los tests dibujan los componentes con `prepararReact(sandbox)` de
+`tests/test_harness.mjs` (react-dom/server) y leen `ComponentesBusqueda` / `PanelInventario`; el texto sale escapado
+(`"` → `&quot;`).
 
 **Imágenes.** Cartas en `assets/img/cards/` (con URL externa de `images.pokemontcg.io` como fallback),
 sellados en `assets/img/sealed/<id>/` (vistas frontal/lateral/superior/perspectiva para el visor 3D),
@@ -160,12 +170,17 @@ general), la carta 3D con puntos explicativos, destacados, sobres y expansiones;
 al hacer scroll (sin animación con reduced-motion). Ya no hay pantalla de carga. `pages/guia.html` (`GuideView`) explica productos,
 partes de una carta, estados, notas PSA, cómo comprar y preguntas frecuentes.
 
-**Documentación.** `docs/PLAN_DE_TRABAJO.md` (histórico; varias suites leen su texto, no borrarlo),
+**Logo.** `assets/img/logo/logo.png` (mono con caja de cartas, trazo blanco sobre transparente, para la navbar y el footer
+navy) sale de `assets/img/logo/logo-original.jpeg`; `favicon.ico`, `assets/img/icons/favicon-32.png` y
+`apple-touch-icon.png` lo llevan sobre un cuadrado navy.
+
+**Documentación.** `docs/guia-del-codigo.md` (explicación del código para la defensa), `docs/PLAN_DE_TRABAJO.md` (histórico; varias suites leen su texto, no borrarlo),
 `docs/tarjetas-de-prueba.md` (tarjetas para el checkout), `docs/guia-inventario.md` (panel de inventario y
 SQL de stock), capturas en `docs/capturas/`. No guardar en `docs/` prompts ni planes internos de trabajo con IA.
 
 **Zip de entrega.** Para enviar la página: `index.html`, `favicon.ico`, `pages/`, `css/`, `js/`, `assets/`,
-`servidor/`, `base-datos/` (sin `.sqlite`), `package.json`, `package-lock.json` y `README.md`; sin `CLAUDE.md`,
+`servidor/`, `base-datos/` (sin `.sqlite`), `package.json` (sin `test` ni `devDependencies`), `package-lock.json`, `README.md`
+y `GUIA-DEL-CODIGO.md` (copia de `docs/guia-del-codigo.md`); sin `CLAUDE.md`,
 `.claude/`, `tests/`, `tools/`, `docs/` ni `node_modules/`.
 
 **Estilo visual.** Paleta navy/carmesí sin degradados ni brillos decorativos, esquinas `rounded-lg` (tarjetas)
@@ -183,6 +198,8 @@ y `rounded-md` (botones/inputs), sombras suaves, textos de tienda (sin "bóveda/
   carpeta (`pages/`, `js/modelos/`, `js/vistas/`, `js/controladores/`, `servidor/…`, `base-datos/…`, `assets/img/…`,
   `tests/`, `docs/`, `tools/`).
 - Cero errores en consola.
+- Sin comentarios en el código (JS, CSS, HTML, SQL, Python, tests y tools): los nombres de funciones y variables deben
+  explicar lo que hacen. Funciones largas se parten en funciones pequeñas con nombre en español.
 
 ## Requisitos de calidad que hay que mantener
 

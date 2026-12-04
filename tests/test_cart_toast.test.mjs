@@ -1,13 +1,3 @@
-/**
- * ==============================================================================
- * Test Suite: Cart Operations & Singleton Toast Notifications (Phases 5)
- * File: tests/test_cart_toast.test.mjs
- * Features Covered:
- *   - Feature 17: Singleton Toast Notification (Max 1 active, 2.5s auto-dismiss)
- *   - Feature 18: Cart Item Removal & Undo Modal ('Deshacer' capability)
- * ==============================================================================
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -16,11 +6,6 @@ import {
   calculateOrderTotalsContract
 } from './test_harness.mjs';
 
-// ==============================================================================
-// TIER 1: FEATURE COVERAGE (HAPPY PATH - >=5 tests per feature)
-// ==============================================================================
-
-// Feature 17: Singleton Toast Notification
 test('Feature 17 [Tier 1]: Singleton Toast - Displays single toast in container element', () => {
   const { doc } = createMockEnvironment();
   const container = doc.getElementById('toast-container');
@@ -74,7 +59,6 @@ test('Feature 17 [Tier 1]: Singleton Toast - Configured for exact 2.5s (2500ms) 
   assert.equal(toastManager.autoDismissMs, 2500);
 });
 
-// Feature 18: Cart Item Removal & Undo
 test('Feature 18 [Tier 1]: Cart Removal - Requesting removal opens confirmation modal', () => {
   const { doc } = createMockEnvironment();
   const modal = doc.getElementById('delete-confirm-modal');
@@ -127,7 +111,6 @@ test('Feature 18 [Tier 1]: Cart Removal - Deshacer (undo) restores item to exact
     index: 0
   };
 
-  // Execute undo
   cart.splice(lastDeletedItem.index, 0, lastDeletedItem.item);
   lastDeletedItem = null;
 
@@ -135,10 +118,6 @@ test('Feature 18 [Tier 1]: Cart Removal - Deshacer (undo) restores item to exact
   assert.equal(cart[0].id, 'item-1');
   assert.equal(lastDeletedItem, null);
 });
-
-// ==============================================================================
-// TIER 2: BOUNDARY & CORNER CASES (Rapid Invocations, Timers, State Reset)
-// ==============================================================================
 
 test('Feature 17 [Tier 2 Boundary]: Singleton Toast - Rapid multi-calls keep count strictly at 1', () => {
   const { doc } = createMockEnvironment();
@@ -172,7 +151,6 @@ test('Feature 18 [Tier 2 Boundary]: Cart Removal - Cancelling removal leaves car
   ];
   let pendingDeleteId = 'item-1';
 
-  // Cancel action
   pendingDeleteId = null;
   assert.equal(cart.length, 1);
   assert.equal(pendingDeleteId, null);
@@ -194,8 +172,8 @@ test('Feature 18 [Tier 2 Boundary]: Cart Removal - Undo with null lastDeletedIte
 
 test('Feature 18 [Tier 2 Boundary]: Cart Totals - Recomputes subtotal, 15% VAT, and shipping upon deletion', () => {
   let cart = [
-    { id: 'item-1', price: 100, quantity: 2 }, // 200
-    { id: 'item-2', price: 50, quantity: 1 }   // 50
+    { id: 'item-1', price: 100, quantity: 2 },
+    { id: 'item-2', price: 50, quantity: 1 }
   ];
   let totalsBefore = calculateOrderTotalsContract(cart, 'quito');
   assert.equal(totalsBefore.subtotal, 250);
@@ -203,7 +181,6 @@ test('Feature 18 [Tier 2 Boundary]: Cart Totals - Recomputes subtotal, 15% VAT, 
   assert.equal(totalsBefore.shipping, 3.00);
   assert.equal(totalsBefore.total, 290.50);
 
-  // Remove item-2
   cart.splice(1, 1);
   let totalsAfter = calculateOrderTotalsContract(cart, 'quito');
   assert.equal(totalsAfter.subtotal, 200);

@@ -1,14 +1,3 @@
-/**
- * ==============================================================================
- * Test Suite: Adaptive Product Detail Page (PDP) & 3D Inspector (Phase 4)
- * File: tests/test_pdp.test.mjs
- * 
- * Production Testing Harness for PDPView (js/vistas/pdp.js), Store (js/modelos/state.js),
- * and APP (js/controladores/app.js) using node:vm sandbox.
- * Genuine implementation - Zero facade mocks of business logic.
- * ==============================================================================
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -172,11 +161,6 @@ function setupAppRenderer() {
   };
 }
 
-// ==============================================================================
-// TIER 1: FEATURE COVERAGE (HAPPY PATH - >=5 tests per feature)
-// ==============================================================================
-
-// Feature 1: Team Rocket Box Multi-Angle Imagery
 test('Feature 1 [Tier 1]: Team Rocket Box - Specifies front angle image path', () => {
   const { PRODUCTS, PDPView } = setupPDPRenderer();
   const sealedItem = PRODUCTS.find(p => p.id === 'booster-team-rocket');
@@ -234,7 +218,6 @@ test('Feature 1 [Tier 1]: Team Rocket Box - Preserves factory seal description m
   assert.ok(html.includes('Sin pesar'));
 });
 
-// Feature 2: Pokémon Card Visual Assets
 test('Feature 2 [Tier 1]: Card Assets - Official card back image asset is specified', () => {
   const { PRODUCTS, PDPView } = setupPDPRenderer();
   const card = PRODUCTS.find(p => p.categoria === 'psa');
@@ -278,7 +261,6 @@ test('Feature 2 [Tier 1]: Card Assets - Applies drop shadow filter for realistic
   assert.ok(html.includes('rounded-xl'));
 });
 
-// Feature 3: 3D Inspector Frontal View & Shimmer
 test('Feature 3 [Tier 1]: 3D Inspector Frontal - Sets inspector mode to front', () => {
   const { Store, PDPView } = setupPDPRenderer();
   Store.data.pdpInspectorMode = 'slab';
@@ -316,7 +298,6 @@ test('Feature 3 [Tier 1]: 3D Inspector Frontal - Displays PSA authentication cer
   assert.ok(html.includes(`#${card.certNumber}`));
 });
 
-// Feature 4: 3D Inspector Reverso y Bordes
 test('Feature 4 [Tier 1]: 3D Inspector Back - Sets inspector mode to back', () => {
   const { Store, PDPView } = setupPDPRenderer();
   Store.data.pdpInspectorMode = 'front';
@@ -357,7 +338,6 @@ test('Feature 4 [Tier 1]: 3D Inspector Back - Clean reverse side without coordin
   assert.ok(!html.includes('EJE Y: 50.0% / 50.0% • BORDES OK'), 'EJE Y coordinate label must NOT be present');
 });
 
-// Feature 5: 3D Inspector Slab PSA View
 test('Feature 5 [Tier 1]: 3D Inspector Slab - Sets inspector mode to slab', () => {
   const { Store, PDPView } = setupPDPRenderer();
   Store.data.pdpInspectorMode = 'front';
@@ -397,7 +377,6 @@ test('Feature 5 [Tier 1]: 3D Inspector Slab - Displays grade badge (GEM MT 10)',
   assert.ok(html.includes('GEM MT 10'));
 });
 
-// Feature 6: Adaptive PDP Conditional Logic
 test('Feature 6 [Tier 1]: Adaptive PDP - Sealed product hides PSA grading selector', () => {
   const { PRODUCTS, Store, PDPView } = setupPDPRenderer();
   const sealed = PRODUCTS.find(p => p.id === 'booster-team-rocket');
@@ -453,7 +432,6 @@ test('Requirement R1 [Unit]: PDP Condition Buttons - Exclusive checkmark across 
   const stateCode = fs.readFileSync(path.join(rootDir, 'js/modelos/state.js'), 'utf8');
   const pdpCode = (fs.readFileSync(path.join(rootDir, 'js/vistas/pdp.js'), 'utf8') + '\n' + fs.readFileSync(path.join(rootDir, 'js/controladores/producto-controlador.js'), 'utf8') + '\n;[ProductoControlador].forEach(c => Object.keys(c).forEach(k => Object.defineProperty(PDPView, k, { get: () => c[k], set: v => { c[k] = v; }, configurable: true, enumerable: true })));');
 
-  // Build simulated DOM nodes supporting Lucide SVG transformation and removal
   class MockNode {
     constructor(tagName, id = '', className = '') {
       this.tagName = tagName.toUpperCase();
@@ -507,7 +485,6 @@ test('Requirement R1 [Unit]: PDP Condition Buttons - Exclusive checkmark across 
     }
   }
 
-  // Construct DOM radiogroup with 4 condition buttons
   const radiogroup = new MockNode('div');
   radiogroup.setAttribute('role', 'radiogroup');
   radiogroup.setAttribute('aria-label', 'Condición de la carta');
@@ -526,7 +503,6 @@ test('Requirement R1 [Unit]: PDP Condition Buttons - Exclusive checkmark across 
     return btn;
   });
 
-  // Simulated Lucide createIcons implementation: transforms <i> tags into <svg>
   const lucideMock = {
     createIcons: () => {
       buttons.forEach(btn => {
@@ -583,7 +559,6 @@ test('Requirement R1 [Unit]: PDP Condition Buttons - Exclusive checkmark across 
     });
   };
 
-  // Test sequential condition switching: raw -> psa8 -> psa9 -> psa10 -> raw
   const sequence = ['raw', 'psa8', 'psa9', 'psa10', 'raw'];
   for (const selectedKey of sequence) {
     PDPView.selectCondition(selectedKey);
@@ -593,14 +568,12 @@ test('Requirement R1 [Unit]: PDP Condition Buttons - Exclusive checkmark across 
     assert.equal(activeWithIcon.length, 1, `Exactly ONE button must display a checkmark when '${selectedKey}' is selected. Got ${activeWithIcon.length} buttons.`);
     assert.equal(activeWithIcon[0].key, selectedKey, `The checkmark must be on '${selectedKey}', but was on '${activeWithIcon[0].key}'.`);
 
-    // Verify all other 3 buttons have zero checkmarks
     statuses.filter(s => s.key !== selectedKey).forEach(inactive => {
       assert.equal(inactive.hasIcon, false, `Inactive button '${inactive.key}' must NOT display a checkmark.`);
     });
   }
 });
 
-// Feature 7: PDP Quantity Stepper
 test('Feature 7 [Tier 1]: Quantity Stepper - Initial count is exactly 1', () => {
   const { PRODUCTS, Store, PDPView, mockQtyElement } = setupPDPRenderer();
   Store.data.pdpQuantity = 1;
@@ -650,7 +623,6 @@ test('Feature 7 [Tier 1]: Quantity Stepper - Adding to cart passes selected quan
   assert.equal(Store.data.pdpQuantity, 1);
 });
 
-// Feature 8: PSA Educational Modal
 test('Feature 8 [Tier 1]: PSA Modal - Modal element exists in DOM structure', () => {
   const indexHtml = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
   assert.ok(indexHtml.includes('id="psa-guide-modal"'));
@@ -698,10 +670,6 @@ test('Feature 8 [Tier 1]: PSA Modal - Escape key event closes active modal', () 
   assert.equal(modal.classList.contains('active'), false);
   assert.equal(docBody.classList.contains('overflow-hidden'), false);
 });
-
-// ==============================================================================
-// TIER 2: BOUNDARY & CORNER CASES (Clamping, Limits, State Edge Conditions)
-// ==============================================================================
 
 test('Feature 7 [Tier 2 Boundary]: Quantity Stepper - Lower bound cannot decrement below 1', () => {
   const { Store, PDPView } = setupPDPRenderer();
@@ -757,7 +725,6 @@ test('Feature 5 [Tier 2 Boundary]: Slab PSA View - Unknown grading condition def
   assert.equal(PDPView.getGradeLabel('psa10'), 'GEM MT 10');
 });
 
-// Cartas Raw: sin gradear, así que no se muestran slab PSA ni número de certificado
 test('Raw sin slab: la ficha en condición Raw no ofrece el modo slab ni muestra certificado', () => {
   const { Store, PRODUCTS, PDPView } = setupPDPRenderer();
   const card = PRODUCTS.find(p => p.categoria === 'raw');

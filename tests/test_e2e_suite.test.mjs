@@ -1,14 +1,3 @@
-/**
- * ==============================================================================
- * Master Test Suite: E2E Integration, Cross-Feature & Real-World User Journeys
- * File: tests/test_e2e_suite.test.mjs
- * Methodology:
- *   - Tier 1: Feature 26 (Work Plan Checklist Contract) (5 tests)
- *   - Tier 3: Cross-Feature Integration Combinations (5 comprehensive tests)
- *   - Tier 4: Real-World Scenarios (5 full customer purchase journeys)
- * ==============================================================================
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -26,10 +15,6 @@ import {
   MockDexieDB,
   SingletonToastManager
 } from './test_harness.mjs';
-
-// ==============================================================================
-// TIER 1: FEATURE 26 COVERAGE (Work Plan Checklist Completion Contract)
-// ==============================================================================
 
 function parseChecklistTasks(markdown, phaseTitle) {
   const lines = markdown.split('\n');
@@ -114,32 +99,25 @@ test('Feature 26 [Tier 1]: Work Plan Checklist - Validates completed checklist m
   assert.equal(isPhaseCompleted(sampleCompletedPlan, 7), true);
 });
 
-// ==============================================================================
-// TIER 3: CROSS-FEATURE INTEGRATION COMBINATIONS
-// ==============================================================================
-
 test('Tier 3 Integration 1: Cart + Stepper + Shipping ($3.00 Quito) + 15% VAT -> Reconciliation', () => {
-  // 1. Add item with quantity 2
   const stepper = new QuantityStepper(1);
-  stepper.updateQuantity(1); // 2
+  stepper.updateQuantity(1);
   assert.equal(stepper.quantity, 2);
 
   const cart = [
     { id: 'umbreon-vmax-raw', name: 'Umbreon VMAX Alt Art', price: 650.00, quantity: stepper.quantity }
   ];
 
-  // 2. Compute financial totals with Quito shipping ($3.00)
   const totals = calculateOrderTotalsContract(cart, 'quito');
-  assert.equal(totals.subtotal, 1300.00); // 650 * 2
+  assert.equal(totals.subtotal, 1300.00);
   assert.equal(totals.shipping, 3.00);
-  assert.equal(totals.tax, 195.00); // 1300 * 0.15
-  assert.equal(totals.total, 1498.00); // 1300 + 3 + 195
+  assert.equal(totals.tax, 195.00);
+  assert.equal(totals.total, 1498.00);
 });
 
 test('Tier 3 Integration 2: Mandatory Checkout + Module 10 + Luhn + Dexie ACID write', async () => {
   const db = new MockDexieDB();
 
-  // 1. Validate mandatory fields
   const customer = {
     idCard: '1710034065',
     name: 'Carlos Mendoza',
@@ -153,13 +131,11 @@ test('Tier 3 Integration 2: Mandatory Checkout + Module 10 + Luhn + Dexie ACID w
   assert.equal(validateEcuadorianIdContract(customer.idCard), true);
   assert.equal(validateEcuadorianPhoneContract(customer.phone), true);
 
-  // 2. Validate card with Luhn
   const card = '4532015112830366';
   assert.equal(validateLuhnContract(card), true);
   const declineStatus = checkSimulatedDeclineContract(card);
   assert.equal(declineStatus.approved, true);
 
-  // 3. Atomically persist to Dexie
   const tx = await db.procesarOrdenTransaccional({
     usuario: {
       cedula_ruc: customer.idCard,
@@ -194,7 +170,6 @@ test('Tier 3 Integration 3: Dexie persistence -> User Profile "Mis Últimas Comp
   const db = new MockDexieDB();
   const testUserCedula = '0926629916';
 
-  // Seed 2 orders for user
   await db.ordenes_compra.put({
     numero_orden: '#PKM-ORD-001',
     usuario_cedula: testUserCedula,
@@ -212,7 +187,6 @@ test('Tier 3 Integration 3: Dexie persistence -> User Profile "Mis Últimas Comp
     metodo_pago: 'Tarjeta de Crédito'
   });
 
-  // Query Profile view
   const userOrders = await db.ordenes_compra.where('usuario_cedula').equals(testUserCedula).toArray();
   assert.equal(userOrders.length, 2);
   assert.equal(userOrders[0].numero_orden, '#PKM-ORD-001');
@@ -248,11 +222,9 @@ test('Tier 3 Integration 5: Cart item removal -> Modal prompt -> Confirmation ->
   ];
   let lastDeleted = null;
 
-  // Step 1: User clicks trash icon -> Modal opens
   modal.classList.add('active');
   assert.equal(modal.classList.contains('active'), true);
 
-  // Step 2: User confirms deletion -> Item removed, modal closed, undo banner shown
   modal.classList.remove('active');
   lastDeleted = { item: cart[0], index: 0 };
   cart.splice(0, 1);
@@ -262,7 +234,6 @@ test('Tier 3 Integration 5: Cart item removal -> Modal prompt -> Confirmation ->
   assert.equal(cart[0].id, 'lugia-psa10');
   assert.equal(undoBanner.classList.contains('hidden'), false);
 
-  // Step 3: User clicks 'Deshacer' -> Item restored to original index
   cart.splice(lastDeleted.index, 0, lastDeleted.item);
   lastDeleted = null;
   undoBanner.classList.add('hidden');
@@ -272,16 +243,11 @@ test('Tier 3 Integration 5: Cart item removal -> Modal prompt -> Confirmation ->
   assert.equal(undoBanner.classList.contains('hidden'), true);
 });
 
-// ==============================================================================
-// TIER 4: REAL-WORLD SCENARIOS (End-to-End Customer Purchase Journeys)
-// ==============================================================================
-
 test('Tier 4 Scenario 1: High-Value Single Card Collector Journey (Charizard PSA 10)', async () => {
   const db = new MockDexieDB();
   const { doc } = createMockEnvironment();
   const toastManager = new SingletonToastManager(doc.getElementById('toast-container'));
 
-  // 1. Customer visits PDP for Charizard
   const product = {
     id: 'charizard-base',
     nombre: 'Charizard Base Set 1999 #4/102',
@@ -290,26 +256,22 @@ test('Tier 4 Scenario 1: High-Value Single Card Collector Journey (Charizard PSA
   };
   assert.equal(product.tipo_discriminador, 'CARTA_INDIVIDUAL');
 
-  // 2. Selects PSA 10 and inspects 3D card
   let activeInspectorMode = 'front';
-  activeInspectorMode = 'back'; // 180 flip
+  activeInspectorMode = 'back';
   assert.equal(activeInspectorMode, 'back');
-  activeInspectorMode = 'slab'; // PSA acrylic
+  activeInspectorMode = 'slab';
   assert.equal(activeInspectorMode, 'slab');
 
-  // 3. Adds to Cart
   const cart = [{ id: 'charizard-psa10', name: product.nombre, price: 18500.00, quantity: 1 }];
   toastManager.showToast('+1 "Charizard Base Set" añadido a la bolsa', 'success');
   assert.equal(toastManager.getActiveToastCount(), 1);
 
-  // 4. Chooses National Armored Courier ($5.00)
   const totals = calculateOrderTotalsContract(cart, 'national');
   assert.equal(totals.subtotal, 18500.00);
   assert.equal(totals.shipping, 5.00);
   assert.equal(totals.tax, 2775.00);
   assert.equal(totals.total, 21280.00);
 
-  // 5. Checkout with Mandatory Account
   const registration = {
     idCard: '1710034065',
     name: 'Patricio Collector',
@@ -320,13 +282,11 @@ test('Tier 4 Scenario 1: High-Value Single Card Collector Journey (Charizard PSA
   assert.equal(validateEcuadorianIdContract(registration.idCard), true);
   assert.equal(validateEcuadorianPhoneContract(registration.phone), true);
 
-  // 6. Enters Valid Card
   const cardNum = '4532015112830366';
   assert.equal(validateLuhnContract(cardNum), true);
   const bankCheck = checkSimulatedDeclineContract(cardNum);
   assert.equal(bankCheck.approved, true);
 
-  // 7. Atomic Persistence
   const orderId = '#PKM-2026-7788';
   await db.procesarOrdenTransaccional({
     usuario: { cedula_ruc: registration.idCard, nombre: registration.name, email: registration.email },
@@ -334,7 +294,6 @@ test('Tier 4 Scenario 1: High-Value Single Card Collector Journey (Charizard PSA
     items: [{ sku: 'CHAR-004', grado: 'PSA 10', cantidad: 1, precio_unitario: 18500, subtotal: 18500 }]
   });
 
-  // 8. Order verified in Profile
   const myOrders = await db.ordenes_compra.where('usuario_cedula').equals(registration.idCard).toArray();
   assert.equal(myOrders.length, 1);
   assert.equal(myOrders[0].numero_orden, orderId);
@@ -342,7 +301,6 @@ test('Tier 4 Scenario 1: High-Value Single Card Collector Journey (Charizard PSA
 });
 
 test('Tier 4 Scenario 2: Sealed Product Investor Journey (Team Rocket Booster Box)', () => {
-  // 1. Investor navigates to Team Rocket Booster Box
   const sealedItem = {
     id: 'team-rocket-box',
     nombre: 'Team Rocket Booster Box 2000 Sealed',
@@ -356,45 +314,38 @@ test('Tier 4 Scenario 2: Sealed Product Investor Journey (Team Rocket Booster Bo
     }
   };
 
-  // 2. Adaptive PDP verification: 3D inspector & PSA grading controls MUST be hidden
   const isPSASelectorVisible = sealedItem.tipo_discriminador !== 'PRODUCTO_SELLADO';
   const is3DRotationControlsVisible = sealedItem.tipo_discriminador !== 'PRODUCTO_SELLADO';
   assert.equal(isPSASelectorVisible, false);
   assert.equal(is3DRotationControlsVisible, false);
 
-  // 3. User sets quantity to 2 using stepper
   const stepper = new QuantityStepper(1);
   stepper.updateQuantity(1);
   assert.equal(stepper.quantity, 2);
 
-  // 4. Cart with Quito Express ($3.00)
   const cart = [{ id: sealedItem.id, price: sealedItem.precioUnitario, quantity: stepper.quantity }];
   const totals = calculateOrderTotalsContract(cart, 'quito');
   assert.equal(totals.subtotal, 7000.00);
   assert.equal(totals.shipping, 3.00);
-  assert.equal(totals.tax, 1050.00); // 7000 * 0.15
+  assert.equal(totals.tax, 1050.00);
   assert.equal(totals.total, 8053.00);
 });
 
 test('Tier 4 Scenario 3: Bank Decline & Cash Recovery Journey (#DECLINED-SEC-054)', () => {
-  // 1. User has items in cart
   const cart = [{ id: 'umbreon-vmax', price: 650.00, quantity: 1 }];
   const initialTotals = calculateOrderTotalsContract(cart, 'national');
 
-  // 2. Enters test card ending in '0000'
-  const testCardEnding0000 = '4532015114830000'; // valid Luhn ending in 0000
+  const testCardEnding0000 = '4532015114830000';
   const bankResult = checkSimulatedDeclineContract(testCardEnding0000);
   assert.equal(bankResult.approved, false);
   assert.equal(bankResult.code, '#DECLINED-SEC-054');
 
-  // 3. Recovery: User switches to In-Store Pickup ($0.00) and Cash Payment
   const recoveryTotals = calculateOrderTotalsContract(cart, 'pickup');
   assert.equal(recoveryTotals.shipping, 0.00);
   assert.equal(recoveryTotals.subtotal, 650.00);
   assert.equal(recoveryTotals.tax, 97.50);
   assert.equal(recoveryTotals.total, 747.50);
 
-  // Order reserved for cash pickup
   const order = {
     orderId: '#PKM-2026-CASH-01',
     paymentMethod: 'Efectivo en Tienda',
@@ -411,11 +362,9 @@ test('Tier 4 Scenario 4: Network Outage & Failover Cascade Journey', async () =>
   ];
   const engine = new SearchFailoverEngine(localVaultCatalog);
 
-  // 1. pokemontcg.io throws 503 outage
   const failoverToSecondary = await engine.searchCards('Gengar', { failPrimary: true });
   assert.equal(failoverToSecondary[0].fuente, 'tcgdex.net');
 
-  // 2. Both pokemontcg.io and tcgdex.net fail (full offline scenario)
   const failoverToLocal = await engine.searchCards('Gengar', { failPrimary: true, failSecondary: true });
   assert.equal(failoverToLocal[0].fuente, 'local-vault');
   assert.equal(failoverToLocal[0].id, 'gengar-fossil');
@@ -427,12 +376,10 @@ test('Tier 4 Scenario 5: Accidental Item Removal & Recovery Journey', () => {
     { id: 'item-1', name: 'Lugia 1st Edition', price: 42000.00, quantity: 1 }
   ];
 
-  // 1. Accidental delete clicked
   const deletedItem = cart.pop();
   const lastDeletedItem = { item: deletedItem, index: 0 };
   assert.equal(cart.length, 0);
 
-  // 2. User clicks 'Deshacer'
   cart.splice(lastDeletedItem.index, 0, lastDeletedItem.item);
   assert.equal(cart.length, 1);
   assert.equal(cart[0].id, 'item-1');

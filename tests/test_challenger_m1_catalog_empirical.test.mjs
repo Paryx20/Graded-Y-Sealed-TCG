@@ -1,26 +1,3 @@
-/**
- * ==============================================================================
- * Empirical Challenger Verification Suite: Milestone 1 (Catalog Assets & Data Integrity - R3)
- * File: tests/test_challenger_m1_catalog_empirical.test.mjs
- * 
- * Deep Empirical Adversarial Verification for:
- * 1. Physical Disk Assets:
- *    - Existence, paths, file sizes (>100KB / 102,400 bytes), PNG magic byte validation.
- * 2. Catalog Data Integrity:
- *    - js/modelos/data.js: POKEMON_CARDS_CATALOG_10, SEALED_PRODUCTS, PRODUCTS.
- *    - js/db/db-client.js: IndexedDB Dexie initial seed synchronization.
- * 3. DOM Rendering Across All Views:
- *    - Catalog cards grid (CatalogView.renderCardsGrid)
- *    - PDP Inspector modal (single raw 3D card, PSA slab mode, sealed multi-angle gallery)
- *    - Spotlight live search dropdown (app.renderLiveSearchDropdown)
- *    - Cart view (CartView.render)
- * 4. Adversarial Edge Cases:
- *    - Filename with space ('Paquete fossil.png') HTML attribute safety.
- *    - Image onerror recursion safety (this.onerror=null prevention of infinite loops).
- *    - Zero undefined or null image attributes across all components.
- * ==============================================================================
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -29,7 +6,6 @@ import vm from 'node:vm';
 
 const ROOT_DIR = process.cwd();
 
-// Helper to check PNG magic bytes: 0x89 0x50 0x4E 0x47 0x0D 0x0A 0x1A 0x0A
 function verifyPngMagicBytes(filePath) {
   const fd = fs.openSync(filePath, 'r');
   const buffer = Buffer.alloc(8);
@@ -39,7 +15,6 @@ function verifyPngMagicBytes(filePath) {
   return buffer.equals(pngHeader);
 }
 
-// Sandbox builder to evaluate views without browser dependency
 function createChallengeSandbox() {
   const dataCode = fs.readFileSync(path.join(ROOT_DIR, 'js/modelos/data.js'), 'utf8');
   const stateCode = fs.readFileSync(path.join(ROOT_DIR, 'js/modelos/state.js'), 'utf8');
@@ -77,7 +52,6 @@ function createChallengeSandbox() {
     };
   }
 
-  // Pre-populate expected DOM elements
   const searchDropdown = createMockElement('search-live-dropdown');
   const searchBackdrop = createMockElement('search-spotlight-backdrop');
   const searchContainer = createMockElement('search-container');
@@ -134,7 +108,6 @@ function createChallengeSandbox() {
 
   vm.createContext(sandbox);
 
-  // Execute scripts in dependency order
   vm.runInContext(dataCode, sandbox);
   vm.runInContext(stateCode, sandbox);
   vm.runInContext(catalogCode, sandbox);
@@ -154,10 +127,6 @@ function createChallengeSandbox() {
   };
 }
 
-// ==============================================================================
-// 1. PHYSICAL ASSET DISK & BYTE-LEVEL VERIFICATION
-// ==============================================================================
-
 test('CHALLENGE-1.1 [Assets]: Local fallback image files physically exist on disk', () => {
   const assets = [
     'assets/img/cards/card-back.png',
@@ -172,7 +141,6 @@ test('CHALLENGE-1.1 [Assets]: Local fallback image files physically exist on dis
 
 test('CHALLENGE-1.2 [Assets]: Local fallback image files exceed 100KB minimum size threshold', () => {
   const assets = [
-    // La caja Fossil ahora es WebP optimizado (ver tests/test_sealed_packs.test.mjs)
     { relPath: 'assets/img/cards/card-back.png', minBytes: 100 * 1024 }
   ];
 
@@ -197,10 +165,6 @@ test('CHALLENGE-1.3 [Assets]: Local fallback image files are authentic valid PNG
     assert.ok(isValidPng, `Asset ${relPath} must have valid PNG magic bytes header`);
   }
 });
-
-// ==============================================================================
-// 2. DATA INTEGRITY & LINKAGE VERIFICATION
-// ==============================================================================
 
 test('CHALLENGE-2.1 [Data]: Gengar, Mewtwo, Mimikyu, Fossil specify exact asset paths in js/modelos/data.js', () => {
   const { PRODUCTS } = createChallengeSandbox();
@@ -238,10 +202,6 @@ test('CHALLENGE-2.2 [Data]: js/db/db-client.js synchronizes initial seed records
   assert.ok(code.includes('assets/img/cards/mewto-holo-rare.png'), 'db-client.js must include mewto asset');
   assert.ok(code.includes('assets/img/cards/mimikyu-rare.png'), 'db-client.js must include mimikyu asset');
 });
-
-// ==============================================================================
-// 3. DOM RENDERING ACROSS VIEWS (ZERO UNDEFINED / BROKEN LINKS)
-// ==============================================================================
 
 test('CHALLENGE-3.1 [DOM - Catalog Grid]: CatalogView.renderCardsGrid renders all 4 assets without undefined/broken attributes', () => {
   const { CatalogView, PRODUCTS } = createChallengeSandbox();
@@ -300,7 +260,6 @@ test('CHALLENGE-3.4 [DOM - PDP Sealed Gallery]: Multi-angle gallery renders fron
     assert.ok(!galleryHtml.includes('src=""'), `Gallery angle ${angle} must not have empty src`);
   }
 
-  // Boundary check: invalid angle falls back safely to frontal image
   const fallbackHtml = PDPView.renderSealedGalleryStage(fossil, 'unknown_angle');
   assert.ok(fallbackHtml.includes('src="assets/img/sealed/booster-box-fossil-1999/perspectiva.webp"'), 'Invalid angle must fallback to frontal asset');
 });
@@ -328,10 +287,8 @@ test('CHALLENGE-3.5 [DOM - Spotlight Search]: renderLiveSearchDropdown renders t
 test('CHALLENGE-3.6 [DOM - Cart]: CartView.render accurately renders added items with valid image sources', () => {
   const { app, CartView, Store, PRODUCTS } = createChallengeSandbox();
 
-  // Clear existing cart
   Store.data.cart = [];
 
-  // Add all 4 items to cart
   const targetIds = ['gengar-scarlet-violet', 'mewtwo-151', 'mimikyu-paldean', 'booster-box-fossil-1999'];
   for (const id of targetIds) {
     const product = PRODUCTS.find(p => p.id === id);
@@ -364,10 +321,6 @@ test('CHALLENGE-3.6 [DOM - Cart]: CartView.render accurately renders added items
   assert.ok(!cartHtml.includes('src=""'), 'Cart must not contain empty src');
 });
 
-// ==============================================================================
-// 4. ADVERSARIAL STRESS & CORNER CASES
-// ==============================================================================
-
 test('CHALLENGE-4.1 [Stress - Space in Filename]: Space in "Paquete fossil.png" is safely quoted and does not corrupt HTML attributes', () => {
   const { CatalogView, PDPView, PRODUCTS } = createChallengeSandbox();
   const fossil = PRODUCTS.find(p => p.id === 'booster-box-fossil-1999');
@@ -375,7 +328,6 @@ test('CHALLENGE-4.1 [Stress - Space in Filename]: Space in "Paquete fossil.png" 
   const gridHtml = CatalogView.renderCardsGrid([fossil]);
   const pdpHtml = PDPView.renderSealedGalleryStage(fossil, 'frontal');
 
-  // Verify that src is enclosed in double quotes and does not leak "fossil.png" as a separate attribute
   const srcRegex = /src="([^"]+)"/g;
   
   const gridMatches = [...gridHtml.matchAll(srcRegex)].map(m => m[1]);
@@ -423,7 +375,6 @@ test('CHALLENGE-4.3 [Stress - Extreme Cart Operations]: Rapid addition, quantity
   const gengar = PRODUCTS.find(p => p.id === 'gengar-scarlet-violet');
   const fossil = PRODUCTS.find(p => p.id === 'booster-box-fossil-1999');
 
-  // Add 100 times in rapid succession
   for (let i = 0; i < 50; i++) {
     app.addToCart('gengar-item', gengar.nombre, 'psa10', 28, gengar.imagenLocal, gengar.imagenFallbackUrl, 1);
     app.addToCart('fossil-item', fossil.nombre, 'sealed', 8400, fossil.imagenLocal, fossil.imagenFallbackUrl, 2);

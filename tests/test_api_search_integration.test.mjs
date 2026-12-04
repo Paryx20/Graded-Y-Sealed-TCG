@@ -1,19 +1,3 @@
-/**
- * ==============================================================================
- * Acceptance Test Suite: API Search Integration, Images, Realistic Pricing & Store Flow (Requirement R3)
- * File: tests/test_api_search_integration.test.mjs
- * 
- * Verifies:
- * 1. TCGdex Image Sanitation (/high.webp formatting & verified card-back fallback)
- * 2. Multi-variable realistic market price engine (rarity, vintage era, popularity, hash)
- * 3. Elimination of fixed $15.00 placeholder prices across diverse search results
- * 4. Store.registerApiCard caching and normalized schema compliance
- * 5. Store.getProduct resolution across local PRODUCTS and apiCardsCache
- * 6. SearchResultsView navigation to PDP via app.openProductPDP
- * 7. End-to-end store flow: API card discovery -> PDP 3D inspection -> cart addition
- * ==============================================================================
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -60,7 +44,6 @@ function createSearchIntegrationEnvironment() {
     remove() {}
   }
 
-  // Pre-populate core view containers
   new MockElement('app-view');
   new MockElement('search-results-container');
   new MockElement('cart-count-badge');
@@ -141,37 +124,33 @@ test('R3 API Search [Test 3.1]: TCGdex image normalizer formats /high.webp and r
     {
       id: 'swsh7-215',
       name: 'Umbreon VMAX',
-      image: 'https://assets.tcgdex.net/en/swsh/swsh7/215', // Lacks extension
+      image: 'https://assets.tcgdex.net/en/swsh/swsh7/215',
       rarity: 'Secret Rare'
     },
     {
       id: 'base1-4',
       name: 'Charizard',
-      image: 'https://images.pokemontcg.io/base1/4.png', // Already has .png extension
+      image: 'https://images.pokemontcg.io/base1/4.png',
       rarity: 'Rare Holo'
     },
     {
       id: 'promo-no-img',
       name: 'Card Without Artwork',
-      image: undefined, // Missing artwork
+      image: undefined,
       rarity: 'Promo'
     }
   ];
 
   const normalized = api._normalizeSecondaryResults(rawCards);
 
-  // Assert artwork-first sorting: cards with artwork appear first
   assert.equal(normalized[0].id, 'swsh7-215');
   assert.equal(normalized[1].id, 'base1-4');
   assert.equal(normalized[2].id, 'promo-no-img');
 
-  // Assert /high.webp appended
   assert.equal(normalized[0].imagen, 'https://assets.tcgdex.net/en/swsh/swsh7/215/high.webp');
 
-  // Assert existing extension preserved
   assert.equal(normalized[1].imagen, 'https://images.pokemontcg.io/base1/4.png');
 
-  // Assert fallback to verified local asset, NEVER nonexistent charizard-base.png
   assert.equal(normalized[2].imagen, 'assets/img/cards/card-back.png');
   assert.ok(!JSON.stringify(normalized).includes('charizard-base.png'), 'Must never reference nonexistent charizard-base.png');
 });
@@ -193,13 +172,11 @@ test('R3 API Search [Test 3.2]: Multi-variable pricing algorithm eliminates stat
 
   const prices = testCards.map(c => api.calculateRealisticPrice(c));
 
-  // None of the cards should evaluate to the static $15.00 placeholder
   prices.forEach((p, idx) => {
     assert.notEqual(p, 15.00, `Card ${testCards[idx].name} must not have placeholder price 15.00`);
     assert.ok(typeof p === 'number' && p > 0, `Price must be positive number: ${p}`);
   });
 
-  // Verify natural market valuation hierarchy
   const pCharizard = api.calculateRealisticPrice(testCards[2]);
   const pCommonModern = api.calculateRealisticPrice(testCards[5]);
   const pUmbreonSecret = api.calculateRealisticPrice(testCards[3]);
@@ -251,13 +228,11 @@ test('R3 API Search [Test 3.4]: Store.registerApiCard normalizes external cards 
   assert.equal(product.tipo_discriminador, 'CARTA_INDIVIDUAL');
   assert.ok(product.certNumber && product.certNumber.length >= 8, 'Must generate certNumber');
 
-  // Verify deterministic condition pricing tiers
   assert.equal(product.precios.raw, 120);
   assert.equal(product.precios.psa8, Math.round(120 * 1.35));
   assert.equal(product.precios.psa9, Math.round(120 * 2.10));
   assert.equal(product.precios.psa10, Math.round(120 * 5.20));
 
-  // Verify caching in Store.data.apiCardsCache
   assert.equal(Store.data.apiCardsCache['tcgdex-gengar-alt'], product);
   assert.equal(Store.getProduct('tcgdex-gengar-alt'), product);
 });
@@ -279,14 +254,11 @@ test('R3 API Search [Test 3.5]: SearchResultsView pre-registers cards and routes
 
   const html = SearchResultsView.renderResultsGrid(searchCards, 'Mew');
 
-  // Verify pre-registration in Store
   const registered = Store.getProduct('api-mew-v');
   assert.ok(registered, 'Card must be pre-registered into Store upon results grid rendering');
 
-  // Verify card thumbnail is clickable and calls app.openProductPDP
   assert.ok(html.includes("app.openProductPDP('api-mew-v')"), 'Card thumbnail/details must trigger openProductPDP');
 
-  // Verify image does not use charizard-base.png
   assert.ok(!html.includes('charizard-base.png'));
   assert.ok(html.includes('assets/img/cards/card-back.png'));
 });
@@ -311,7 +283,6 @@ test('R3 API Search [Test 3.6]: app.openProductPDP loads API-discovered card wit
   assert.equal(Store.data.pdpSelectedCondition, 'psa10');
   assert.equal(Store.data.pdpInspectorMode, 'front');
 
-  // Render PDP view
   const pdpHtml = PDPView.render();
   assert.ok(pdpHtml.includes('Charizard VSTAR'));
   assert.ok(pdpHtml.includes('id="pdp-3d-scene"'));
@@ -335,7 +306,6 @@ test('R3 API Search [Test 3.7]: Complete end-to-end checkout flow for API-discov
   Store.registerApiCard(apiCard);
   app.openProductPDP('api-rayquaza-vmax');
 
-  // Select PSA 9 (80 * 2.10 = 168) and set quantity to 1
   PDPView.selectCondition('psa9');
   Store.data.pdpQuantity = 1;
 
@@ -364,14 +334,11 @@ test('R4 API Search [Test 3.8]: Action button on cards with apostrophes (Blaine\
 
   const html = SearchResultsView.renderResultsGrid([blainesCharizard], "Blaine's Charizard");
 
-  // Verify HTML contains safe action call without raw string interpolation syntax errors
   assert.ok(html.includes("SearchResultsView.handleCardAction('gym2-2')"), 'Must call handleCardAction with clean cardId');
   assert.ok(!html.includes("SearchResultsView.openQuoteModal('Blaine's"), 'Must never contain unescaped apostrophe in onclick JS string');
 
-  // Execute handleCardAction
   SearchResultsView.handleCardAction('gym2-2');
 
-  // Verify navigation and registration in Store
   assert.equal(Store.data.currentPdpProduct.id, 'gym2-2');
   assert.equal(Store.data.currentPdpProduct.nombre, "Blaine's Charizard");
   assert.equal(Store.data.currentPdpProduct.precios.raw, Math.round(174.53));
@@ -393,13 +360,11 @@ test('R4 API Search [Test 3.9]: Store.registerApiCard persists to localStorage a
 
   Store.registerApiCard(apiCard);
 
-  // Verify localStorage contains cached card
   const rawCache = sandbox.localStorage.getItem('gstcg_api_cards_cache');
   assert.ok(rawCache, 'gstcg_api_cards_cache must be saved in localStorage');
   const parsed = JSON.parse(rawCache);
   assert.ok(parsed['gym2-2'], 'Cached object must contain gym2-2');
 
-  // Reset in-memory cache and rehydrate via Store.init()
   Store.data.apiCardsCache = {};
   Store.init();
 
@@ -420,7 +385,6 @@ test('R4 API Search [Test 3.10]: openQuoteModal backward-compatible alias delega
 
   SearchResultsView.results = [apiCard];
 
-  // Call legacy alias
   SearchResultsView.openQuoteModal("Blaine's Charizard", "Gym Challenge", 174.53, 'gym2-2');
 
   assert.equal(Store.data.currentPdpProduct.id, 'gym2-2');

@@ -1,13 +1,3 @@
-/**
- * Genera ilustraciones SVG provisionales de los sobres (booster packs) que todavía
- * no tienen foto: assets/img/packs/<id>-frontal.svg
- *
- * Cuando tengas la foto del sobre, guárdala como assets/img/packs/_originales/<id>-frontal.png,
- * conviértela con `python tools/optimizar_sobres.py assets/img/packs/_originales` y quita
- * `fotoProvisional: true` del sobre en js/modelos/data.js.
- *
- * Uso (desde la raíz del proyecto):  node tools/generar_sobres.js
- */
 const fs = require('fs');
 const path = require('path');
 
@@ -15,7 +5,6 @@ const ROOT = path.resolve(__dirname, '..');
 global.window = global;
 eval(fs.readFileSync(path.join(ROOT, 'js/modelos/data.js'), 'utf8') + ';global.__PRODUCTS = PRODUCTS;');
 
-// Color principal y de acento de cada expansión (colores planos, sin logos oficiales)
 const COLORS = {
   'evolving-skies': ['#0E7490', '#FDE68A'],
   'lost-origin': ['#312E81', '#A5B4FC'],

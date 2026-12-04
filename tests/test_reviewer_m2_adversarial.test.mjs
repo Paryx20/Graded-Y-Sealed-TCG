@@ -1,10 +1,3 @@
-/**
- * ==============================================================================
- * Independent Reviewer Adversarial Stress Test Suite: Milestone 2 (R1–R6)
- * File: tests/test_reviewer_m2_adversarial.test.mjs
- * ==============================================================================
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -141,10 +134,6 @@ function createTestRuntime() {
   return { context, sandbox, elements };
 }
 
-// ==============================================================================
-// ADVERSARIAL SUITE 1: R1 LIVE TRACKING SIMULATION & DELIVERY DIFFERENTIATION
-// ==============================================================================
-
 test('R1 Adversarial [1.1]: Accelerated progression timer advances Stage 2 to checked and activates Stage 3', async () => {
   const { sandbox, elements } = createTestRuntime();
   const { TrackingView, Store } = sandbox;
@@ -208,7 +197,6 @@ test('R1 Adversarial [1.3]: Pickup delivery mode strictly suppresses courier tru
   const html = TrackingView.render();
   const transitSectionHtml = TrackingView.renderPickupCard(pickupOrder);
 
-  // In pickup mode:
   assert.ok(!transitSectionHtml.includes('data-lucide="truck"'), 'Pickup transit card must not render truck icon');
   assert.ok(html.includes('Listo para retiro presencial en Bóveda'), 'Must indicate ready for in-person pickup');
   assert.ok(html.includes('Av. República del Salvador N34-183 y Moscú'), 'Must display exact Bóveda address');
@@ -241,10 +229,6 @@ test('R1 Adversarial [1.4]: Home delivery mode renders specialized armored couri
   assert.ok(html.includes('GPS Activo'), 'Must display GPS monitoring badge');
 });
 
-// ==============================================================================
-// ADVERSARIAL SUITE 2: R2 UNIVERSAL GOOGLE SIGN-IN & DYNAMIC PROFILE
-// ==============================================================================
-
 test('R2 Adversarial [2.1]: Google Sign-In containers exist across Login tab, Register tab, and Checkout', () => {
   const { sandbox } = createTestRuntime();
   const { CheckoutView } = sandbox;
@@ -276,15 +260,10 @@ test('R2 Adversarial [2.2]: Interactive fallback Google button activates and log
   assert.equal(user.authProvider, 'google');
   assert.ok(user.name && user.name.length > 0);
   assert.ok(user.email && user.email.includes('@'));
-  // Critical integrity check: ID card, phone, and address MUST remain empty
   assert.equal(user.idCard, '', 'Ecuadorian ID must remain pristine empty');
   assert.equal(user.phone, '', 'Phone must remain empty');
   assert.equal(user.address, '', 'Address must remain empty');
 });
-
-// ==============================================================================
-// ADVERSARIAL SUITE 3: R3 AUTHENTIC PSA SLAB REDESIGN (GRENINJA REFERENCE)
-// ==============================================================================
 
 test('R3 Adversarial [3.1]: PSA Slab renders beveled acrylic, 4 corner notches, and embossed logo', () => {
   const { sandbox } = createTestRuntime();
@@ -318,10 +297,6 @@ test('R3 Adversarial [3.2]: PSA Slab red border label contains official typograp
   assert.ok(slabHtml.includes('GEM MT 10'), 'Must display GEM MT 10 grade');
   assert.ok(!slabHtml.includes('centering-grid-overlay'), 'Must strictly eliminate centering grid overlay');
 });
-
-// ==============================================================================
-// ADVERSARIAL SUITE 4: R4 MULTI-CRITERIA CATEGORY SEARCH & VAULT FALLBACK
-// ==============================================================================
 
 test('R4 Adversarial [4.1]: matchesCategory cleanly identifies single cards vs sealed products', () => {
   const { sandbox } = createTestRuntime();
@@ -362,28 +337,18 @@ test('R4 Adversarial [4.3]: Searching nonexistent query returns 0 results cleanl
   assert.equal(CatalogView.isVaultFallback, false);
 });
 
-// ==============================================================================
-// ADVERSARIAL SUITE 5: R5 MODERNIZED CATEGORY DRAWER MICROINTERACTIONS
-// ==============================================================================
-
 test('R5 Adversarial [5.1]: Drawer category buttons contain 1px borders, gradients, badges, and hover translation', () => {
   const html = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(ROOT_DIR, 'css/styles.css'), 'utf8');
 
-  // Verify CSS microinteraction
   assert.ok(css.includes('.drawer-cat-btn'), 'CSS must define .drawer-cat-btn');
   assert.ok(css.includes('transform: translateX(4px)'), 'CSS must define translateX on hover');
 
-  // Verify HTML drawer markup
   assert.ok(html.includes('id="categories-drawer"'), 'HTML must have #categories-drawer');
   assert.ok(html.includes('Grado 8-10'), 'Must contain PSA badge');
   assert.ok(html.includes('Near Mint'), 'Must contain Raw badge');
   assert.ok(html.includes('1999 WotC'), 'Must contain Sealed badge');
 });
-
-// ==============================================================================
-// ADVERSARIAL SUITE 6: R6 SUPABASE ARCHITECTURE & 10-CARD REAL MARKET PRICING
-// ==============================================================================
 
 test('R6 Adversarial [6.1]: schema.sql defines all 12 entities, composite PK, indexes, and RLS', () => {
   const sql = fs.readFileSync(path.join(ROOT_DIR, 'base-datos/supabase/schema.sql'), 'utf8');

@@ -13,100 +13,97 @@ const ProductoControlador = {
     app.go('catalog', isSealed ? { cat: 'sealed' } : null);
   },
 
+  GRADOS_CARTA: ['raw', 'psa8', 'psa9', 'psa10'],
+
+  formatoPrecio: (precio) => `$${Number(precio).toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
+
+  claseBotonGrado: (activo, agotado) => {
+    if (activo) return 'p-3 rounded-md text-left transition bg-[#0F172A] text-white shadow-sm border-2 border-[#0F172A]';
+    if (agotado) return 'p-3 rounded-md text-left transition bg-slate-50 border border-dashed border-slate-300 text-slate-500 cursor-not-allowed';
+    return 'p-3 rounded-md text-left transition bg-white border border-slate-200 hover:border-slate-400 text-[#0F172A]';
+  },
+
+  quitarMarcaDeGrado: (cabecera) => {
+    const iconos = cabecera.querySelectorAll ? cabecera.querySelectorAll('i, svg, [data-lucide="check"]') : [];
+    iconos.forEach(icono => { if (typeof icono.remove === 'function') icono.remove(); });
+    ['i', 'svg'].forEach(selector => {
+      const icono = cabecera.querySelector ? cabecera.querySelector(selector) : null;
+      if (icono && typeof icono.remove === 'function') icono.remove();
+    });
+    if (Array.isArray(cabecera.children)) {
+      cabecera.children = cabecera.children.filter(hijo => hijo && hijo.tagName !== 'I' && hijo.tagName !== 'SVG');
+    }
+  },
+
+  pintarBotonGrado: (boton, activo, agotado) => {
+    boton.className = ProductoControlador.claseBotonGrado(activo, agotado);
+    if (typeof boton.setAttribute === 'function') {
+      if (agotado && !activo) boton.setAttribute('aria-disabled', 'true');
+      else if (typeof boton.removeAttribute === 'function') boton.removeAttribute('aria-disabled');
+    }
+    const cabecera = boton.querySelector('div:first-child');
+    if (cabecera) {
+      cabecera.className = `text-xs font-bold flex items-center justify-between ${activo ? 'text-white' : 'text-[#0F172A]'}`;
+      ProductoControlador.quitarMarcaDeGrado(cabecera);
+      if (activo) {
+        cabecera.insertAdjacentHTML('beforeend', '<i data-lucide="check" class="w-3.5 h-3.5 text-[#047857]"></i>');
+        app.refreshIcons();
+      }
+    }
+    const precio = boton.querySelector('div:last-child');
+    if (precio) precio.className = `text-sm font-bold mt-0.5 ${activo ? 'text-[#FEF3C7]' : 'text-slate-600'}`;
+  },
+
+  pintarSelectorDeGrado: (producto, gradoElegido) => {
+    const grupo = document.querySelector('[role="radiogroup"][aria-label="Condición de la carta"]');
+    if (!grupo) return;
+    grupo.querySelectorAll('button').forEach((boton, indice) => {
+      const grado = ProductoControlador.GRADOS_CARTA[indice];
+      ProductoControlador.pintarBotonGrado(boton, grado === gradoElegido, Store.getStock(producto.id, grado) === 0);
+    });
+  },
+
+  pintarResumenDeGrado: (producto, grado, precio) => {
+    const textoPrecio = document.getElementById('pdp-price');
+    if (textoPrecio) textoPrecio.innerText = `${ProductoControlador.formatoPrecio(precio)} USD`;
+
+    const certificado = document.getElementById('pdp-cert-badge');
+    if (certificado) certificado.innerText = PDPView.getCertBadgeText(producto, grado);
+
+    const stock = document.getElementById('pdp-stock-badge');
+    if (stock) stock.outerHTML = PDPView.renderStockBadge(producto, grado);
+
+    const cantidad = document.getElementById('pdp-quantity-value');
+    if (cantidad) cantidad.innerText = '1';
+
+    const botonAgregar = document.getElementById('pdp-add-to-cart');
+    if (botonAgregar) {
+      const agotado = Store.getStock(producto.id, grado) === 0;
+      botonAgregar.disabled = agotado;
+      const etiqueta = botonAgregar.querySelector('span');
+      if (etiqueta) etiqueta.textContent = agotado ? 'Agotado' : 'Añadir a la bolsa';
+    }
+  },
+
   selectCondition: (condKey) => {
-    const target = Store.data.currentPdpProduct || PRODUCTS[0];
-    if (target && Store.getStock(target.id, condKey) === 0 && Store.data.pdpSelectedCondition !== condKey) {
+    const producto = Store.data.currentPdpProduct || PRODUCTS[0];
+    if (producto && Store.getStock(producto.id, condKey) === 0 && Store.data.pdpSelectedCondition !== condKey) {
       if (typeof app !== 'undefined' && app.showToast) app.showToast('Este grado está agotado.', 'info');
       return;
     }
-    const crossesRaw = (Store.data.pdpSelectedCondition === 'raw') !== (condKey === 'raw');
+    const cruzaRaw = (Store.data.pdpSelectedCondition === 'raw') !== (condKey === 'raw');
     Store.data.pdpSelectedCondition = condKey;
-    const product = Store.data.currentPdpProduct || PRODUCTS[0];
-    const prices = PDPView.getConditionPrices(product);
-    const price = prices[condKey] || prices.psa10 || 1000;
-
-    const priceEl = document.getElementById('pdp-price');
-    if (priceEl) {
-      priceEl.innerText = `$${Number(price).toLocaleString('en-US', { minimumFractionDigits: 2 })} USD`;
-    }
-
-    const certBadge = document.getElementById('pdp-cert-badge');
-    if (certBadge) {
-      certBadge.innerText = PDPView.getCertBadgeText(product, condKey);
-    }
-
-    const stockBadge = document.getElementById('pdp-stock-badge');
-    if (stockBadge) stockBadge.outerHTML = PDPView.renderStockBadge(product, condKey);
     Store.data.pdpQuantity = 1;
-    const qtyEl = document.getElementById('pdp-quantity-value');
-    if (qtyEl) qtyEl.innerText = '1';
+    const precios = PDPView.getConditionPrices(producto);
+    const precio = precios[condKey] || precios.psa10 || 1000;
 
-    const addBtn = document.getElementById('pdp-add-to-cart');
-    if (addBtn) {
-      const soldOut = Store.getStock(product.id, condKey) === 0;
-      addBtn.disabled = soldOut;
-      const label = addBtn.querySelector('span');
-      if (label) label.textContent = soldOut ? 'Agotado' : 'Añadir a la bolsa';
-    }
-
-    const radiogroup = document.querySelector('[role="radiogroup"][aria-label="Condición de la carta"]');
-    if (radiogroup) {
-      const buttons = radiogroup.querySelectorAll('button');
-      const keys = ['raw', 'psa8', 'psa9', 'psa10'];
-      buttons.forEach((btn, idx) => {
-        const key = keys[idx];
-        const isActive = key === condKey;
-        const soldOut = Store.getStock(product.id, key) === 0;
-        if (isActive) {
-          btn.className = 'p-3 rounded-md text-left transition bg-[#0F172A] text-white shadow-sm border-2 border-[#0F172A]';
-        } else if (soldOut) {
-          btn.className = 'p-3 rounded-md text-left transition bg-slate-50 border border-dashed border-slate-300 text-slate-500 cursor-not-allowed';
-        } else {
-          btn.className = 'p-3 rounded-md text-left transition bg-white border border-slate-200 hover:border-slate-400 text-[#0F172A]';
-        }
-        if (typeof btn.setAttribute === 'function') {
-          if (soldOut && !isActive) btn.setAttribute('aria-disabled', 'true');
-          else if (typeof btn.removeAttribute === 'function') btn.removeAttribute('aria-disabled');
-        }
-        const headerDiv = btn.querySelector('div:first-child');
-        if (headerDiv) {
-          headerDiv.className = `text-xs font-bold flex items-center justify-between ${isActive ? 'text-white' : 'text-[#0F172A]'}`;
-          
-          const existingIcons = headerDiv.querySelectorAll ? headerDiv.querySelectorAll('i, svg, [data-lucide="check"]') : [];
-          if (existingIcons.length > 0) {
-            existingIcons.forEach(icon => {
-              if (typeof icon.remove === 'function') icon.remove();
-            });
-          }
-          const iIcon = headerDiv.querySelector ? headerDiv.querySelector('i') : null;
-          if (iIcon && typeof iIcon.remove === 'function') iIcon.remove();
-          const svgIcon = headerDiv.querySelector ? headerDiv.querySelector('svg') : null;
-          if (svgIcon && typeof svgIcon.remove === 'function') svgIcon.remove();
-
-          if (Array.isArray(headerDiv.children)) {
-            headerDiv.children = headerDiv.children.filter(c => c && c.tagName !== 'I' && c.tagName !== 'SVG');
-          }
-
-          if (isActive) {
-            headerDiv.insertAdjacentHTML('beforeend', '<i data-lucide="check" class="w-3.5 h-3.5 text-[#047857]"></i>');
-            app.refreshIcons();
-          }
-        }
-        const priceDiv = btn.querySelector('div:last-child');
-        if (priceDiv) {
-          priceDiv.className = `text-sm font-bold mt-0.5 ${isActive ? 'text-[#FEF3C7]' : 'text-slate-600'}`;
-        }
-      });
-    }
-
-    if (document.getElementById('pdp-interactive-chart') && typeof PDPView.drawChart === 'function') {
-      PDPView.drawChart();
-    }
-
-    if (crossesRaw) PDPView.applyGradedState(product, condKey);
+    ProductoControlador.pintarResumenDeGrado(producto, condKey, precio);
+    ProductoControlador.pintarSelectorDeGrado(producto, condKey);
+    if (document.getElementById('pdp-interactive-chart') && typeof PDPView.drawChart === 'function') PDPView.drawChart();
+    if (cruzaRaw) PDPView.applyGradedState(producto, condKey);
 
     if (typeof app !== 'undefined' && app.showToast) {
-      app.showToast(`Grado seleccionado: ${(condKey || 'RAW').toUpperCase()} ($${Number(price).toLocaleString('en-US', { minimumFractionDigits: 2 })})`, 'info');
+      app.showToast(`Grado seleccionado: ${(condKey || 'RAW').toUpperCase()} (${ProductoControlador.formatoPrecio(precio)})`, 'info');
     }
   },
 

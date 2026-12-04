@@ -1,15 +1,3 @@
--- ==============================================================================
--- Graded & Sealed TCG - Funciones RPC (Supabase)
--- Archivo: js/db/funciones_rpc.sql  ·  Versión 2
---
--- Son la única puerta de entrada del navegador a usuarios, direcciones,
--- tarjetas y órdenes. Se ejecutan con SECURITY DEFINER y validan:
---   * la sesión (token_sesion) para perfil, compras e historial,
---   * la cédula del titular para el tracking público,
---   * el stock y el precio de cada pieza en la compra (todo en una transacción).
--- ==============================================================================
-
--- Validación de cédula/RUC ecuatoriano (Módulo 10), igual que en el navegador
 create or replace function public._cedula_valida(p text)
 returns boolean language plpgsql immutable set search_path = '' as $$
 declare
@@ -39,7 +27,6 @@ returns jsonb language sql stable set search_path = '' as $$
    where u.cedula_ruc = p_cedula;
 $$;
 
--- Crea o actualiza la dirección predeterminada y devuelve su id
 create or replace function public._guardar_direccion(p_cedula text, p_calle text, p_ciudad text)
 returns integer language plpgsql set search_path = '' as $$
 declare v_id integer;
@@ -57,7 +44,6 @@ begin
   return v_id;
 end $$;
 
--- Detalle de la orden para la interfaz, con el estado de tracking actualizado desde las columnas
 create or replace function public._orden_json(o public.ordenes_compra)
 returns jsonb language sql stable set search_path = '' as $$
   select o.detalle || jsonb_build_object(
@@ -65,8 +51,6 @@ returns jsonb language sql stable set search_path = '' as $$
     'status', o.estado,
     'fecha_creacion', o.fecha_creacion);
 $$;
-
--- ------------------------------------------------------------------ Cuentas
 
 create or replace function public.registrar_usuario(
   p_cedula text, p_nombre text, p_email text, p_password text,
@@ -101,11 +85,6 @@ begin
   return public._usuario_json(u.cedula_ruc);
 end $$;
 
-/*
-  Actualiza los datos del perfil. Para cambiar el correo (p_email distinto al
-  actual) se exige la contraseña actual (p_password) y que el nuevo correo no
-  esté registrado por otra cuenta.
-*/
 drop function if exists public.actualizar_perfil(uuid, text, text, text, text);
 create or replace function public.actualizar_perfil(
   p_token uuid, p_nombre text, p_telefono text, p_ciudad text, p_direccion text,
@@ -137,7 +116,6 @@ begin
   return public._usuario_json(u.cedula_ruc);
 end $$;
 
--- Cambia la contraseña con la sesión iniciada; exige la contraseña actual
 create or replace function public.cambiar_password(p_token uuid, p_actual text, p_nueva text)
 returns boolean language plpgsql security definer set search_path = '' as $$
 declare u public.usuarios;
@@ -155,10 +133,6 @@ begin
   return true;
 end $$;
 
-/*
-  "Olvidé mi contraseña" sin servidor de correo (proyecto académico): se verifica
-  la identidad con el correo y la cédula de la cuenta. Cierra las sesiones abiertas.
-*/
 create or replace function public.restablecer_password(p_email text, p_cedula text, p_nueva text)
 returns boolean language plpgsql security definer set search_path = '' as $$
 declare u public.usuarios;
@@ -174,14 +148,6 @@ begin
   return true;
 end $$;
 
--- ------------------------------------------------------------- Inventario
-
-/*
-  Repone (o descuenta, con cantidad negativa) el stock de un producto en un
-  grado. Solo para el administrador: se ejecuta desde el SQL Editor de
-  Supabase y no está disponible para los visitantes de la web.
-    select public.reponer_stock('pikachu-crown-zenith', 'psa10', 5);
-*/
 create or replace function public.reponer_stock(p_sku text, p_grado text, p_cantidad integer)
 returns integer language plpgsql security definer set search_path = '' as $$
 declare v_stock integer;
@@ -196,15 +162,6 @@ begin
   return v_stock;
 end $$;
 
--- ------------------------------------------------------------------ Compras
-
-/*
-  p_orden:   detalle de la orden (orderId, trackingNumber, totales, metodo_entrega, ...)
-  p_items:   [{ sku, grado, cantidad, precio, nombre, imagen }]
-  p_tarjeta: { marca, ultimos4, titular, mes, anio } o null si paga en efectivo
-  Descuenta el stock y valida que el precio coincida con la bóveda. Si algo
-  falla, la transacción completa se revierte y no se crea la orden.
-*/
 create or replace function public.guardar_orden(p_token uuid, p_orden jsonb, p_items jsonb, p_tarjeta jsonb default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -245,7 +202,6 @@ begin
   for v_item in select * from jsonb_array_elements(p_items) loop
     v_cant := (v_item->>'cantidad')::int;
 
-    -- Solo se venden productos del inventario que estén activos
     if not exists (select 1 from public.productos
                     where sku = v_item->>'sku' and activo and origen = 'BOVEDA') then
       raise exception 'PRODUCTO_NO_DISPONIBLE:%', v_item->>'nombre';
@@ -259,7 +215,6 @@ begin
     if not found then
       raise exception 'GRADO_NO_DISPONIBLE:%', v_item->>'nombre';
     end if;
-    -- El precio lo define la base de datos, no el navegador
     if abs(v_precio - (v_item->>'precio')::numeric) > 0.009 then
       raise exception 'PRECIO_CAMBIO:%', v_item->>'nombre';
     end if;
@@ -294,9 +249,6 @@ begin
             from public.ordenes_compra o where o.usuario_cedula = v_cedula);
 end $$;
 
--- ------------------------------------------------------------------ Tracking
-
--- Tracking público: solo devuelve la orden si la cédula coincide con el titular
 create or replace function public.rastrear_orden(p_codigo text, p_cedula text)
 returns jsonb language sql security definer set search_path = '' as $$
   select public._orden_json(o) from public.ordenes_compra o
@@ -306,11 +258,6 @@ returns jsonb language sql security definer set search_path = '' as $$
    limit 1;
 $$;
 
-/*
-  Guarda el avance simulado del seguimiento (lo calcula el navegador según el
-  tiempo desde la compra). Nunca retrocede ni modifica un pedido cancelado;
-  la cancelación solo se hace con cancelar_orden.
-*/
 create or replace function public.actualizar_estado_orden(p_codigo text, p_cedula text, p_orden jsonb)
 returns boolean language plpgsql security definer set search_path = '' as $$
 declare
@@ -336,7 +283,6 @@ begin
   return true;
 end $$;
 
--- Cancela un pedido propio que sigue en preparación y devuelve el stock al inventario
 create or replace function public.cancelar_orden(p_token uuid, p_codigo text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -350,7 +296,6 @@ begin
    where numero_orden = p_codigo and usuario_cedula = v_cedula
    for update;
   if o.numero_orden is null then raise exception 'ORDEN_NO_ENCONTRADA'; end if;
-  -- Solo mientras está en preparación (los 2 primeros minutos de la simulación)
   if o.paso_tracking <> 1 or now() - o.fecha_creacion > interval '2 minutes' then
     raise exception 'ORDEN_NO_CANCELABLE';
   end if;
@@ -371,8 +316,6 @@ begin
 
   return jsonb_build_object('numero_orden', o.numero_orden, 'estado', 'Cancelado');
 end $$;
-
--- ------------------------------------------------------------------ Permisos
 
 revoke all on function public._cedula_valida(text) from public, anon, authenticated;
 revoke all on function public.reponer_stock(text, text, integer) from public, anon, authenticated;

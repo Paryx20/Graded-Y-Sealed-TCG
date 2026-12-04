@@ -1,30 +1,3 @@
-/**
- * ==============================================================================
- * EMPIRICAL CHALLENGER TEST SUITE: MILESTONE 2 (R1–R6, FOCUSING ON R3, R4, R5, R6)
- * File: tests/test_challenger_m2_empirical_v4.test.mjs
- * 
- * Challenger Mission:
- * Adversarial test harnesses, stress tests, and boundary checks to verify:
- *   1. R3: Authentic PSA Slab redesign (acrylic frame with 4 corner notches
- *          .psa-notch-tl/tr/bl/br, molded logo .psa-molded-logo, white paper label
- *          with characteristic red border, barcode, cert number,
- *          PROFESSIONAL SPORTS AUTHENTICATOR, exact <span>PSA</span> token,
- *          GEM MT 10 grade, and removal of overlay sticker).
- *   2. R4: Multi-criteria category search & vault fallback (searching card names
- *          like "charizard" or "greninja" never blocks results even when category
- *          filter is active; case-insensitivity, whitespace, fuzzing).
- *   3. R5: Modernized category drawer microinteractions (.drawer-cat-btn, 1px borders,
- *          subtle gradients, distinct colored badges across all 6 category links).
- *   4. R6: Supabase architecture and normal market catalog:
- *          - PostgreSQL DDL syntax in base-datos/supabase/schema.sql (12 tables, composite PK,
- *            foreign keys, indexes, RLS policies).
- *          - Hybrid failover in js/db/db-client.js with simulated offline/unconfigured.
- *          - Mathematical price invariants for all 10 cards: price >= 5.00 && price <= 80.00
- *            across ALL grades (Raw, PSA 8, PSA 9, PSA 10).
- *          - PLAN_DE_TRABAJO.md FASE 8 [X] on header and all 5 checklist items.
- * ==============================================================================
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -36,7 +9,6 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 
-// Helper to create mock DOM elements
 function createMockElement(id = '', tag = 'div') {
   return {
     id,
@@ -76,7 +48,6 @@ function createMockElement(id = '', tag = 'div') {
   };
 }
 
-// Sandbox builder loading core application modules
 function createTestRuntime() {
   const elements = new Map();
 
@@ -165,10 +136,6 @@ function createTestRuntime() {
   return { context, sandbox, elements };
 }
 
-// ==============================================================================
-// CHALLENGE 1: R3 AUTHENTIC PSA SLAB REDESIGN EMPIRICAL VERIFICATION
-// ==============================================================================
-
 test('R3 Challenger [1.1]: PSA slab markup renders all structural components across ALL 10 catalog cards', () => {
   const { sandbox } = createTestRuntime();
   const { PDPView, POKEMON_CARDS_CATALOG_10 } = sandbox;
@@ -178,35 +145,28 @@ test('R3 Challenger [1.1]: PSA slab markup renders all structural components acr
   for (const card of POKEMON_CARDS_CATALOG_10) {
     const slabHtml = PDPView.renderInspectorStage(card, 'psa10', 'slab');
 
-    // 1. Acrylic frame & inner well
     assert.ok(slabHtml.includes('psa-acrylic-slab'), `${card.id}: Must have .psa-acrylic-slab`);
     assert.ok(slabHtml.includes('psa-inner-well'), `${card.id}: Must have .psa-inner-well`);
 
-    // 2. 4 Structural corner notches
     assert.ok(slabHtml.includes('psa-notch-tl'), `${card.id}: Must have top-left notch .psa-notch-tl`);
     assert.ok(slabHtml.includes('psa-notch-tr'), `${card.id}: Must have top-right notch .psa-notch-tr`);
     assert.ok(slabHtml.includes('psa-notch-bl'), `${card.id}: Must have bottom-left notch .psa-notch-bl`);
     assert.ok(slabHtml.includes('psa-notch-br'), `${card.id}: Must have bottom-right notch .psa-notch-br`);
 
-    // 3. Molded acrylic PSA logo
     assert.ok(slabHtml.includes('psa-molded-logo'), `${card.id}: Must have .psa-molded-logo`);
     assert.ok(slabHtml.includes('>PSA<'), `${card.id}: Molded logo must contain PSA text`);
 
-    // 4. White paper label & red border frame
     assert.ok(slabHtml.includes('psa-official-label'), `${card.id}: Must have .psa-official-label`);
     assert.ok(slabHtml.includes('psa-flip-label'), `${card.id}: Must have .psa-flip-label`);
 
-    // 5. Official typography header & exact <span>PSA</span>
     assert.ok(slabHtml.includes('PROFESSIONAL SPORTS AUTHENTICATOR'), `${card.id}: Must have official header`);
     assert.ok(slabHtml.includes('<span>PSA</span>'), `${card.id}: Must have exact <span>PSA</span> without inner attributes`);
 
-    // 6. Barcode, Cert Code, Grade
     assert.ok(slabHtml.includes('psa-barcode'), `${card.id}: Must have .psa-barcode`);
     assert.ok(slabHtml.includes('#' + card.certNumber), `${card.id}: Must display cert number #${card.certNumber}`);
     assert.ok(slabHtml.includes('GRADO'), `${card.id}: Must display GRADO label`);
     assert.ok(slabHtml.includes('GEM MT 10'), `${card.id}: Must display GEM MT 10 grade label for psa10`);
 
-    // 7. Strictly eliminate artificial overlays & centering grids
     assert.ok(!slabHtml.includes('centering-grid-overlay'), `${card.id}: Centering grid overlay must be absent`);
     assert.ok(!slabHtml.includes('PSA HOLOGRAM SEAL'), `${card.id}: Overlay sticker plastered on art must be removed`);
     assert.ok(!slabHtml.includes('50.0%'), `${card.id}: No coordinate percentage text on slab`);
@@ -220,7 +180,6 @@ test('R3 Challenger [1.2]: Boundary test - card with missing metadata renders sa
   const sparseCard = {
     id: 'sparse-test-card',
     nombre: 'Charizard Test',
-    // set, rareza, numeroCarta omitted
     categoria: 'psa',
     imagenLocal: 'img/charizard-base.png',
     imagenFallbackUrl: 'https://images.pokemontcg.io/base1/4_hires.png',
@@ -240,35 +199,26 @@ test('R3 Challenger [1.2]: Boundary test - card with missing metadata renders sa
 test('R3 Challenger [1.3]: CSS inspection verifies authentic physical PSA slab styling', () => {
   const css = fs.readFileSync(path.join(ROOT_DIR, 'css/styles.css'), 'utf8');
 
-  // Verify acrylic frame styling
   assert.ok(css.includes('.psa-acrylic-slab'), 'CSS must define .psa-acrylic-slab');
   assert.ok(css.includes('backdrop-filter: blur(10px)'), 'Acrylic must use backdrop blur');
   assert.ok(css.includes('border: 3px solid rgba(255, 255, 255, 0.7)'), 'Acrylic must have beveled border');
 
-  // Verify white paper label with red frame
   assert.ok(css.includes('.psa-flip-label'), 'CSS must define .psa-flip-label');
   assert.ok(css.includes('border: 2.5px solid #D8232A'), 'Label must have authentic PSA red border');
   assert.ok(css.includes('background: #FFFFFF'), 'Label must have white paper background');
 
-  // Verify 4 corner notches
   assert.ok(css.includes('.psa-notch'), 'CSS must define .psa-notch');
   assert.ok(css.includes('.psa-notch-tl'), 'CSS must define .psa-notch-tl');
   assert.ok(css.includes('.psa-notch-tr'), 'CSS must define .psa-notch-tr');
   assert.ok(css.includes('.psa-notch-bl'), 'CSS must define .psa-notch-bl');
   assert.ok(css.includes('.psa-notch-br'), 'CSS must define .psa-notch-br');
 
-  // Verify molded logo styling
   assert.ok(css.includes('.psa-molded-logo'), 'CSS must define .psa-molded-logo');
   assert.ok(css.includes('text-shadow: 1px 1px 1px rgba(255, 255, 255, 0.8)'), 'Molded logo must have 3D embossed text-shadow');
 
-  // Verify barcode styling
   assert.ok(css.includes('.psa-barcode'), 'CSS must define .psa-barcode');
   assert.ok(css.includes('repeating-linear-gradient'), 'Barcode must use repeating linear gradient');
 });
-
-// ==============================================================================
-// CHALLENGE 2: R4 MULTI-CRITERIA CATEGORY SEARCH & VAULT FALLBACK FUZZING
-// ==============================================================================
 
 test('R4 Challenger [2.1]: matchesCategory handles single cards and sealed products with semantic compatibility', () => {
   const { sandbox } = createTestRuntime();
@@ -278,22 +228,20 @@ test('R4 Challenger [2.1]: matchesCategory handles single cards and sealed produ
   const eevee = Store.getProduct('eevee-twilight');
   const boosterBox = Store.getProduct('booster-team-rocket');
 
-  // Valid cards
   assert.equal(CatalogView.matchesCategory(pikachu, 'all'), true);
   assert.equal(CatalogView.matchesCategory(pikachu, 'psa'), true);
-  assert.equal(CatalogView.matchesCategory(pikachu, 'raw'), true); // Has precios.raw
+  assert.equal(CatalogView.matchesCategory(pikachu, 'raw'), true);
   assert.equal(CatalogView.matchesCategory(pikachu, 'sealed'), false);
 
   assert.equal(CatalogView.matchesCategory(eevee, 'all'), true);
   assert.equal(CatalogView.matchesCategory(eevee, 'raw'), true);
-  assert.equal(CatalogView.matchesCategory(eevee, 'psa'), true); // Has precios.psa10
+  assert.equal(CatalogView.matchesCategory(eevee, 'psa'), true);
   assert.equal(CatalogView.matchesCategory(eevee, 'sealed'), false);
 
   assert.equal(CatalogView.matchesCategory(boosterBox, 'all'), true);
   assert.equal(CatalogView.matchesCategory(boosterBox, 'sealed'), true);
-  assert.equal(CatalogView.matchesCategory(boosterBox, 'raw'), false); // Raw cleanly excludes sealed
+  assert.equal(CatalogView.matchesCategory(boosterBox, 'raw'), false);
 
-  // Boundary inputs: null, undefined, empty object
   assert.equal(CatalogView.matchesCategory(null, 'all'), false);
   assert.equal(CatalogView.matchesCategory(undefined, 'psa'), false);
   assert.equal(CatalogView.matchesCategory({}, 'raw'), false);
@@ -304,7 +252,6 @@ test('R4 Challenger [2.1b]: Empirical Forensic Audit: Category bleed on boosterB
   const { CatalogView, Store } = sandbox;
 
   const boosterBox = Store.getProduct('booster-team-rocket');
-  // Las cajas selladas tienen precios psa heredados, pero no deben aparecer en Slabs PSA
   const matchesPsa = CatalogView.matchesCategory(boosterBox, 'psa');
   assert.equal(matchesPsa, false, 'booster-team-rocket must not leak into the PSA category');
 });
@@ -315,8 +262,6 @@ test('R4 Challenger [2.2]: Fuzzing queries across categories - vault fallback ac
 
   const cardQueries = ['greninja', 'pikachu', 'eevee', 'gengar', 'mimikyu', 'mewtwo', 'lucario', 'raichu', 'blastoise'];
 
-  // Under 'sealed' category where NONE of these individual cards are tagged sealed,
-  // searching for each card name MUST activate vault fallback and return results.
   for (const query of cardQueries) {
     Store.data.catalogFilters.category = 'sealed';
     Store.data.catalogFilters.searchQuery = query;
@@ -391,7 +336,6 @@ test('R4 Challenger [2.5]: Multi-criteria price range filter combined with text 
   const { sandbox } = createTestRuntime();
   const { CatalogView, Store } = sandbox;
 
-  // Search "charizard" with minPrice $3 and maxPrice $6 (Charizard ex raw real TCGplayer: $4.60)
   Store.data.catalogFilters.category = 'all';
   Store.data.catalogFilters.condition = 'raw';
   Store.data.catalogFilters.searchQuery = 'charizard';
@@ -404,7 +348,6 @@ test('R4 Challenger [2.5]: Multi-criteria price range filter combined with text 
     assert.ok(c.precios.raw >= 3 && c.precios.raw <= 6, `Price $${c.precios.raw} must be within $3-$6`);
   });
 
-  // Now set price range too high for Charizard raw ($50 - $100)
   Store.data.catalogFilters.minPrice = '50';
   Store.data.catalogFilters.maxPrice = '100';
   const emptyResults = CatalogView.getFilteredProducts();
@@ -415,46 +358,35 @@ test('R4 Challenger [2.6]: Router hash navigation synchronizes search query and 
   const { sandbox } = createTestRuntime();
   const { app, Store } = sandbox;
 
-  // 1. Route #catalog?q=greninja sets searchQuery and normalizes category
   sandbox.location.hash = '#catalog?q=greninja';
   app.handleRoute();
   assert.equal(Store.data.catalogFilters.searchQuery, 'greninja');
   assert.equal(Store.data.catalogFilters.category, 'all');
 
-  // 2. Route #catalog?cat=psa&q=charizard updates category and query simultaneously
   sandbox.location.hash = '#catalog?cat=psa&q=charizard';
   app.handleRoute();
   assert.equal(Store.data.catalogFilters.category, 'psa');
   assert.equal(Store.data.catalogFilters.searchQuery, 'charizard');
 
-  // 3. Category switch preserves active search query for multi-criteria search
   sandbox.location.hash = '#catalog?cat=raw';
   app.handleRoute();
   assert.equal(Store.data.catalogFilters.category, 'raw');
   assert.equal(Store.data.catalogFilters.searchQuery, 'charizard');
 
-  // 4. Explicit empty query clears search query
   sandbox.location.hash = '#catalog?q=';
   app.handleRoute();
   assert.equal(Store.data.catalogFilters.searchQuery, '');
 });
 
-// ==============================================================================
-// CHALLENGE 3: R5 MODERNIZED CATEGORY DRAWER MICROINTERACTIONS EMPIRICAL VERIFICATION
-// ==============================================================================
-
 test('R5 Challenger [3.1]: Drawer markup in index.html contains exactly 6 category buttons with badges and microinteractions', () => {
   const html = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
 
-  // Verify drawer dialog container
   assert.ok(html.includes('id="categories-drawer"'), 'Must have #categories-drawer');
   assert.ok(html.includes('Categorías de Bóveda'), 'Must have drawer title');
 
-  // Extract all drawer buttons
   const btnMatches = html.match(/class="[^"]*drawer-cat-btn[^"]*"/g) || [];
   assert.equal(btnMatches.length, 6, `Drawer must have exactly 6 .drawer-cat-btn elements (found ${btnMatches.length})`);
 
-  // Verify all 6 specific navigation links exist
   const expectedLinks = [
     { href: '#catalog', text: '1. Ver Todo el Catálogo', badge: 'Todos', badgeColor: 'bg-white/10' },
     { href: '#catalog?cat=psa', text: '2. Slabs Certificados PSA', badge: 'Grado 8-10', badgeColor: 'bg-amber-500/15' },
@@ -471,7 +403,6 @@ test('R5 Challenger [3.1]: Drawer markup in index.html contains exactly 6 catego
     assert.ok(html.includes(item.badgeColor), `Drawer badge for ${item.badge} must have color style ${item.badgeColor}`);
   }
 
-  // Verify each button has 1px border, gradient, and hover microinteraction classes
   for (const btnClass of btnMatches) {
     assert.ok(btnClass.includes('border'), 'Each button must have 1px border class');
     assert.ok(btnClass.includes('bg-gradient-to-r'), 'Each button must have subtle gradient class');
@@ -489,14 +420,9 @@ test('R5 Challenger [3.2]: CSS rules in css/styles.css define .drawer-cat-btn mi
   assert.ok(css.includes('rgba(217, 119, 6, 0.15)'), 'Hover must add subtle amber glow shadow');
 });
 
-// ==============================================================================
-// CHALLENGE 4: R6 SUPABASE ARCHITECTURE & NORMAL MARKET CATALOG EMPIRICAL VERIFICATION
-// ==============================================================================
-
 test('R6 Challenger [4.1]: PostgreSQL DDL in base-datos/supabase/schema.sql defines all 12 entities, composite PK, FKs, indexes, and RLS', () => {
   const sql = fs.readFileSync(path.join(ROOT_DIR, 'base-datos/supabase/schema.sql'), 'utf8');
 
-  // 1. Verify all 12 entities
   const tables = [
     'usuarios',
     'direcciones_envio',
@@ -516,20 +442,17 @@ test('R6 Challenger [4.1]: PostgreSQL DDL in base-datos/supabase/schema.sql defi
     assert.ok(sql.includes(`CREATE TABLE IF NOT EXISTS ${t}`), `Table ${t} missing from schema.sql`);
   });
 
-  // 2. Composite Primary Key on items_orden
   assert.ok(
     sql.includes('PRIMARY KEY (numero_orden, sku, grado)'),
     'items_orden must have composite primary key (numero_orden, sku, grado)'
   );
 
-  // 3. Foreign key constraints
   assert.ok(sql.includes('REFERENCES usuarios(cedula_ruc)'), 'Must reference usuarios(cedula_ruc)');
   assert.ok(sql.includes('REFERENCES categorias_producto(slug_categoria)'), 'Must reference categorias_producto');
   assert.ok(sql.includes('REFERENCES sets_expansiones(codigo_set)'), 'Must reference sets_expansiones');
   assert.ok(sql.includes('REFERENCES productos(sku)'), 'Must reference productos(sku)');
   assert.ok(sql.includes('REFERENCES ordenes_compra(numero_orden)'), 'Must reference ordenes_compra(numero_orden)');
 
-  // 4. B-Tree Indexes
   const expectedIndexes = [
     'idx_direcciones_usuario',
     'idx_productos_categoria',
@@ -547,12 +470,10 @@ test('R6 Challenger [4.1]: PostgreSQL DDL in base-datos/supabase/schema.sql defi
     assert.ok(sql.includes(idx), `Index ${idx} must be defined in schema.sql`);
   });
 
-  // 5. Row Level Security on ALL 12 tables
   tables.forEach(t => {
     assert.ok(sql.includes(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;`), `RLS must be enabled on table ${t}`);
   });
 
-  // 6. RLS Policies
   assert.ok(sql.includes('CREATE POLICY "Public Read Categorias"'), 'Public read policy for categorias');
   assert.ok(sql.includes('CREATE POLICY "Public Read Productos"'), 'Public read policy for productos');
   assert.ok(sql.includes('CREATE POLICY "Public Read Certificaciones PSA"'), 'Public read policy for certificaciones');
@@ -561,7 +482,6 @@ test('R6 Challenger [4.1]: PostgreSQL DDL in base-datos/supabase/schema.sql defi
   assert.ok(sql.includes('CREATE POLICY "Public Read Items Orden"'), 'Public read policy for items orden');
   assert.ok(sql.includes('CREATE POLICY "Public Insert Items Orden"'), 'Public insert policy for items orden');
 
-  // 7. Balanced parentheses & basic syntax check
   let openParen = 0;
   for (const char of sql) {
     if (char === '(') openParen++;
@@ -578,14 +498,11 @@ test('R6 Challenger [4.2]: Hybrid failover in js/db/db-client.js handles unconfi
   assert.ok(GradedSealedDB, 'GradedSealedDB instance must be exported');
   assert.ok(typeof procesarOrdenTransaccional === 'function', 'procesarOrdenTransaccional must be exported');
 
-  // Test Case 4.2.1: In default test environment without SUPABASE_URL configured,
-  // database must be active on fallback (dexie or localstorage) without crashing.
   assert.ok(
     GradedSealedDB.activeBackend === 'localstorage' || GradedSealedDB.activeBackend === 'dexie',
     `Active backend in unconfigured environment must be localstorage or dexie (got: ${GradedSealedDB.activeBackend})`
   );
 
-  // Test Case 4.2.2: Execute transactional order in offline/unconfigured environment
   const testOrderPayload = {
     usuario: {
       cedula_ruc: '1710034065',
@@ -619,8 +536,6 @@ test('R6 Challenger [4.2]: Hybrid failover in js/db/db-client.js handles unconfi
   assert.equal(result.success, true, 'Transaction must succeed on local fallback');
   assert.equal(result.orderId, 'GS-TEST-EMPIRICAL-001');
 
-  // Test Case 4.2.3: Configured Supabase with simulated network error
-  // Inject mock failing supabase client
   const originalSupabase = GradedSealedDB.supabaseClient;
   GradedSealedDB.supabaseClient = {
     from: () => ({
@@ -636,11 +551,9 @@ test('R6 Challenger [4.2]: Hybrid failover in js/db/db-client.js handles unconfi
     items: [{ sku: 'PKM-PF-CHAR-054', grado: 'RAW', cantidad: 1, precio_unitario: 10, subtotal: 10 }]
   };
 
-  // Must NOT throw when Supabase network fails — local transaction must complete cleanly
   const failoverResult = await procesarOrdenTransaccional(failoverPayload);
   assert.equal(failoverResult.success, true, 'Transaction must complete successfully even when Supabase throws network error');
 
-  // Restore client
   GradedSealedDB.supabaseClient = originalSupabase;
 });
 
@@ -662,17 +575,14 @@ test('R6 Challenger [4.3]: Mathematical verification of price invariants for all
     for (const grade of requiredGrades) {
       const price = card.precios[grade];
 
-      // Type checks
       assert.equal(typeof price, 'number', `${card.id} [${grade}] price must be a number`);
       assert.ok(Number.isFinite(price), `${card.id} [${grade}] price must be finite`);
       assert.ok(!Number.isNaN(price), `${card.id} [${grade}] price must not be NaN`);
 
-      // Precio real de mercado (TCGplayer): positivo y con 2 decimales como máximo
       assert.ok(price > 0, `PRICE INVARIANT VIOLATION: Card ${card.id} grade ${grade} price ($${price}) must be > 0`);
       assert.equal(Math.round(price * 100) / 100, price, `${card.id} [${grade}] price must have at most 2 decimals`);
     }
 
-    // Monotonic grading hierarchy check: raw <= psa8 <= psa9 <= psa10
     assert.ok(
       card.precios.raw <= card.precios.psa8,
       `Monotonic violation for ${card.id}: raw ($${card.precios.raw}) > psa8 ($${card.precios.psa8})`
@@ -691,7 +601,6 @@ test('R6 Challenger [4.3]: Mathematical verification of price invariants for all
 test('R6 Challenger [4.4]: DB client seed data contains 10 Pokémon cards and 40 certifications strictly within $5.00 to $80.00', () => {
   const dbClientCode = fs.readFileSync(path.join(ROOT_DIR, 'js/db/db-client.js'), 'utf8');
 
-  // Verify the 10 real-market SKUs exist in db-client.js
   const expectedSkus = [
     'PKM-CZ-PIKA-160',
     'PKM-PF-CHAR-054',
@@ -709,7 +618,6 @@ test('R6 Challenger [4.4]: DB client seed data contains 10 Pokémon cards and 40
     assert.ok(dbClientCode.includes(sku), `db-client.js must include SKU ${sku}`);
   }
 
-  // Regex extract all 40 certification records for these 10 SKUs
   const certRegex = /numero_certificacion:\s*'([^']+)',\s*producto_sku:\s*'([^']+)',\s*grado:\s*'([^']+)',.*?precio:\s*([0-9.]+)/g;
   let match;
   let normalCertCount = 0;
@@ -735,7 +643,6 @@ test('R6 Challenger [4.4]: DB client seed data contains 10 Pokémon cards and 40
 test('R6 Challenger [4.5]: PLAN_DE_TRABAJO.md marks FASE 8 with [X] on the header and all 5 checklist items', () => {
   const plan = fs.readFileSync(path.join(ROOT_DIR, 'docs/PLAN_DE_TRABAJO.md'), 'utf8');
 
-  // Verify header line
   assert.ok(
     plan.includes('### [X] FASE 8: Migración a Supabase (PostgreSQL en la Nube) y Backend Real'),
     'PLAN_DE_TRABAJO.md line 94 header must be marked with [X]'
@@ -745,7 +652,6 @@ test('R6 Challenger [4.5]: PLAN_DE_TRABAJO.md marks FASE 8 with [X] on the heade
     'FASE 8 must not be unmarked'
   );
 
-  // Verify all 5 checklist items
   const expectedChecklistItems = [
     '- [X] Extraer el modelo de datos a un archivo `js/db/schema.sql` compatible con PostgreSQL.',
     '- [X] Importar el cliente de Supabase por CDN en `index.html`.',

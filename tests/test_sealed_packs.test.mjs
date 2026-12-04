@@ -1,8 +1,3 @@
-/**
- * Sobres individuales: fotos de producto generadas con IA en assets/img/packs/
- * (WebP 800x1200) con un placeholder SVG como respaldo si falla la carga.
- */
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -59,7 +54,6 @@ test('Cada sobre tiene su foto WebP ligera en disco', () => {
   }
 });
 
-// Booster Box con fotos de producto
 const BOX_DIRS = {
   'booster-box-fossil-1999': 'booster-box-fossil-1999',
   'booster-box-base-1999': 'booster-box-base-1999',
