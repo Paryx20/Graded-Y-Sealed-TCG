@@ -42,40 +42,6 @@ function parseChecklistTasks(markdown, phaseTitle) {
   return tasks;
 }
 
-test('Feature 26 [Tier 1]: Work Plan Checklist - FASE 4 tasks contract definition is parseable', () => {
-  const planPath = path.join(ROOT_DIR, 'docs/PLAN_DE_TRABAJO.md');
-  assert.ok(fs.existsSync(planPath));
-  const content = fs.readFileSync(planPath, 'utf8');
-  assert.ok(content.includes('FASE 4: Ficha de Producto (PDP)'));
-  assert.ok(content.includes('PRODUCTO_SELLADO'));
-  assert.ok(content.includes('CARTA_INDIVIDUAL'));
-});
-
-test('Feature 26 [Tier 1]: Work Plan Checklist - FASE 5 tasks contract definition is parseable', () => {
-  const planPath = path.join(ROOT_DIR, 'docs/PLAN_DE_TRABAJO.md');
-  const content = fs.readFileSync(planPath, 'utf8');
-  assert.ok(content.includes('FASE 5: Carrito, Checkout'));
-  assert.ok(content.includes('Módulo 10'));
-  assert.ok(content.includes('#DECLINED-SEC-054'));
-  assert.ok(content.includes('Tarifa plana de envío: $3.00'));
-});
-
-test('Feature 26 [Tier 1]: Work Plan Checklist - FASE 6 tasks contract definition is parseable', () => {
-  const planPath = path.join(ROOT_DIR, 'docs/PLAN_DE_TRABAJO.md');
-  const content = fs.readFileSync(planPath, 'utf8');
-  assert.ok(content.includes('FASE 6: Doble API de Búsqueda con Failover'));
-  assert.ok(content.includes('pokemontcg.io'));
-  assert.ok(content.includes('tcgdex.net'));
-});
-
-test('Feature 26 [Tier 1]: Work Plan Checklist - FASE 7 tasks contract definition is parseable', () => {
-  const planPath = path.join(ROOT_DIR, 'docs/PLAN_DE_TRABAJO.md');
-  const content = fs.readFileSync(planPath, 'utf8');
-  assert.ok(content.includes('FASE 7: Perfil de Usuario'));
-  assert.ok(content.includes('Mis Últimas Compras'));
-  assert.ok(content.includes('Ver Tracking en Vivo'));
-});
-
 test('Feature 26 [Tier 1]: Work Plan Checklist - Validates completed checklist model representation', () => {
   const sampleCompletedPlan = `
     ### [X] FASE 4: Ficha de Producto

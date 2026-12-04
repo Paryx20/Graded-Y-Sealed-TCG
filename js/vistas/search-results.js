@@ -5,6 +5,8 @@ const SearchResultsView = {
   estado: 'inicial',
   isLoading: false,
   results: [],
+  expansion: '',
+  expansiones: [],
   cartaAbierta: null,
   aperturas: 0,
   precioCargando: false,
@@ -50,6 +52,10 @@ const SearchResultsView = {
     this._raiz = typeof montar === 'function' && typeof ExplorarCartas === 'function'
       ? montar(ExplorarCartas, 'raiz-busqueda')
       : null;
+  },
+
+  expansionElegida() {
+    return this.expansiones.find(expansion => expansion.id === this.expansion) || null;
   },
 
   cartaSeleccionada() {

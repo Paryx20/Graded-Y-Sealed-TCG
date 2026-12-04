@@ -112,9 +112,25 @@ const CatalogView = {
       list.sort((a, b) => priceOf(b) - priceOf(a));
     } else if (f.sortBy === 'name-asc') {
       list.sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '', 'es'));
+    } else if (!this.isVaultFallback && (f.category === 'psa' || f.category === 'raw')) {
+      list = this.ordenMezclado(list, f.category);
     }
 
     return list;
+  },
+
+  numeroDeMezcla(texto) {
+    let numero = 2166136261;
+    for (const letra of texto) {
+      numero ^= letra.charCodeAt(0);
+      numero = Math.imul(numero, 16777619) >>> 0;
+    }
+    return numero;
+  },
+
+  ordenMezclado(lista, semilla) {
+    const posicion = new Map(lista.map(card => [card.id, this.numeroDeMezcla(`${semilla}:${card.id}`)]));
+    return [...lista].sort((a, b) => posicion.get(a.id) - posicion.get(b.id));
   },
 
   getExpansion(slug) {

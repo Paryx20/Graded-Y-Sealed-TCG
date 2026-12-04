@@ -65,23 +65,28 @@ El servidor Express también es MVC: la **ruta** recibe la petición, el **contr
 ## 6. React
 
 React se usa en dos páginas: el **panel de inventario** (`pages/admin.html`) y **Explorar cartas**
-(`pages/busqueda.html`). Se carga por CDN (React 18 y ReactDOM) junto con `htm`, que permite escribir los
-componentes con una plantilla parecida a JSX sin compilar nada:
+(`pages/busqueda.html`). React 18 y ReactDOM se cargan por CDN. Los componentes se escriben en archivos **`.jsx`**
+con JSX:
 
-```js
-const EstadoVacio = ({ consulta }) => html`
+```jsx
+const EstadoVacio = ({ consulta }) => (
   <div id="search-zero-state">
-    <h2>No encontramos resultados para "${consulta}"</h2>
-  </div>`;
+    <h2>No encontramos resultados para "{consulta}"</h2>
+  </div>
+);
 ```
 
-- `js/vistas/react/base-react.js`: `html` (plantillas), `Icono` (iconos Lucide como SVG), `usarVista` (vuelve a
-  dibujar el componente cuando cambia el estado) y `montar` (crea la raíz de React).
-- `js/vistas/react/panel-inventario.js`: `PanelInventario` → `CabeceraAdmin`, `FormularioAcceso`, `Inventario`,
+El navegador no entiende JSX, así que `npm run compilar-react` (esbuild) convierte cada `.jsx` en un `.js` en la misma
+carpeta (`<div>` pasa a ser `React.createElement('div', …)`). Las páginas cargan ese `.js`. Si se cambia un `.jsx`
+hay que volver a compilar; el test `test_react_y_orden` avisa si el `.js` quedó desactualizado.
+
+- `js/vistas/react/base-react.jsx`: `Icono` (iconos Lucide como SVG), `usarVista` (vuelve a dibujar el componente
+  cuando cambia el estado) y `montar` (crea la raíz de React).
+- `js/vistas/react/panel-inventario.jsx`: `PanelInventario` → `CabeceraAdmin`, `FormularioAcceso`, `Inventario`,
   `FiltrosInventario`, `TablaInventario`, `FilaProducto` y `CampoGrado`.
-- `js/vistas/react/explorar-cartas.js`: `ExplorarCartas` → `BuscadorCartas`, `BusquedasRapidas`,
-  `ResultadosBusqueda` (`EsqueletoCarga`, `EstadoVacio`, `EstadoError`, `GrillaResultados`, `TarjetaCarta`) y
-  `DetalleCarta`.
+- `js/vistas/react/explorar-cartas.jsx`: `ExplorarCartas` → `BuscadorCartas` (con `SelectorExpansion`),
+  `BusquedasRapidas`, `ResultadosBusqueda` (`EsqueletoCarga`, `EstadoVacio`, `EstadoError`, `GrillaResultados`,
+  `TarjetaCarta`) y `DetalleCarta`.
 
 El MVC se mantiene con React:
 
@@ -93,6 +98,9 @@ El MVC se mantiene con React:
 Dentro de cada fila del panel, los valores que se están escribiendo (precio y stock) son estado local del
 componente con `React.useState`, y se envían al controlador al pulsar "Guardar cambios".
 
+En Explorar cartas los resultados salen de la expansión más nueva a la más antigua, y el selector "Expansión"
+permite buscar solo dentro de una expansión (`BusquedaControlador.cambiarExpansion()`, `?exp=` en la URL).
+
 ## 7. Dónde buscar cada cosa
 
 | Quiero ver… | Archivo |
@@ -101,6 +109,7 @@ componente con `React.useState`, y se envían al controlador al pulsar "Guardar 
 | La bolsa, la sesión y los filtros | `js/modelos/state.js` (`Store`) |
 | Las validaciones (cédula, tarjeta, teléfono) | `js/modelos/validators.js` |
 | La navegación, la navbar y los diálogos | `js/controladores/app.js` |
+| El orden mezclado de Slabs PSA y Cartas raw | `js/vistas/catalog.js` (`ordenMezclado`) |
 | El visor 3D de la carta | `js/vistas/pdp.js` (`bindCard3DController`) |
 | El pago con tarjeta | `js/controladores/checkout-controlador.js` |
 | La conexión con SQLite | `servidor/base-datos/conexion.js` |

@@ -299,9 +299,9 @@ test('R3 Adversarial [Suite 1.5]: SearchResultsView HTML renderer guarantees one
     { id: 'c-2', nombre: 'Mew', set: '151', rareza: 'Ultra Rare', imagen: 'assets/img/cards/card-back.png', precioEstimado: 45.00, fuente: 'pokemontcg.io' }
   ];
 
-  const componentes = fs.readFileSync(path.join(process.cwd(), 'js/vistas/react/explorar-cartas.js'), 'utf8');
+  const componentes = fs.readFileSync(path.join(process.cwd(), 'js/vistas/react/explorar-cartas.jsx'), 'utf8');
   assert.equal(SearchResultsView.IMAGEN_RESPALDO, 'assets/img/cards/card-back.png', 'La imagen de respaldo es el reverso local');
-  assert.ok(componentes.includes('onError=${evento => usarImagenDeRespaldo(evento)}'), 'Cada carta de la lista usa la imagen de respaldo si falla');
+  assert.ok(componentes.includes('onError={evento => usarImagenDeRespaldo(evento)}'), 'Cada carta de la lista usa la imagen de respaldo si falla');
   assert.ok(/if \(imagen\.dataset\.respaldo\) return;/.test(componentes), 'El respaldo se aplica una sola vez');
   assert.ok(cards.length === 2 && !componentes.includes('charizard-base.png'), 'Must not reference charizard-base.png');
 });

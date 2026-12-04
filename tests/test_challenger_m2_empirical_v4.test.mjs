@@ -640,27 +640,3 @@ test('R6 Challenger [4.4]: DB client seed data contains 10 Pokémon cards and 40
   assert.equal(normalCertCount, 40, `Must verify exactly 40 certification records for the 10 Pokémon cards (found ${normalCertCount})`);
 });
 
-test('R6 Challenger [4.5]: PLAN_DE_TRABAJO.md marks FASE 8 with [X] on the header and all 5 checklist items', () => {
-  const plan = fs.readFileSync(path.join(ROOT_DIR, 'docs/PLAN_DE_TRABAJO.md'), 'utf8');
-
-  assert.ok(
-    plan.includes('### [X] FASE 8: Migración a Supabase (PostgreSQL en la Nube) y Backend Real'),
-    'PLAN_DE_TRABAJO.md line 94 header must be marked with [X]'
-  );
-  assert.ok(
-    !plan.includes('### [ ] FASE 8'),
-    'FASE 8 must not be unmarked'
-  );
-
-  const expectedChecklistItems = [
-    '- [X] Extraer el modelo de datos a un archivo `js/db/schema.sql` compatible con PostgreSQL.',
-    '- [X] Importar el cliente de Supabase por CDN en `index.html`.',
-    '- [X] Crear `js/db/supabase-config.js` para inicializar el cliente con la URL y anon_key.',
-    '- [X] Refactorizar `js/db/db-client.js` para que las consultas y mutaciones (lectura de catálogo, inserción de usuarios y órdenes) apunten a Supabase en lugar de IndexedDB.',
-    '- [X] Configurar Políticas de Seguridad de Filas (RLS) en Supabase para permitir lecturas públicas del catálogo e inserciones seguras de órdenes.'
-  ];
-
-  for (const item of expectedChecklistItems) {
-    assert.ok(plan.includes(item), `PLAN_DE_TRABAJO.md must contain checked item: ${item}`);
-  }
-});

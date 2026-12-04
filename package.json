@@ -8,7 +8,8 @@
     "start": "node servidor/servidor.js",
     "test": "node --test tests/*.test.mjs",
     "crear-admin": "node servidor/base-datos/crear-admin.js",
-    "reiniciar-base": "node servidor/base-datos/reiniciar-base.js"
+    "reiniciar-base": "node servidor/base-datos/reiniciar-base.js",
+    "compilar-react": "esbuild js/vistas/react/*.jsx --outdir=js/vistas/react --jsx-factory=React.createElement --jsx-fragment=React.Fragment --charset=utf8 --jsx-side-effects"
   },
   "engines": {
     "node": ">=22.13.0"
@@ -18,7 +19,7 @@
     "express": "^5.1.0"
   },
   "devDependencies": {
-    "htm": "^3.1.1",
+    "esbuild": "^0.25.12",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   }

@@ -1,6 +1,29 @@
 const BusquedaControlador = {
   enlazar: () => {
+    SearchResultsView.expansion = BusquedaControlador.expansionDeLaUrl();
+    BusquedaControlador.cargarExpansiones();
     if (SearchResultsView.currentQuery) BusquedaControlador.executeSearch(SearchResultsView.currentQuery);
+  },
+
+  expansionDeLaUrl: () => {
+    if (typeof location === 'undefined' || typeof URLSearchParams === 'undefined') return '';
+    return new URLSearchParams(location.search).get('exp') || '';
+  },
+
+  cargarExpansiones: async () => {
+    if (typeof PokemonAPI === 'undefined' || !PokemonAPI.instance || !PokemonAPI.instance.fetchExpansions) return;
+    const { lista } = await PokemonAPI.instance.fetchExpansions();
+    SearchResultsView.expansiones = lista;
+    if (SearchResultsView.expansion && !SearchResultsView.expansionElegida()) SearchResultsView.expansion = '';
+    SearchResultsView.notificar();
+    if (SearchResultsView.expansion) BusquedaControlador.executeSearch(SearchResultsView.currentQuery);
+  },
+
+  cambiarExpansion: (id) => {
+    BusquedaControlador.cancelarEspera();
+    SearchResultsView.expansion = id || '';
+    BusquedaControlador.updateUrl(SearchResultsView.currentQuery);
+    BusquedaControlador.executeSearch(SearchResultsView.currentQuery);
   },
 
   mostrar: (estado) => {
@@ -19,7 +42,7 @@ const BusquedaControlador = {
     const consulta = (valor || '').trim();
     SearchResultsView.textoEscrito = valor || '';
     SearchResultsView.currentQuery = consulta;
-    if (!consulta) {
+    if (!consulta && !SearchResultsView.expansion) {
       BusquedaControlador.mostrar('inicial');
       return;
     }
@@ -50,18 +73,23 @@ const BusquedaControlador = {
 
   updateUrl: (consulta) => {
     if (typeof history === 'undefined' || typeof app === 'undefined') return;
-    try { history.replaceState(null, '', app.url('search-results', consulta ? { q: consulta } : null)); } catch (e) { }
+    const parametros = {};
+    if (consulta) parametros.q = consulta;
+    if (SearchResultsView.expansion) parametros.exp = SearchResultsView.expansion;
+    try { history.replaceState(null, '', app.url('search-results', Object.keys(parametros).length ? parametros : null)); } catch (e) { }
   },
 
   buscarEnApi: async (consulta) => {
-    const todas = typeof PokemonAPI !== 'undefined' && PokemonAPI.searchCards ? await PokemonAPI.searchCards(consulta) : [];
+    const todas = typeof PokemonAPI !== 'undefined' && PokemonAPI.searchCards
+      ? await PokemonAPI.searchCards(consulta, SearchResultsView.expansionElegida() ? { expansion: SearchResultsView.expansionElegida() } : undefined)
+      : [];
     const cartas = (todas || []).filter(carta => carta.fuente === 'pokemontcg.io' || carta.fuente === 'tcgdex.net');
     return { cartas, fallo: (todas || []).length > 0 && cartas.length === 0 };
   },
 
   executeSearch: async (query) => {
     const consulta = (query || '').trim();
-    if (!consulta) {
+    if (!consulta && !SearchResultsView.expansionElegida()) {
       BusquedaControlador.mostrar('inicial');
       return;
     }

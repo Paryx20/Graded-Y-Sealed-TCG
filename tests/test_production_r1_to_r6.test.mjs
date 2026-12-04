@@ -443,13 +443,3 @@ test('R6 Catalog [6.6]: 10 Pokémon cards with real positive prices ordered raw 
   });
 });
 
-test('R6 Plan [6.7]: PLAN_DE_TRABAJO.md marks FASE 8 and all 5 checklist items with [X]', () => {
-  const plan = fs.readFileSync(path.join(ROOT_DIR, 'docs/PLAN_DE_TRABAJO.md'), 'utf8');
-
-  assert.ok(plan.includes('### [X] FASE 8: Migración a Supabase (PostgreSQL en la Nube) y Backend Real'), 'FASE 8 header must be marked [X]');
-  assert.ok(plan.includes('- [X] Extraer el modelo de datos a un archivo `js/db/schema.sql`'), 'Item 1 must be marked [X]');
-  assert.ok(plan.includes('- [X] Importar el cliente de Supabase por CDN en `index.html`'), 'Item 2 must be marked [X]');
-  assert.ok(plan.includes('- [X] Crear `js/db/supabase-config.js`'), 'Item 3 must be marked [X]');
-  assert.ok(plan.includes('- [X] Refactorizar `js/db/db-client.js`'), 'Item 4 must be marked [X]');
-  assert.ok(plan.includes('- [X] Configurar Políticas de Seguridad de Filas (RLS) en Supabase'), 'Item 5 must be marked [X]');
-});

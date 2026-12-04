@@ -15,6 +15,7 @@ python -m http.server 5500                      # servidor estático, base Supab
 npm install && npm start                        # servidor Express en :3000, base SQLite (config "express")
 npm run reiniciar-base                          # recrea base-datos/sqlite/tienda.sqlite con el catálogo inicial
 npm run crear-admin -- correo                   # rol ADMIN en la base SQLite
+npm run compilar-react                          # compila js/vistas/react/*.jsx a .js con esbuild (después de cada cambio en un .jsx)
 node --test tests/*.test.mjs                    # todos los tests (Node 18+)
 node --test tests/test_pdp.test.mjs             # un solo archivo
 node --test --test-name-pattern="PSA" tests/test_pdp.test.mjs   # tests por nombre
@@ -25,8 +26,9 @@ node tools/generar_sobres.js                    # SVG provisionales de los sobre
 python tools/optimizar_sobres.py assets/img/packs/_originales   # fotos de sobres -> WebP 800x1200 en assets/img/packs/
 ```
 
-No hay build, bundler ni linter: Tailwind, Lucide, `@supabase/supabase-js`, React 18 y `htm` se cargan por CDN.
-Dependencias npm: `express` y `bcryptjs` (servidor); `react`, `react-dom` y `htm` solo como devDependencies para los tests. SQLite es `node:sqlite` (Node 22.13+), sin compilar nada.
+No hay bundler ni linter: Tailwind, Lucide, `@supabase/supabase-js` y React 18 se cargan por CDN. El único paso de
+compilación es `npm run compilar-react` (JSX → JS, sin empaquetar).
+Dependencias npm: `express` y `bcryptjs` (servidor); `react`, `react-dom` y `esbuild` solo como devDependencies (tests y compilar JSX). SQLite es `node:sqlite` (Node 22.13+), sin compilar nada.
 
 Base de datos desde cero (editor SQL de Supabase), en este orden:
 `base-datos/supabase/schema.sql` → `base-datos/supabase/funciones_rpc.sql` → `base-datos/supabase/admin_rpc.sql` → `base-datos/supabase/seed_catalogo.sql`.
@@ -35,14 +37,14 @@ seguimiento) y `base-datos/supabase/seed-sobres-v24.sql` (8 sobres + 5 cartas). 
 
 ## Estado de los tests
 
-Hoy pasan 406 de 546. Los 140 fallos están en suites heredadas que prueban funciones ya descartadas
+Hoy pasan 402 de 542. Los 140 fallos están en suites heredadas que prueban funciones ya descartadas
 (Google Sign-In/GIS, `decodeJwtResponse`, rutas hash `#tracking`, persistencia Dexie, sesión simulada,
 y la compra de cartas de la API con precio estimado):
 `challenger_*`, `e2e_requirements_*`, `test_production_*`, `test_reviewer_*`, `test_adversarial_*`, entre otras.
 Un cambio no debe aumentar el número de fallos ni romper las suites que hoy están en verde
 (`test_pdp_3d_drag`, `test_keyboard_nav`, `test_catalog_stock`, `test_admin`, `test_catalogo_ampliado`,
 `test_card_images`, `test_sealed_packs`, `test_condition_pricing`, `test_validations`, `test_cart_toast`,
-`test_e2e_suite`, `test_servidor_sqlite`, …).
+`test_e2e_suite`, `test_servidor_sqlite`, `test_react_y_orden`, …).
 Antes de borrar o reescribir una suite heredada, consultar al usuario.
 
 `tests/test_harness.mjs` no usa navegador: `createMockEnvironment()` simula DOM/localStorage y
@@ -120,7 +122,9 @@ crear la BD desde cero: aplicarlo sobre una BD con datos pisaría los cambios he
 (`js/vistas/catalog.js`) deciden qué se muestra: Slabs PSA = stock en psa8/9/10, Raw = stock raw,
 Sellados = stock sealed, Todo = stock en algún grado. Stock desconocido (sin conexión) cuenta como disponible.
 Inicio, buscador de la navbar y ficha (grados "Agotado") usan los mismos helpers. Ya no hay filtro por letra.
-En "Slabs PSA" la tarjeta se dibuja como estuche (`.catalog-slab`).
+En "Slabs PSA" la tarjeta se dibuja como estuche (`.catalog-slab`). Con el orden "Destacados", Slabs PSA y Cartas raw
+usan `CatalogView.ordenMezclado(lista, categoria)`: una mezcla fija por categoría (hash de `categoria:id`) para que
+las dos listas no se vean iguales; es estable entre páginas. "Todo", "Sellados" y los demás órdenes no cambian.
 
 **Expansiones y paginación.** `EXPANSIONES` (`js/modelos/data.js`) agrupa los `set` en expansiones con `slug`; cada
 producto recibe `expansion`. El menú "Expansiones" de la navbar lo pinta `app.renderExpansionsMenu()` en
@@ -134,6 +138,10 @@ consulta la API pública vía `PokemonAPI` (pokemontcg.io → TCGdex) solo como 
 precio de mercado real de la API (`precioMercado`, TCGplayer/Cardmarket; con TCGdex se pide al abrir el detalle
 con `PokemonAPI.fetchMarketPrice`), nunca el `precioEstimado` calculado;
 enlaza a la ficha si la carta coincide (nombre + número o set) con un producto en stock.
+Los resultados van de la expansión más nueva a la más antigua: pokemontcg.io con `orderBy=-set.releaseDate` y TCGdex
+con `PokemonAPI.ordenarPorExpansion` (posición del set en `/v2/en/sets`, máx. 3 cartas por expansión, sin sets de
+TCG Pocket). El selector "Expansión" (`SelectorExpansion`, lista de `PokemonAPI.instance.fetchExpansions()`) filtra
+por expansión (`?exp=<id TCGdex>`); con expansión elegida se puede buscar sin texto.
 
 **Pedidos y seguimiento.** `pages/seguimiento.html` (`TrackingView`) muestra "Mis pedidos" con sesión y el
 detalle con `?order=`. El avance es simulado por tiempo desde `fecha_creacion` (`MILESTONES_MIN`: 2/5/10 min)
@@ -145,13 +153,16 @@ cancelación del banco. Contraseñas: `cambiar_password` (perfil) y `restablecer
 verifica correo + cédula, sin correo electrónico).
 
 **Panel de inventario.** `pages/admin.html` + `js/vistas/admin.js` (estado) + `js/controladores/admin-controlador.js` +
-`js/vistas/react/panel-inventario.js` (componentes React; no enlazado desde la tienda, `noindex`, no carga `app.js`). Usa las RPC de `base-datos/supabase/admin_rpc.sql`, que exigen `usuarios.rol = 'ADMIN'` en el servidor
+`js/vistas/react/panel-inventario.jsx` (componentes React; no enlazado desde la tienda, `noindex`, no carga `app.js`). Usa las RPC de `base-datos/supabase/admin_rpc.sql`, que exigen `usuarios.rol = 'ADMIN'` en el servidor
 (`_exigir_admin`, sesión de 8 h). El rol solo se asigna a mano en el SQL Editor; nunca escribir correos reales
 en el repositorio.
 
-**React.** Solo en el panel de inventario y en "Explorar cartas". React 18.3.1 UMD + ReactDOM + `htm` 3.1.1 desde unpkg
-(React 19 ya no publica UMD) y `js/vistas/react/base-react.js` (`html`, `Icono` con los iconos de `lucide.icons`,
-`usarVista`, `montar`). El estado vive en la vista (`AdminView`, `SearchResultsView`, con `suscribir/notificar/version`);
+**React.** Solo en el panel de inventario y en "Explorar cartas". React 18.3.1 UMD + ReactDOM desde unpkg
+(React 19 ya no publica UMD). Los componentes se escriben en JSX en `js/vistas/react/*.jsx` (`base-react.jsx`: `Icono`
+con los iconos de `lucide.icons`, `usarVista`, `montar`; `panel-inventario.jsx`; `explorar-cartas.jsx`) y
+`npm run compilar-react` (esbuild, `React.createElement`, sin `@__PURE__`) genera los `.js` de la misma carpeta, que son
+los que cargan las páginas y los tests. **Los `.js` de `vistas/react/` son generados: editar siempre el `.jsx` y
+compilar**; se suben a git porque GitHub Pages no compila (`test_react_y_orden` comprueba que estén al día). El estado vive en la vista (`AdminView`, `SearchResultsView`, con `suscribir/notificar/version`);
 el controlador lo cambia y llama a `notificar()`; los componentes leen con `usarVista()` (useSyncExternalStore).
 `SearchResultsView.render()` devuelve `<div id="raiz-busqueda">` y `afterRender()` monta `ExplorarCartas`; el diálogo
 de la carta sigue usando `app.openDialog/closeDialog`. En los componentes usar nombres de React (`className`, `htmlFor`,
@@ -172,11 +183,12 @@ partes de una carta, estados, notas PSA, cómo comprar y preguntas frecuentes.
 
 **Logo.** `assets/img/logo/logo.png` (mono con caja de cartas, trazo blanco sobre transparente, para la navbar y el footer
 navy) sale de `assets/img/logo/logo-original.jpeg`; `favicon.ico`, `assets/img/icons/favicon-32.png` y
-`apple-touch-icon.png` lo llevan sobre un cuadrado navy.
+`apple-touch-icon.png` lo llevan sobre un cuadrado navy. Los HTML enlazan los iconos con `?v=27` para que el navegador no use el icono
+viejo guardado en caché: si se cambia el icono, subir ese número en los 13 HTML.
 
-**Documentación.** `docs/guia-del-codigo.md` (explicación del código para la defensa), `docs/PLAN_DE_TRABAJO.md` (histórico; varias suites leen su texto, no borrarlo),
+**Documentación.** `docs/guia-del-codigo.md` (explicación del código para la defensa),
 `docs/tarjetas-de-prueba.md` (tarjetas para el checkout), `docs/guia-inventario.md` (panel de inventario y
-SQL de stock), capturas en `docs/capturas/`. No guardar en `docs/` prompts ni planes internos de trabajo con IA.
+SQL de stock). Ya no hay plan de trabajo ni capturas. No guardar en `docs/` prompts ni planes internos de trabajo con IA.
 
 **Zip de entrega.** Para enviar la página: `index.html`, `favicon.ico`, `pages/`, `css/`, `js/`, `assets/`,
 `servidor/`, `base-datos/` (sin `.sqlite`), `package.json` (sin `test` ni `devDependencies`), `package-lock.json`, `README.md`

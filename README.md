@@ -19,7 +19,7 @@ Proyecto académico de la materia Interacción Humano-Computador (PUCE). No tien
 
 - **Frontend:** HTML5, JavaScript (ES6+, funciones flecha), Tailwind CSS y Lucide Icons por CDN.
 - **React 18 (framework del frontend):** dibuja el panel de inventario (`pages/admin.html`) y "Explorar cartas"
-  (`pages/busqueda.html`). Se carga por CDN con `htm`, que permite escribir el HTML de los componentes sin compilar JSX.
+  (`pages/busqueda.html`). Los componentes se escriben en JSX (`.jsx`) y `npm run compilar-react` (esbuild) los convierte a `.js`.
 - **Servidor (framework):** Express.js, organizado en rutas → controladores → modelos.
 - **Bases de datos (dos):**
   - **Supabase** (PostgreSQL en la nube): la usa la tienda cuando se abre con el link o con un servidor estático.
@@ -40,8 +40,8 @@ js/
                                 supabase-api.js (interfaz común de las dos bases), local-api.js (SQLite vía Express),
                                 pokemon-api.js (API pública de cartas)
   vistas/                       VISTA: un archivo por página que dibuja el HTML (render) y sus efectos visuales
-    react/                      componentes React: base-react.js (html, Icono, usarVista, montar),
-                                panel-inventario.js y explorar-cartas.js
+    react/                      componentes React en JSX: base-react.jsx (Icono, usarVista, montar),
+                                panel-inventario.jsx y explorar-cartas.jsx; los .js son la versión compilada
   controladores/                CONTROLADOR: reciben clics y formularios, cambian el modelo y redibujan la vista
     app.js                      controlador frontal: lee la página y la URL, elige la vista, navbar, bolsa y diálogos
     catalogo-controlador.js     filtros, orden, páginas y "añadir rápido"
@@ -63,7 +63,7 @@ base-datos/
   sqlite/                       esquema de SQLite (tienda.sqlite se genera sola, no se sube a git)
 tests/                          pruebas unitarias y de integración
 tools/                          scripts para regenerar el seed y las imágenes provisionales
-docs/                           guía del código, guía de inventario, tarjetas de prueba y capturas
+docs/                           guía del código, guía de inventario y tarjetas de prueba
 ```
 
 La explicación paso a paso del código (MVC, recorrido de una compra, las dos bases, las APIs y React) está en
@@ -118,8 +118,9 @@ Comprime la carpeta **sin** `node_modules/` ni `base-datos/sqlite/tienda.sqlite`
 `npm install` y `npm start`). Para que la página funcione bastan `index.html`, `favicon.ico`, `pages/`, `css/`,
 `js/`, `assets/`, `servidor/`, `base-datos/`, `package.json` y `package-lock.json`.
 
-Para los tests también se instalan `react`, `react-dom` y `htm` como dependencias de desarrollo (en el navegador
-se cargan por CDN).
+Para los tests y para compilar los componentes también se instalan `react`, `react-dom` y `esbuild` como
+dependencias de desarrollo (en el navegador React se carga por CDN). Después de cambiar un `.jsx` hay que ejecutar
+`npm run compilar-react`.
 
 ### Base de datos en Supabase desde cero
 
@@ -135,15 +136,3 @@ para reponer stock en [docs/guia-inventario.md](docs/guia-inventario.md).
 ```bash
 npm test
 ```
-
-## Capturas
-
-| Inicio | Catálogo |
-|---|---|
-| ![Inicio](docs/capturas/paginas/escritorio/01-inicio.png) | ![Catálogo](docs/capturas/paginas/escritorio/02-catalogo.png) |
-
-| Ficha de producto | Checkout |
-|---|---|
-| ![Producto](docs/capturas/paginas/escritorio/04-producto.png) | ![Checkout](docs/capturas/paginas/escritorio/06-checkout.png) |
-
-Hay más capturas, en escritorio y móvil, en [docs/capturas/](docs/capturas/).

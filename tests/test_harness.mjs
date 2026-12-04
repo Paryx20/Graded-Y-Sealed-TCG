@@ -672,7 +672,6 @@ export function prepararReact(sandbox) {
   const React = requerir('react');
   const { renderToStaticMarkup } = requerir('react-dom/server');
   sandbox.React = React;
-  sandbox.htm = requerir('htm');
   vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'js/vistas/react/base-react.js'), 'utf8'), sandbox);
   return (Componente, props = {}) => renderToStaticMarkup(React.createElement(Componente, props));
 }

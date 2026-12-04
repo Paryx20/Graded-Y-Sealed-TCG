@@ -1,0 +1,44 @@
+const ATRIBUTOS_SVG = {
+  xmlns: 'http://www.w3.org/2000/svg',
+  width: 24,
+  height: 24,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+  'aria-hidden': 'true'
+};
+
+const Icono = ({ nombre, clase = 'w-4 h-4' }) => {
+  const icono = typeof lucide !== 'undefined' && lucide.icons ? lucide.icons[nombre] : null;
+  if (!icono) return null;
+  const trazos = icono[0] === 'svg' ? icono[2] : icono;
+  return (
+    <svg {...ATRIBUTOS_SVG} className={clase}>
+      {trazos.map(([Etiqueta, atributos], indice) => <Etiqueta {...atributos} key={indice} />)}
+    </svg>
+  );
+};
+
+const usarVista = vista => React.useSyncExternalStore(
+  avisar => vista.suscribir(avisar),
+  () => vista.version,
+  () => vista.version
+);
+
+const montar = (Componente, idRaiz) => {
+  if (typeof document === 'undefined' || typeof ReactDOM === 'undefined') return null;
+  const contenedor = document.getElementById(idRaiz);
+  if (!contenedor) return null;
+  const raiz = ReactDOM.createRoot(contenedor);
+  raiz.render(<Componente />);
+  return raiz;
+};
+
+if (typeof window !== 'undefined') {
+  window.Icono = Icono;
+  window.usarVista = usarVista;
+  window.montar = montar;
+}

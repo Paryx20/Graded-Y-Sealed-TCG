@@ -7,41 +7,110 @@ class PokemonAPI {
     this.debounceMs = 400;
     this._debounceTimer = null;
     this._pendingResolve = null;
+    this.setsUrl = 'https://api.tcgdex.net/v2/en/sets';
+    this._expansiones = null;
+  }
+
+  esDeTcgPocket(idSet) {
+    return /^(?:[A-Z]\d+[a-z]?|P-[A-Z])$/.test(String(idSet || ''));
+  }
+
+  esExpansionPrincipal(set) {
+    const id = String(set.id || '');
+    const oficiales = (set.cardCount && set.cardCount.official) || 0;
+    return oficiales >= 40 && !this.esDeTcgPocket(id) && !/^(tk-|pop|\d{4})/.test(id) && !/p$/.test(id);
+  }
+
+  fetchExpansions() {
+    if (this._expansiones) return this._expansiones;
+    if (typeof fetch === 'undefined') return Promise.resolve({ lista: [], posiciones: null });
+    this._expansiones = fetch(this.setsUrl, { headers: { Accept: 'application/json' } })
+      .then(res => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then(sets => {
+        const posiciones = new Map(sets.map((set, indice) => [set.id, indice]));
+        const nombres = new Map(sets.map(set => [set.id, set.name]));
+        const lista = sets.filter(set => this.esExpansionPrincipal(set)).reverse().slice(0, 40)
+          .map(set => ({ id: set.id, nombre: set.name }));
+        return { lista, posiciones, nombres };
+      })
+      .catch(() => {
+        this._expansiones = null;
+        return { lista: [], posiciones: null, nombres: new Map() };
+      });
+    return this._expansiones;
+  }
+
+  idDeSet(idCarta) {
+    const id = String(idCarta || '');
+    const corte = id.lastIndexOf('-');
+    return corte > 0 ? id.slice(0, corte) : id;
+  }
+
+  ordenarPorExpansion(cartas, posiciones, nombres = new Map(), porExpansion = 3) {
+    if (!posiciones) return cartas;
+    const posicionDe = carta => posiciones.get(this.idDeSet(carta.id)) ?? -1;
+    const usadas = new Map();
+    return cartas
+      .filter(carta => !this.esDeTcgPocket(this.idDeSet(carta.id)))
+      .sort((a, b) => posicionDe(b) - posicionDe(a))
+      .filter(carta => {
+        const idSet = this.idDeSet(carta.id);
+        usadas.set(idSet, (usadas.get(idSet) || 0) + 1);
+        return usadas.get(idSet) <= porExpansion;
+      })
+      .map(carta => (nombres.has(this.idDeSet(carta.id)) ? { ...carta, set: { name: nombres.get(this.idDeSet(carta.id)) } } : carta));
+  }
+
+  consultaPrincipal(q, expansion) {
+    const partes = [];
+    if (q) partes.push(`name:*${q}*`);
+    if (expansion) partes.push(`set.name:"${expansion.nombre}"`);
+    return `${this.primaryUrl}?q=${encodeURIComponent(partes.join(' '))}&orderBy=-set.releaseDate&pageSize=12`;
+  }
+
+  async pedirJson(url, fuente) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), this.timeoutMs) : null;
+    try {
+      const res = await fetch(url, {
+        signal: controller ? controller.signal : undefined,
+        headers: { Accept: 'application/json' }
+      });
+      if (!res.ok) throw new Error(`${fuente} responded with HTTP ${res.status}`);
+      return await res.json();
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  async cartasDeTcgdex(q, expansion) {
+    const fuente = 'Secondary API (tcgdex.net)';
+    if (expansion) {
+      const set = await this.pedirJson(`${this.setsUrl}/${encodeURIComponent(expansion.id)}`, fuente);
+      const nombre = q.toLowerCase();
+      return (set.cards || [])
+        .filter(carta => !nombre || String(carta.name || '').toLowerCase().includes(nombre))
+        .map(carta => ({ ...carta, set: { name: set.name } }));
+    }
+    const cartas = await this.pedirJson(`${this.secondaryUrl}?name=${encodeURIComponent(q)}`, fuente);
+    if (!Array.isArray(cartas)) return [];
+    const { posiciones, nombres } = await this.fetchExpansions();
+    return this.ordenarPorExpansion(cartas, posiciones, nombres);
   }
 
   async searchCards(query, options = {}) {
     const q = (query || '').trim();
-    if (!q) return [];
+    const expansion = options.expansion || null;
+    if (!q && !expansion) return [];
 
     try {
       if (options.failPrimary) {
         throw new Error('Primary source failure simulation (failPrimary=true)');
       }
-
       if (options.primaryData) {
         return this._normalizePrimaryResults(options.primaryData);
       }
-
-      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      let timer = null;
-      if (controller) {
-        timer = setTimeout(() => controller.abort(), this.timeoutMs);
-      }
-
-      const endpoint = `${this.primaryUrl}?q=name:*${encodeURIComponent(q)}*&pageSize=12`;
-      const fetchOpts = {
-        signal: controller ? controller.signal : undefined,
-        headers: { 'Accept': 'application/json' }
-      };
-
-      const res = await fetch(endpoint, fetchOpts);
-      if (timer) clearTimeout(timer);
-
-      if (!res.ok) {
-        throw new Error(`Primary API (pokemontcg.io) responded with HTTP ${res.status}`);
-      }
-
-      const json = await res.json();
+      const json = await this.pedirJson(this.consultaPrincipal(q, expansion), 'Primary API (pokemontcg.io)');
       if (json && Array.isArray(json.data) && json.data.length > 0) {
         return this._normalizePrimaryResults(json.data);
       }
@@ -53,39 +122,18 @@ class PokemonAPI {
       if (options.failSecondary) {
         throw new Error('Secondary source failure simulation (failSecondary=true)');
       }
-
       if (options.secondaryData) {
         return this._normalizeSecondaryResults(options.secondaryData);
       }
-
-      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      let timer = null;
-      if (controller) {
-        timer = setTimeout(() => controller.abort(), this.timeoutMs);
-      }
-
-      const endpoint = `${this.secondaryUrl}?name=${encodeURIComponent(q)}`;
-      const fetchOpts = {
-        signal: controller ? controller.signal : undefined,
-        headers: { 'Accept': 'application/json' }
-      };
-
-      const res = await fetch(endpoint, fetchOpts);
-      if (timer) clearTimeout(timer);
-
-      if (!res.ok) {
-        throw new Error(`Secondary API (tcgdex.net) responded with HTTP ${res.status}`);
-      }
-
-      const json = await res.json();
-      if (Array.isArray(json) && json.length > 0) {
-        return this._normalizeSecondaryResults(json);
+      const cartas = await this.cartasDeTcgdex(q, expansion);
+      if (cartas.length > 0) {
+        return this._normalizeSecondaryResults(cartas);
       }
     } catch (errSecondary) {
       console.warn('[PokemonAPI] Backup source (tcgdex.net) failed, falling back to local vault catalogue...', errSecondary.message || errSecondary);
     }
 
-    return this._searchLocalCatalog(q, options);
+    return expansion ? [] : this._searchLocalCatalog(q, options);
   }
 
   marketPriceOf(c) {
