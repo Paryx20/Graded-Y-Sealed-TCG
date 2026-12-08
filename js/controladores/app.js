@@ -27,8 +27,8 @@ const app = {
         }
         return;
       }
-      if (this.isExpansionsMenuOpen()) {
-        this.closeExpansionsMenu(true);
+      if (this.isCatalogMenuOpen()) {
+        this.closeCatalogMenu(true);
         return;
       }
       if (typeof CatalogView !== 'undefined' && CatalogView.mobileFiltersOpen && typeof CatalogoControlador.toggleMobileFilters === 'function') {
@@ -104,12 +104,74 @@ const app = {
     profile: 'pages/perfil.html',
     tracking: 'pages/seguimiento.html',
     'search-results': 'pages/busqueda.html',
-    guide: 'pages/guia.html'
+    guide: 'pages/guia.html',
+    admin: 'pages/admin.html'
   },
 
-  isExpansionsMenuOpen() {
-    const menu = typeof document !== 'undefined' && document.getElementById('expansions-menu');
-    return !!(menu && !menu.classList.contains('hidden'));
+  CATEGORIAS_MENU: [
+    { clave: 'all', titulo: 'Todo el catálogo', texto: 'Cartas y sellados disponibles', icono: 'layout-grid', categoria: 'all', params: null },
+    { clave: 'cat:psa', titulo: 'Slabs PSA', texto: 'Cartas certificadas en estuche', icono: 'award', categoria: 'psa', params: { cat: 'psa' } },
+    { clave: 'cat:raw', titulo: 'Cartas raw', texto: 'Cartas sin graduar, Near Mint', icono: 'layers', categoria: 'raw', params: { cat: 'raw' } },
+    { clave: 'cat:sealed', titulo: 'Sellados', texto: 'Sobres y cajas de fábrica', icono: 'package', categoria: 'sealed', params: { cat: 'sealed' } }
+  ],
+
+  isCatalogMenuOpen() {
+    const menu = typeof document !== 'undefined' && document.getElementById('catalog-menu');
+    return !!(menu && menu.classList.contains('is-open'));
+  },
+
+  claveCatalogoActual() {
+    const filtros = Store.data.catalogFilters;
+    if (Store.data.currentView !== 'catalog' || filtros.searchQuery) return '';
+    if (filtros.set && filtros.set !== 'all') return 'set';
+    if (filtros.category !== 'all') return `cat:${filtros.category}`;
+    return filtros.era !== 'all' ? `era:${filtros.era}` : 'all';
+  },
+
+  contarCategoria(categoria) {
+    if (typeof PRODUCTS === 'undefined') return 0;
+    if (typeof CatalogView === 'undefined') return PRODUCTS.length;
+    return PRODUCTS.filter(producto => CatalogView.matchesCategory(producto, categoria)).length;
+  },
+
+  renderCategoriaMenu(categoria, actual) {
+    const total = this.contarCategoria(categoria.categoria);
+    const esActual = actual === categoria.clave;
+    return `
+      <li>
+        <a href="${this.url('catalog', categoria.params)}" class="catalog-category catalog-menu-link" ${esActual ? 'aria-current="page"' : ''}>
+          <span class="w-10 h-10 rounded-md bg-[#0F172A] text-[#FEF3C7] flex items-center justify-center flex-shrink-0">
+            <i data-lucide="${categoria.icono}" class="w-5 h-5"></i>
+          </span>
+          <span>
+            <span class="block text-sm font-semibold">${categoria.titulo}</span>
+            <span class="block text-xs text-slate-600">${categoria.texto} · ${total} ${total === 1 ? 'producto' : 'productos'}</span>
+          </span>
+        </a>
+      </li>`;
+  },
+
+  renderCatalogMenu() {
+    const actual = this.claveCatalogoActual();
+    return `
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 grid gap-8 lg:grid-cols-[19rem_1fr]">
+        <div>
+          <p class="text-sm font-bold text-[#0F172A] mb-3">Productos</p>
+          <ul class="space-y-2">
+            ${this.CATEGORIAS_MENU.map(categoria => this.renderCategoriaMenu(categoria, actual)).join('')}
+          </ul>
+          <div class="mt-4 pt-4 border-t border-slate-200 flex flex-wrap gap-x-5 gap-y-2">
+            <a href="${this.url('search-results')}" class="catalog-menu-link text-sm font-semibold text-[#1D4ED8] hover:underline inline-flex items-center gap-1.5 py-1">
+              <i data-lucide="database" class="w-4 h-4"></i>Explorar cartas
+            </a>
+            <a href="${this.url('guide')}" class="catalog-menu-link text-sm font-semibold text-[#1D4ED8] hover:underline inline-flex items-center gap-1.5 py-1">
+              <i data-lucide="book-open" class="w-4 h-4"></i>Guía para comprar
+            </a>
+          </div>
+        </div>
+        <div>${this.renderExpansionsMenu()}</div>
+      </div>
+    `;
   },
 
   renderExpansionsMenu() {
@@ -125,76 +187,84 @@ const app = {
       group.items.push({ ...exp, count });
     });
     return `
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-200">
-          <p class="text-sm font-bold text-[#0F172A]">Compra por expansión</p>
-          <a href="pages/catalogo.html" class="text-xs font-semibold text-[#BE123C] hover:underline">Ver todo el catálogo</a>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-x-6 gap-y-5">
-          ${series.map(g => `
-            <div>
-              <p class="text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">${g.name}</p>
-              <ul class="space-y-0.5">
-                ${g.items.map(e => `
-                  <li>
-                    <a href="${this.url('catalog', { set: e.slug })}" class="expansion-link ${current === e.slug ? 'is-active' : ''}" ${current === e.slug ? 'aria-current="page"' : ''}>
-                      <span class="font-semibold">${e.nombre}</span>
-                      <span class="text-xs text-slate-500">${e.anio} · ${e.count} ${e.count === 1 ? 'producto' : 'productos'}</span>
-                    </a>
-                  </li>`).join('')}
-              </ul>
-            </div>`).join('')}
-        </div>
+      <p class="text-sm font-bold text-[#0F172A] mb-3">Compra por expansión</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-x-6 gap-y-5">
+        ${series.map(g => `
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">${g.name}</p>
+            <ul class="space-y-0.5">
+              ${g.items.map(e => `
+                <li>
+                  <a href="${this.url('catalog', { set: e.slug })}" class="expansion-link catalog-menu-link ${current === e.slug ? 'is-active' : ''}" ${current === e.slug ? 'aria-current="page"' : ''}>
+                    <span class="font-semibold">${e.nombre}</span>
+                    <span class="text-xs text-slate-600">${e.anio} · ${e.count} ${e.count === 1 ? 'producto' : 'productos'}</span>
+                  </a>
+                </li>`).join('')}
+            </ul>
+          </div>`).join('')}
       </div>
     `;
   },
 
-  toggleExpansionsMenu() {
-    if (this.isExpansionsMenuOpen()) this.closeExpansionsMenu(true);
-    else this.openExpansionsMenu();
+  toggleCatalogMenu() {
+    if (this.isCatalogMenuOpen()) this.closeCatalogMenu(true);
+    else this.openCatalogMenu();
   },
 
-  openExpansionsMenu() {
-    const menu = document.getElementById('expansions-menu');
-    const toggle = document.getElementById('expansions-toggle');
+  openCatalogMenu() {
+    const menu = document.getElementById('catalog-menu');
+    const toggle = document.getElementById('catalog-toggle');
     if (!menu || !toggle) return;
-    menu.innerHTML = this.renderExpansionsMenu();
-    menu.classList.remove('hidden');
+    menu.innerHTML = this.renderCatalogMenu();
+    menu.classList.add('is-open');
+    menu.setAttribute('aria-hidden', 'false');
     toggle.setAttribute('aria-expanded', 'true');
-    const first = menu.querySelector('.expansion-link');
-    if (first) first.focus();
-
-    if (!this._expansionsBound) {
-      this._expansionsBound = true;
-      document.addEventListener('click', (e) => {
-        if (!this.isExpansionsMenuOpen()) return;
-        const t = document.getElementById('expansions-toggle');
-        if (menu.contains(e.target) || (t && t.contains(e.target))) return;
-        this.closeExpansionsMenu(false);
-      });
-      menu.addEventListener('keydown', (e) => {
-        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
-        const links = Array.from(menu.querySelectorAll('.expansion-link'));
-        const idx = links.indexOf(document.activeElement);
-        let next = idx;
-        if (e.key === 'ArrowDown') next = Math.min(links.length - 1, idx + 1);
-        if (e.key === 'ArrowUp') next = Math.max(0, idx - 1);
-        if (e.key === 'Home') next = 0;
-        if (e.key === 'End') next = links.length - 1;
-        if (links[next]) { e.preventDefault(); links[next].focus(); }
-      });
-      menu.addEventListener('focusout', (e) => {
-        const t = document.getElementById('expansions-toggle');
-        if (e.relatedTarget && !menu.contains(e.relatedTarget) && e.relatedTarget !== t) this.closeExpansionsMenu(false);
-      });
-    }
     this.refreshIcons();
+    this.enlazarMenuCatalogo(menu);
+    const primero = menu.querySelector('.catalog-menu-link');
+    if (primero) primero.focus({ preventScroll: true });
   },
 
-  closeExpansionsMenu(returnFocus) {
-    const menu = document.getElementById('expansions-menu');
-    const toggle = document.getElementById('expansions-toggle');
-    if (menu) menu.classList.add('hidden');
+  enlazarMenuCatalogo(menu) {
+    if (this._catalogMenuBound) return;
+    this._catalogMenuBound = true;
+    document.addEventListener('click', evento => {
+      if (!this.isCatalogMenuOpen()) return;
+      const toggle = document.getElementById('catalog-toggle');
+      if (menu.contains(evento.target) || (toggle && toggle.contains(evento.target))) return;
+      this.closeCatalogMenu(false);
+    });
+    menu.addEventListener('keydown', evento => this.moverFocoEnMenu(menu, evento));
+    menu.addEventListener('focusout', evento => {
+      const toggle = document.getElementById('catalog-toggle');
+      if (evento.relatedTarget && !menu.contains(evento.relatedTarget) && evento.relatedTarget !== toggle) this.closeCatalogMenu(false);
+    });
+  },
+
+  moverFocoEnMenu(menu, evento) {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(evento.key)) return;
+    const enlaces = Array.from(menu.querySelectorAll('.catalog-menu-link'));
+    const indice = enlaces.indexOf(document.activeElement);
+    const destinos = {
+      ArrowDown: Math.min(enlaces.length - 1, indice + 1),
+      ArrowUp: Math.max(0, indice - 1),
+      Home: 0,
+      End: enlaces.length - 1
+    };
+    const destino = enlaces[destinos[evento.key]];
+    if (destino) {
+      evento.preventDefault();
+      destino.focus();
+    }
+  },
+
+  closeCatalogMenu(returnFocus) {
+    const menu = document.getElementById('catalog-menu');
+    const toggle = document.getElementById('catalog-toggle');
+    if (menu) {
+      menu.classList.remove('is-open');
+      menu.setAttribute('aria-hidden', 'true');
+    }
     if (toggle) {
       toggle.setAttribute('aria-expanded', 'false');
       if (returnFocus) toggle.focus();
@@ -263,6 +333,7 @@ const app = {
       Store.data.profileActiveTab = 'orders';
     }
 
+    Store.data.volverA = ['checkout', 'admin'].includes(params.get('volver')) ? params.get('volver') : '';
     if (route === 'auth' && ['register', 'recover'].includes(params.get('tab'))) {
       CheckoutView.authTab = params.get('tab');
     }
@@ -283,8 +354,8 @@ const app = {
     }
     document.querySelectorAll('[data-page-link]').forEach(link => {
       const current = link.dataset.pageLink === view;
-      link.classList.toggle('text-white', current);
-      link.classList.toggle('bg-[#1E293B]', current);
+      const clasesActivas = link.id === 'btn-nav-admin' ? ['ring-2', 'ring-[#FACC15]'] : ['text-white', 'bg-[#1E293B]'];
+      clasesActivas.forEach(clase => link.classList.toggle(clase, current));
       if (current) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
@@ -329,6 +400,10 @@ const app = {
       pintar: () => (typeof GuideView !== 'undefined' ? GuideView.render() : HomeView.render()),
       despues: () => app.llamarPrimero(typeof GuideView !== 'undefined' && GuideView, 'afterRender')
     },
+    admin: {
+      pintar: () => AdminView.render(),
+      despues: () => app.llamarPrimero(typeof AdminView !== 'undefined' && AdminView, 'afterRender')
+    },
     'search-results': {
       pintar: () => (typeof SearchResultsView !== 'undefined' && SearchResultsView.render)
         ? SearchResultsView.render(Store.data.searchQuery || '')
@@ -368,7 +443,7 @@ const app = {
   CONTROLADORES: {
     catalog: 'CatalogoControlador', pdp: 'ProductoControlador', checkout: 'CheckoutControlador',
     auth: 'CuentaControlador', profile: 'PerfilControlador', tracking: 'SeguimientoControlador',
-    'search-results': 'BusquedaControlador'
+    'search-results': 'BusquedaControlador', admin: 'AdminControlador'
   },
 
   enlazarControlador(view) {
@@ -673,7 +748,7 @@ const app = {
       this.startSession(user);
       this.showToast(`¡Hola, ${user.name}! Sesión iniciada.`, 'success');
       if (redirectHome) {
-        this.go('profile');
+        this.go(this.destinoTrasSesion());
       }
       return true;
     } catch (err) {
@@ -681,6 +756,10 @@ const app = {
       this.showToast(err.message, 'error');
       return false;
     }
+  },
+
+  destinoTrasSesion() {
+    return Store.data.volverA || 'profile';
   },
 
   showFormError(message) {
@@ -716,10 +795,24 @@ const app = {
     }
   },
 
+  esAdministrador() {
+    const usuario = Store.data.currentUser;
+    return !!(usuario && usuario.rol === 'ADMIN');
+  },
+
+  mostrarBotonAdmin() {
+    const boton = typeof document !== 'undefined' && document.getElementById('btn-nav-admin');
+    if (!boton || !boton.classList) return;
+    const visible = this.esAdministrador();
+    boton.classList.toggle('hidden', !visible);
+    boton.classList.toggle('flex', visible);
+  },
+
   updateNavbarUserUI() {
     const label = document.getElementById('nav-user-label');
     const btn = document.getElementById('btn-nav-account');
     const user = Store.data.currentUser;
+    this.mostrarBotonAdmin();
 
     if (user) {
       const shortName = user.name.split(' ')[0];
@@ -832,7 +925,7 @@ const app = {
 
     const footer = `
       <div class="p-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <a href="${this.url('catalog', { q })}" class="font-semibold text-[#BE123C] hover:text-[#9F1239] inline-flex items-center gap-1 px-1 py-1">
+        <a href="${this.url('catalog', { q })}" class="font-semibold text-[#1D4ED8] hover:text-[#1E3A8A] inline-flex items-center gap-1 px-1 py-1">
           Ver todos los resultados en la tienda →
         </a>
         <a href="${this.url('search-results', q ? { q } : null)}" class="text-slate-600 hover:text-slate-900 inline-flex items-center gap-1 px-1 py-1">
@@ -878,7 +971,7 @@ const app = {
                 onerror="this.onerror=null; this.src='${card.imagenFallbackUrl}'"
               />
               <span class="block">
-                <span class="block text-xs font-semibold text-[#0F172A] group-hover:text-[#BE123C] transition">${card.nombre}</span>
+                <span class="block text-xs font-semibold text-[#0F172A] group-hover:text-[#1D4ED8] transition">${card.nombre}</span>
                 <span class="text-xs text-slate-600">${card.set} · ${card.rareza}</span>
               </span>
             </span>

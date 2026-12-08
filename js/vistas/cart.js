@@ -12,7 +12,7 @@ const CartView = {
           </div>
           <a 
             href="pages/catalogo.html" 
-            class="text-xs font-semibold text-[#BE123C] hover:text-[#9F1239] flex items-center gap-1"
+            class="text-xs font-semibold text-[#1D4ED8] hover:text-[#1E3A8A] flex items-center gap-1"
           >
             <i data-lucide="arrow-left" class="w-4 h-4"></i>
             <span>Seguir comprando</span>
@@ -27,7 +27,7 @@ const CartView = {
                   <i data-lucide="shopping-bag" class="w-14 h-14 mx-auto mb-3 text-slate-300"></i>
                   <h2 class="font-semibold text-base text-[#0F172A]">Tu bolsa está vacía</h2>
                   <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Agrega cartas, slabs PSA o producto sellado desde el catálogo.</p>
-                  <a href="pages/catalogo.html" class="mt-5 inline-flex items-center gap-2 px-5 py-2.5 bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold rounded-md shadow-sm transition">
+                  <a href="pages/catalogo.html" class="mt-5 inline-flex items-center gap-2 px-5 py-2.5 bg-[#047857] hover:bg-[#065F46] text-white text-xs font-semibold rounded-md shadow-sm transition">
                     <i data-lucide="compass" class="w-4 h-4"></i>
                     <span>Ir al catálogo</span>
                   </a>
@@ -106,9 +106,9 @@ const CartView = {
                 <span class="font-bold text-[#0F172A]">$${subtotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
               </div>
 
-              <div class="flex justify-between text-slate-600">
-                <span>Envío:</span>
-                <span class="font-bold text-[#0F172A]">$${shipping.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+              <div class="flex justify-between gap-3 text-slate-600">
+                <span>${Store.data.deliveryMethod ? `${Store.nombreEntrega()}:` : 'Envío o retiro:'}</span>
+                <span class="font-bold text-[#0F172A] text-right">${Store.data.deliveryMethod ? `$${shipping.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : 'Lo eliges en el siguiente paso'}</span>
               </div>
 
               <div class="flex justify-between text-slate-600">
@@ -140,13 +140,17 @@ const CartView = {
             </button>
             <p id="cart-empty-checkout-hint" class="text-xs text-slate-600 text-center mt-2">Agrega al menos un producto para continuar al pago.</p>
             ` : `
-            <a
-              href="pages/checkout.html"
-              class="w-full mt-6 py-3.5 bg-[#E11D48] hover:bg-[#BE123C] text-white text-sm font-semibold rounded-md transition shadow flex items-center justify-center gap-2 touch-target"
+            <button
+              type="button"
+              id="cart-checkout-btn"
+              onclick="CheckoutControlador.irAPagar()"
+              ${Store.data.currentUser ? '' : 'aria-describedby="cart-login-hint"'}
+              class="w-full mt-6 py-3.5 bg-[#047857] hover:bg-[#065F46] text-white text-sm font-semibold rounded-md transition shadow flex items-center justify-center gap-2 touch-target"
             >
               <span>Ir a pagar</span>
-              <i data-lucide="arrow-right" class="w-4 h-4"></i>
-            </a>
+              <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
+            </button>
+            ${Store.data.currentUser ? '' : '<p id="cart-login-hint" class="text-xs text-slate-600 text-center mt-2 flex items-center justify-center gap-1"><i data-lucide="user-round" class="w-3.5 h-3.5" aria-hidden="true"></i>Para pagar necesitas iniciar sesión o crear una cuenta.</p>'}
             `}
 
             <p class="text-xs text-slate-500 text-center mt-3 flex items-center justify-center gap-1">

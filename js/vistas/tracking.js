@@ -237,13 +237,13 @@ const TrackingView = {
             <input id="track-id" type="text" value="${(user && user.idCard) || ''}" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="1710034065" oninput="this.value = this.value.replace(/\\D/g, '')" class="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-lg focus:bg-white" />
           </div>
           <div class="sm:pt-5">
-            <button id="track-submit" type="submit" class="w-full py-2.5 bg-[#E11D48] hover:bg-[#BE123C] text-white text-sm font-semibold rounded-lg transition touch-target">Buscar</button>
+            <button id="track-submit" type="submit" class="w-full py-2.5 bg-[#047857] hover:bg-[#065F46] text-white text-sm font-semibold rounded-lg transition touch-target">Buscar</button>
           </div>
         </form>
 
         ${this.lookupError ? `
           <div class="mt-4 p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800 flex items-start gap-2" role="alert">
-            <i data-lucide="shield-alert" class="w-4 h-4 text-[#BE123C] flex-shrink-0 mt-0.5" aria-hidden="true"></i>
+            <i data-lucide="shield-alert" class="w-4 h-4 text-[#B45309] flex-shrink-0 mt-0.5" aria-hidden="true"></i>
             <span>${this.lookupError}</span>
           </div>
         ` : ''}
@@ -252,7 +252,7 @@ const TrackingView = {
           <p class="mt-5 pt-4 border-t border-slate-200 text-xs text-slate-600 flex flex-wrap items-center gap-1.5">
             <i data-lucide="user" class="w-4 h-4 text-slate-500" aria-hidden="true"></i>
             <span>¿Tienes cuenta?</span>
-            <a href="pages/login.html" class="font-semibold text-[#BE123C] hover:underline">Inicia sesión para ver todos tus pedidos</a>
+            <a href="pages/login.html" class="font-semibold text-[#1D4ED8] hover:underline">Inicia sesión para ver todos tus pedidos</a>
           </p>
         `}
       </section>
@@ -276,7 +276,7 @@ const TrackingView = {
             <i data-lucide="package-open" class="w-12 h-12 mx-auto text-slate-300" aria-hidden="true"></i>
             <h2 class="mt-3 text-base font-bold text-[#0F172A]">Todavía no tienes pedidos</h2>
             <p class="text-sm text-slate-600 mt-1">Cuando compres algo aparecerá aquí.</p>
-            <a href="pages/catalogo.html" class="mt-5 inline-flex items-center gap-2 px-5 py-2.5 bg-[#E11D48] hover:bg-[#BE123C] text-white text-sm font-semibold rounded-md transition touch-target">
+            <a href="pages/catalogo.html" class="mt-5 inline-flex items-center gap-2 px-5 py-2.5 bg-[#047857] hover:bg-[#065F46] text-white text-sm font-semibold rounded-md transition touch-target">
               <i data-lucide="compass" class="w-4 h-4" aria-hidden="true"></i>
               <span>Ver el catálogo</span>
             </a>
@@ -305,7 +305,7 @@ const TrackingView = {
                     </div>
                     <div class="text-right flex-shrink-0">
                       <span class="block text-sm font-bold text-[#0F172A]">$${(o.total || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                      <span class="inline-flex items-center gap-1 text-xs font-semibold text-[#BE123C] mt-1">Ver pedido <i data-lucide="chevron-right" class="w-4 h-4" aria-hidden="true"></i></span>
+                      <span class="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] mt-1">Ver pedido <i data-lucide="chevron-right" class="w-4 h-4" aria-hidden="true"></i></span>
                     </div>
                   </a>
                 </li>
@@ -409,7 +409,7 @@ const TrackingView = {
           <h3 id="cancel-confirm-title" class="text-sm font-bold text-[#0F172A]">¿Cancelar el pedido ${order.orderId}?</h3>
           <p id="cancel-confirm-text" class="text-xs text-slate-700 mt-1">Ya no se enviará. ${this.isCash(order) ? 'No tienes que pagar nada.' : 'Te devolvemos el pago a tu tarjeta.'}</p>
           <div class="mt-3 flex flex-wrap gap-2">
-            <button type="button" id="cancel-confirm-yes" onclick="SeguimientoControlador.confirmCancel()" class="px-4 py-2.5 bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold rounded-md transition touch-target">Sí, cancelar pedido</button>
+            <button type="button" id="cancel-confirm-yes" onclick="SeguimientoControlador.confirmCancel()" class="px-4 py-2.5 bg-[#BE123C] hover:bg-[#9F1239] text-white text-xs font-semibold rounded-md transition touch-target">Sí, cancelar pedido</button>
             <button type="button" onclick="SeguimientoControlador.dismissCancel()" class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-[#0F172A] text-xs font-semibold rounded-md transition touch-target">No, mantenerlo</button>
           </div>
         </div>

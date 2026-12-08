@@ -1,7 +1,42 @@
 const AdminControlador = {
+  tokenDeLaTienda: () => {
+    const usuario = typeof Store !== 'undefined' && Store.data ? Store.data.currentUser : null;
+    return usuario && usuario.token ? usuario.token : null;
+  },
+
+  conManejoDeErrores: async (accion, textoDeError) => {
+    try {
+      return await accion();
+    } catch (err) {
+      if (!AdminView.handleAuthError(err)) AdminView.setStatus(err.message || textoDeError, 'error');
+      return null;
+    }
+  },
+
   loadProducts: async () => {
     AdminView.products = await SupabaseAPI.adminListProducts(AdminView.token);
     AdminView.showPanel(true);
+  },
+
+  cargarDatosSecundarios: async () => {
+    const [sets, reposiciones] = await Promise.all([
+      SupabaseAPI.adminListSets(AdminView.token).catch(() => []),
+      SupabaseAPI.adminListRestocks(AdminView.token).catch(() => [])
+    ]);
+    AdminView.sets = sets;
+    AdminView.reposiciones = reposiciones;
+    AdminView.notificar();
+  },
+
+  cargarTodo: async () => {
+    AdminView.cargando = true;
+    AdminView.notificar();
+    await AdminControlador.conManejoDeErrores(async () => {
+      await AdminControlador.loadProducts();
+      await AdminControlador.cargarDatosSecundarios();
+    }, 'No se pudo cargar el inventario.');
+    AdminView.cargando = false;
+    AdminView.notificar();
   },
 
   login: async (email, password) => {
@@ -13,8 +48,10 @@ const AdminControlador = {
     }
     try {
       const usuario = await SupabaseAPI.login(email, password);
+      if (typeof app !== 'undefined' && typeof app.startSession === 'function') await app.startSession(usuario);
       AdminView.saveToken(usuario && usuario.token);
       await AdminControlador.loadProducts();
+      AdminControlador.cargarDatosSecundarios();
       return true;
     } catch (err) {
       if (!AdminView.handleAuthError(err)) {
@@ -30,20 +67,73 @@ const AdminControlador = {
     AdminView.products = [];
     AdminView.mensaje = { texto: '', tipo: 'info' };
     AdminView.showPanel(false);
+    if (typeof app !== 'undefined' && typeof app.logoutUser === 'function') app.logoutUser();
+  },
+
+  cambiarPestana: pestana => {
+    AdminView.pestana = pestana;
+    AdminView.mensaje = { texto: '', tipo: 'info' };
+    AdminView.notificar();
+    if (pestana === 'movimientos') AdminControlador.cargarMovimientos();
+    if (pestana === 'reposiciones') AdminControlador.cargarReposiciones();
   },
 
   cambiarFiltro: (campo, valor) => {
     AdminView.filters = { ...AdminView.filters, [campo]: valor };
+    AdminView.pagina = 1;
     AdminView.notificar();
   },
 
-  buscarErrorDeGrados: (producto, editados) => {
+  cambiarPagina: pagina => {
+    AdminView.pagina = Math.min(Math.max(1, pagina), AdminView.totalPaginas());
+    AdminView.notificar();
+  },
+
+  verProductosConFiltro: estado => {
+    AdminView.filters = { ...AdminView.filters, estado, search: '', category: 'all' };
+    AdminView.pagina = 1;
+    AdminControlador.cambiarPestana('productos');
+  },
+
+  cargarMovimientos: async (sku = AdminView.filtroMovimientos) => {
+    AdminView.filtroMovimientos = sku || '';
+    await AdminControlador.conManejoDeErrores(async () => {
+      AdminView.movimientos = await SupabaseAPI.adminListMovements(AdminView.token, AdminView.filtroMovimientos);
+      AdminView.notificar();
+    }, 'No se pudo cargar el historial de stock.');
+  },
+
+  cargarReposiciones: async () => {
+    await AdminControlador.conManejoDeErrores(async () => {
+      AdminView.reposiciones = await SupabaseAPI.adminListRestocks(AdminView.token);
+      AdminView.notificar();
+    }, 'No se pudieron cargar las reposiciones.');
+  },
+
+  reposicionLlego: async () => {
+    await AdminControlador.cargarReposiciones();
+    await AdminControlador.conManejoDeErrores(() => AdminControlador.loadProducts(), 'No se pudo actualizar el inventario.');
+    AdminView.setStatus('Llegó una reposición: el stock se actualizó solo.');
+  },
+
+  abrirDialogo: (tipo, sku) => {
+    AdminView.dialogo = { tipo, sku };
+    AdminView.notificar();
+  },
+
+  cerrarDialogo: () => {
+    AdminView.dialogo = null;
+    AdminView.notificar();
+  },
+
+  buscarErrorDePrecios: (producto, editados) => {
     for (const grado of editados) {
-      const error = AdminView.validateGrade(grado.precio, grado.stock);
+      const error = AdminView.validateGrade(grado.precio, grado.stock_minimo);
       if (error) {
         const nombreGrado = AdminView.GRADE_LABELS[grado.grado] || grado.grado;
-        const campo = error.startsWith('El precio') ? 'precio' : 'stock';
-        return { grado: grado.grado, campo, texto: `${producto.nombre} (${nombreGrado}): ${error}` };
+        const campo = error.startsWith('El precio') ? 'precio' : 'minimo';
+        const texto = campo === 'precio' ? error : 'El stock mínimo debe ser un número entero mayor o igual a 0.';
+        return { grado: grado.grado, campo, texto: `${producto.nombre} (${nombreGrado}): ${texto}` };
       }
     }
     return null;
@@ -51,48 +141,82 @@ const AdminControlador = {
 
   gradosCambiados: (producto, editados) => editados.filter(grado => {
     const anterior = (producto.grados || []).find(original => original.grado === grado.grado) || {};
-    return Number(anterior.precio) !== Number(grado.precio) || Number(anterior.stock) !== Number(grado.stock);
+    return Number(anterior.precio) !== Number(grado.precio) || AdminView.minimoDe(anterior) !== Number(grado.stock_minimo);
   }),
 
-  saveRow: async (sku, editados) => {
-    const producto = AdminView.products.find(item => item.sku === sku);
-    if (!producto) return null;
-    const error = AdminControlador.buscarErrorDeGrados(producto, editados);
-    if (error) {
-      AdminView.setStatus(error.texto, 'error');
-      return error;
-    }
+  guardarPrecios: async (producto, editados) => {
     const cambiados = AdminControlador.gradosCambiados(producto, editados);
-    if (!cambiados.length) {
-      AdminView.setStatus(`${producto.nombre}: no hay cambios que guardar.`);
-      return null;
+    for (const grado of cambiados) {
+      await SupabaseAPI.adminUpdatePrice(AdminView.token, producto.sku, grado.grado, Number(grado.precio), Number(grado.stock_minimo));
     }
-    try {
-      for (const grado of cambiados) {
-        const guardado = await SupabaseAPI.adminUpdateGrade(AdminView.token, sku, grado.grado, Number(grado.precio), Number(grado.stock));
-        const destino = producto.grados.find(original => original.grado === grado.grado);
-        if (destino) {
-          destino.precio = guardado && guardado.precio != null ? Number(guardado.precio) : Number(grado.precio);
-          destino.stock = guardado && guardado.stock != null ? Number(guardado.stock) : Number(grado.stock);
-        }
-      }
-      AdminView.setStatus(`${producto.nombre}: cambios guardados.`);
-    } catch (err) {
-      if (!AdminView.handleAuthError(err)) AdminView.setStatus(err.message || 'No se pudieron guardar los cambios.', 'error');
+    return cambiados.length;
+  },
+
+  datosEditados: (producto, datos) => {
+    const campos = ['nombre', 'descripcion', 'imagen', 'numero', 'rareza', 'energia'];
+    return Object.fromEntries(campos
+      .filter(campo => datos[campo] !== undefined && String(datos[campo] ?? '').trim() !== String(producto[campo] ?? '').trim())
+      .map(campo => [campo, String(datos[campo] ?? '').trim()]));
+  },
+
+  guardarEdicion: async (sku, datos, editados) => {
+    const producto = AdminView.producto(sku);
+    if (!producto) return null;
+    if (!datos.nombre || datos.nombre.trim().length < 3) return { campo: 'nombre', texto: 'El nombre debe tener al menos 3 caracteres.' };
+    const error = AdminControlador.buscarErrorDePrecios(producto, editados);
+    if (error) return error;
+    const resultado = await AdminControlador.conManejoDeErrores(async () => {
+      const cambiosDeDatos = AdminControlador.datosEditados(producto, datos);
+      if (Object.keys(cambiosDeDatos).length) await SupabaseAPI.adminEditProduct(AdminView.token, sku, cambiosDeDatos);
+      const preciosCambiados = await AdminControlador.guardarPrecios(producto, editados);
+      await AdminControlador.loadProducts();
+      AdminView.dialogo = null;
+      const huboCambios = Object.keys(cambiosDeDatos).length || preciosCambiados;
+      AdminView.setStatus(huboCambios ? `${datos.nombre}: cambios guardados.` : `${producto.nombre}: no había cambios que guardar.`);
+      return true;
+    }, 'No se pudieron guardar los cambios.');
+    return resultado ? null : { campo: 'general', texto: AdminView.mensaje.texto };
+  },
+
+  registrarIngreso: async (sku, grado, cantidad, nota) => {
+    const unidades = Number(cantidad);
+    if (!Number.isInteger(unidades) || unidades <= 0) return 'La cantidad recibida debe ser un número entero mayor que 0.';
+    const producto = AdminView.producto(sku);
+    const resultado = await AdminControlador.conManejoDeErrores(async () => {
+      const guardado = await SupabaseAPI.adminRegisterIncoming(AdminView.token, sku, grado, unidades, nota);
+      await AdminControlador.loadProducts();
+      AdminView.dialogo = null;
+      const nombreGrado = AdminView.GRADE_LABELS[grado] || grado;
+      AdminView.setStatus(`${producto ? producto.nombre : sku} (${nombreGrado}): +${unidades} unidades. Stock actual: ${guardado ? guardado.stock : ''}.`);
+      return true;
+    }, 'No se pudo registrar el ingreso.');
+    return resultado ? null : AdminView.mensaje.texto;
+  },
+
+  eliminarProducto: async sku => {
+    const producto = AdminView.producto(sku);
+    const resultado = await AdminControlador.conManejoDeErrores(async () => {
+      await SupabaseAPI.adminDeleteProduct(AdminView.token, sku);
+      await AdminControlador.loadProducts();
+      AdminView.dialogo = null;
+      AdminView.setStatus(`${producto ? producto.nombre : sku}: eliminado del inventario.`);
+      return true;
+    }, 'No se pudo eliminar el producto.');
+    if (!resultado) {
+      AdminView.dialogo = null;
+      AdminView.notificar();
     }
-    return null;
+    return !!resultado;
   },
 
   toggleActive: async (sku) => {
-    const producto = AdminView.products.find(item => item.sku === sku);
+    const producto = AdminView.producto(sku);
     if (!producto) return;
-    try {
+    await AdminControlador.conManejoDeErrores(async () => {
       await SupabaseAPI.adminSetActive(AdminView.token, sku, !producto.activo);
       producto.activo = !producto.activo;
       AdminView.setStatus(`${producto.nombre}: ${producto.activo ? 'visible en la tienda' : 'oculto en la tienda'}.`);
-    } catch (err) {
-      if (!AdminView.handleAuthError(err)) AdminView.setStatus(err.message || 'No se pudo cambiar la visibilidad.', 'error');
-    }
+    }, 'No se pudo cambiar la visibilidad.');
   },
 
   recalcRow: (precioRaw) => {
@@ -101,18 +225,61 @@ const AdminControlador = {
       AdminView.setStatus('Escribe primero un precio Raw válido.', 'error');
       return null;
     }
-    AdminView.setStatus('Precios PSA recalculados. Pulsa "Guardar cambios" para aplicarlos.');
     return precios;
   },
 
-  init: () => {
-    let tokenGuardado = null;
-    try { tokenGuardado = sessionStorage.getItem(AdminView.STORAGE_KEY); } catch (e) { tokenGuardado = null; }
-    if (!tokenGuardado) return;
-    AdminView.token = tokenGuardado;
-    AdminControlador.loadProducts().catch(err => {
-      if (!AdminView.handleAuthError(err)) AdminView.setStatus(err.message || 'No se pudo cargar el inventario.', 'error');
-    });
+  validarNuevoProducto: datos => {
+    if (!datos.nombre || datos.nombre.trim().length < 3) return { campo: 'nuevo-nombre', texto: 'Escribe el nombre del producto (mínimo 3 caracteres).' };
+    if (datos.setElegido === 'nuevo' && !String(datos.set_nuevo || '').trim()) return { campo: 'nuevo-set-nombre', texto: 'Escribe el nombre de la nueva expansión.' };
+    if (!datos.grados.length) return { campo: 'nuevo-grados', texto: 'Marca al menos un grado que haya llegado.' };
+    for (const grado of datos.grados) {
+      const error = AdminView.validateGrade(grado.precio, grado.stock);
+      if (error) return { campo: `nuevo-${grado.grado}-${error.startsWith('El precio') ? 'precio' : 'stock'}`, texto: `${AdminView.GRADE_LABELS[grado.grado]}: ${error}` };
+    }
+    return null;
+  },
+
+  crearProducto: async datos => {
+    const error = AdminControlador.validarNuevoProducto(datos);
+    if (error) return error;
+    const { setElegido, ...producto } = datos;
+    const creado = await AdminControlador.conManejoDeErrores(async () => {
+      const respuesta = await SupabaseAPI.adminCreateProduct(AdminView.token, producto);
+      await AdminControlador.loadProducts();
+      AdminControlador.cargarDatosSecundarios();
+      AdminView.filters = { search: respuesta.sku, category: 'all', lowStock: false, estado: 'all' };
+      AdminView.pestana = 'productos';
+      AdminView.setStatus(`${respuesta.nombre} se creó y ya está a la venta en la tienda.`);
+      return respuesta;
+    }, 'No se pudo crear el producto.');
+    return creado ? null : { campo: 'general', texto: AdminView.mensaje.texto };
+  },
+
+  datosDesdeApi: carta => ({
+    nombre: carta.nombre,
+    numero: String(carta.id || '').split('-').pop(),
+    rareza: carta.rareza,
+    imagen: carta.imagen,
+    set: carta.set
+  }),
+
+  completarDesdeApi: async nombre => {
+    const texto = String(nombre || '').trim();
+    if (texto.length < 3 || typeof PokemonAPI === 'undefined') return null;
+    try {
+      const cartas = await PokemonAPI.instance.searchCards(texto);
+      const carta = (cartas || []).find(item => item.fuente !== 'local' && item.imagen && !item.imagen.includes('card-back'));
+      return carta ? AdminControlador.datosDesdeApi(carta) : null;
+    } catch (err) {
+      return null;
+    }
+  },
+
+  enlazar: () => {
+    const token = AdminControlador.tokenDeLaTienda();
+    if (!token) return;
+    AdminView.saveToken(token);
+    AdminControlador.cargarTodo();
   }
 };
 

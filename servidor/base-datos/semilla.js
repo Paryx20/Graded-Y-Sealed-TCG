@@ -23,6 +23,11 @@ const cargarProductos = () => {
   return sandbox.__PRODUCTS;
 };
 
+const stockMinimoPorGrado = grado => {
+  if (grado.startsWith('psa')) return 0;
+  return grado === 'sealed' ? 1 : 2;
+};
+
 const generarSeed = ({ solo = [] } = {}) => {
   const todos = cargarProductos();
   const products = solo.length ? todos.filter(p => solo.includes(p.id)) : todos;
@@ -65,7 +70,7 @@ const generarSeed = ({ solo = [] } = {}) => {
       const d = p.detalles_sellados || {};
       sealedRows.push(`  (${q(p.id)}, ${d.gramaje_gramos || 'null'}, ${d.cantidad_sobres_interior || 1}, true, ${d.es_pesado_verificado ? 'true' : 'false'}, ${q(d.estado || 'Sellado de fábrica')})`);
       const price = p.precioUnitario || p.precios.sealed;
-      gradeRows.push(`  (${q(p.id)}, 'sealed', null, ${price}, ${p.esSobre ? STOCK.sobre : STOCK.sealed})`);
+      gradeRows.push(`  (${q(p.id)}, 'sealed', null, ${price}, ${p.esSobre ? STOCK.sobre : STOCK.sealed}, ${stockMinimoPorGrado('sealed')})`);
       (p.historialBase || []).forEach((ratio, i) => historyRows.push(`  (${q(p.id)}, 'sealed', '${MONTHS[i]}', ${(price * ratio).toFixed(2)})`));
     } else {
       const number = (p.nombre.match(/#(\S+)/) || [])[1] || null;
@@ -74,7 +79,7 @@ const generarSeed = ({ solo = [] } = {}) => {
       const certs = { psa10: cert, psa9: cert + 100, psa8: cert + 200 };
       ['raw', 'psa8', 'psa9', 'psa10'].forEach(g => {
         if (!p.precios[g]) return;
-        gradeRows.push(`  (${q(p.id)}, '${g}', ${certs[g] ? q(String(certs[g])) : 'null'}, ${p.precios[g]}, ${STOCK[g]})`);
+        gradeRows.push(`  (${q(p.id)}, '${g}', ${certs[g] ? q(String(certs[g])) : 'null'}, ${p.precios[g]}, ${STOCK[g]}, ${stockMinimoPorGrado(g)})`);
       });
       (p.historialBase || []).forEach((ratio, i) => historyRows.push(`  (${q(p.id)}, 'psa10', '${MONTHS[i]}', ${(p.precios.psa10 * ratio).toFixed(2)})`));
     }
@@ -89,7 +94,7 @@ const generarSeed = ({ solo = [] } = {}) => {
   section('insert into productos (sku, nombre, tipo_discriminador, slug_categoria, codigo_set, descripcion, imagen_url, rendimiento_anual) values', prodRows);
   section('insert into detalles_cartas (producto_sku, numero_carta, rareza, tipo_energia) values', cardRows);
   section('insert into detalles_sellados (producto_sku, gramaje_gramos, cantidad_sobres_interior, tiene_celofan, es_pesado_verificado, estado_sellado) values', sealedRows);
-  section('insert into certificaciones_psa (producto_sku, grado, numero_certificacion, precio, stock_disponible) values', gradeRows);
+  section('insert into certificaciones_psa (producto_sku, grado, numero_certificacion, precio, stock_disponible, stock_minimo) values', gradeRows);
   section('insert into historial_precios (producto_sku, grado, mes, precio_usd) values', historyRows);
 
   return {
@@ -98,4 +103,4 @@ const generarSeed = ({ solo = [] } = {}) => {
   };
 };
 
-module.exports = { generarSeed };
+module.exports = { stockMinimoPorGrado, generarSeed };

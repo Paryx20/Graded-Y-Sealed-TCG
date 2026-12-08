@@ -33,9 +33,18 @@ El código sigue el patrón **Modelo–Vista–Controlador (MVC)**:
 | 1 | Filtra el catálogo | `CatalogoControlador.updateFilter()` cambia `Store.data.catalogFilters` y la vista `CatalogView` se redibuja |
 | 2 | Elige PSA 10 en la ficha | `ProductoControlador.selectCondition('psa10')` guarda el grado, calcula el precio con `PDPView.getConditionPrices()` y actualiza precio, stock y botones |
 | 3 | Añade a la bolsa | `ProductoControlador.addToCart()` → `app.addToCart()` agrega el producto a `Store.data.cart` y `Store.saveCart()` la guarda en `localStorage` |
-| 4 | Paga | `CheckoutControlador.processPayment()` sigue estos pasos con funciones pequeñas: `validarAntesDePagar()` → `leerFacturacion()` → `leerTarjeta()` → `prepararCuenta()` → `consultarBanco()` → `finalizeOrder()` |
-| 5 | Se guarda la orden | `finalizeOrder()` arma la orden con `crearOrden()` y la envía con `SupabaseAPI.saveOrder()`; el servidor revisa stock y precio |
-| 6 | Sigue el pedido | `pages/seguimiento.html` (`TrackingView` y `SeguimientoControlador`) muestra el avance y permite cancelar |
+| 4 | Pulsa "Ir a pagar" | `CheckoutControlador.irAPagar()`: sin sesión lleva a `login.html?volver=checkout`; al entrar, `app.destinoTrasSesion()` lo devuelve al checkout |
+| 5 | Elige envío o retiro | `CheckoutControlador.setDelivery()`; con retiro en tienda `CheckoutView.billingRules()` ya no pide dirección |
+| 6 | Paga | `CheckoutControlador.processPayment()`: `validarAntesDePagar()` → `leerFacturacion()` → `leerTarjeta()` → `guardarEnPerfil()` (solo si marcó la casilla) → `consultarBanco()` → `finalizeOrder()` |
+| 7 | Se guarda la orden | `finalizeOrder()` arma la orden con `crearOrden()` y la envía con `SupabaseAPI.saveOrder()`; `guardar_orden` revisa precio y resta el stock con `_mover_stock` (movimiento VENTA) |
+| 8 | Sigue el pedido | `pages/seguimiento.html` (`TrackingView` y `SeguimientoControlador`) muestra el avance y permite cancelar (movimiento CANCELACION) |
+
+### Stock automático
+
+`_mover_stock(sku, grado, tipo, cantidad)` (Supabase) y `stock.moverStock()` (`servidor/modelos/stock-modelo.js`)
+son la única forma de cambiar el stock: actualizan `certificaciones_psa`, guardan la fila en `movimientos_stock` y
+llaman a `_revisar_reposicion`, que pide `cantidad_reposicion` unidades al proveedor cuando el grado queda en o bajo
+su `stock_minimo`. `procesar_reposiciones()` recibe los pedidos cuya `fecha_llegada` ya pasó (3 minutos).
 
 ## 4. Las dos bases de datos
 
@@ -82,8 +91,10 @@ hay que volver a compilar; el test `test_react_y_orden` avisa si el `.js` quedó
 
 - `js/vistas/react/base-react.jsx`: `Icono` (iconos Lucide como SVG), `usarVista` (vuelve a dibujar el componente
   cuando cambia el estado) y `montar` (crea la raíz de React).
-- `js/vistas/react/panel-inventario.jsx`: `PanelInventario` → `CabeceraAdmin`, `FormularioAcceso`, `Inventario`,
-  `FiltrosInventario`, `TablaInventario`, `FilaProducto` y `CampoGrado`.
+- `js/vistas/react/panel-inventario.jsx`: `PanelInventario` → `FormularioAcceso` o `Inventario`, que tiene
+  `PestanasAdmin` y `ContenidoPestana`: `ResumenInventario`, `TablaInventario` (`FiltrosInventario`, `FilaProducto`,
+  `CeldaGrado`, `Paginacion`), `FormularioNuevoProducto`, `HistorialMovimientos` y `ListaReposiciones`; los diálogos
+  `DialogoEditar`, `DialogoIngreso` y `DialogoEliminar` usan `<dialog>` nativo (`VentanaDialogo`).
 - `js/vistas/react/explorar-cartas.jsx`: `ExplorarCartas` → `BuscadorCartas` (con `SelectorExpansion`),
   `BusquedasRapidas`, `ResultadosBusqueda` (`EsqueletoCarga`, `EstadoVacio`, `EstadoError`, `GrillaResultados`,
   `TarjetaCarta`) y `DetalleCarta`.
@@ -91,12 +102,12 @@ hay que volver a compilar; el test `test_react_y_orden` avisa si el `.js` quedó
 El MVC se mantiene con React:
 
 1. El estado vive en la vista (`AdminView`, `SearchResultsView`): productos, filtros, resultados, mensajes.
-2. Los componentes llaman al controlador (`AdminControlador.saveRow()`, `BusquedaControlador.handleInput()`).
+2. Los componentes llaman al controlador (`AdminControlador.crearProducto()`, `BusquedaControlador.handleInput()`).
 3. El controlador cambia el estado y llama a `notificar()`.
 4. `usarVista()` detecta el cambio y React vuelve a dibujar solo lo que cambió.
 
-Dentro de cada fila del panel, los valores que se están escribiendo (precio y stock) son estado local del
-componente con `React.useState`, y se envían al controlador al pulsar "Guardar cambios".
+Lo que se está escribiendo en un formulario (nuevo producto, editar, ingreso) es estado local del componente con
+`React.useState`, y se envía al controlador al pulsar el botón verde.
 
 En Explorar cartas los resultados salen de la expansión más nueva a la más antigua, y el selector "Expansión"
 permite buscar solo dentro de una expansión (`BusquedaControlador.cambiarExpansion()`, `?exp=` en la URL).
@@ -111,6 +122,8 @@ permite buscar solo dentro de una expansión (`BusquedaControlador.cambiarExpans
 | La navegación, la navbar y los diálogos | `js/controladores/app.js` |
 | El orden mezclado de Slabs PSA y Cartas raw | `js/vistas/catalog.js` (`ordenMezclado`) |
 | El visor 3D de la carta | `js/vistas/pdp.js` (`bindCard3DController`) |
-| El pago con tarjeta | `js/controladores/checkout-controlador.js` |
+| El pago con tarjeta y el envío o retiro | `js/controladores/checkout-controlador.js` |
+| El panel de administración | `js/vistas/admin.js`, `js/controladores/admin-controlador.js`, `js/vistas/react/panel-inventario.jsx` |
+| El stock automático | `base-datos/supabase/funciones_rpc.sql` (`_mover_stock`) y `servidor/modelos/stock-modelo.js` |
 | La conexión con SQLite | `servidor/base-datos/conexion.js` |
 | Las tablas | `base-datos/supabase/schema.sql` y `base-datos/sqlite/schema.sql` |

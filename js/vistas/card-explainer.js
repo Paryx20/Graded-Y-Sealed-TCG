@@ -69,7 +69,7 @@ const CardExplainer = {
             ${this.POINTS.map((p, i) => `
               <li>
                 <button type="button" id="${id}-item-${i}" class="explainer-item w-full text-left flex items-start gap-3 p-3 rounded-lg border border-slate-200 bg-white hover:border-slate-400 transition" onclick="CardExplainer.select('${id}', ${i})" aria-controls="${id}-detail">
-                  <span class="w-7 h-7 rounded-full ${p.face === 'back' ? 'bg-[#0F172A]' : 'bg-[#E11D48]'} text-white text-xs font-bold flex items-center justify-center flex-shrink-0" aria-hidden="true">${i + 1}</span>
+                  <span class="w-7 h-7 rounded-full ${p.face === 'back' ? 'bg-[#0F172A]' : 'bg-[#1D4ED8]'} text-white text-xs font-bold flex items-center justify-center flex-shrink-0" aria-hidden="true">${i + 1}</span>
                   <span class="text-sm font-semibold text-[#0F172A] pt-1">${p.title}</span>
                 </button>
               </li>`).join('')}
@@ -145,7 +145,7 @@ const CardExplainer = {
     const detail = document.getElementById(`${id}-detail`);
     if (detail) {
       detail.innerHTML = `
-        <p class="text-xs font-semibold text-[#BE123C]">Punto ${index + 1}</p>
+        <p class="text-xs font-semibold text-[#1D4ED8]">Punto ${index + 1}</p>
         <h3 class="text-base font-bold text-[#0F172A]">${point.title}</h3>
         <p class="text-sm text-slate-700 mt-1 leading-relaxed">${point.text}</p>`;
     }

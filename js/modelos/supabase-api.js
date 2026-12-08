@@ -20,7 +20,14 @@ const SupabaseAPI = {
     PASSWORD_IGUAL: 'La nueva contraseña debe ser distinta de la actual.',
     DATOS_NO_COINCIDEN: 'El correo y la cédula no corresponden a ninguna cuenta.',
     ORDEN_NO_ENCONTRADA: 'No encontramos ese pedido en tu cuenta.',
-    ORDEN_NO_CANCELABLE: 'Este pedido ya salió de la tienda y no se puede cancelar.'
+    ORDEN_NO_CANCELABLE: 'Este pedido ya salió de la tienda y no se puede cancelar.',
+    NOMBRE_INVALIDO: 'El nombre del producto debe tener al menos 3 caracteres.',
+    SIN_GRADOS: 'Agrega al menos un grado con precio.',
+    GRADO_INVALIDO: 'Ese grado no corresponde al tipo de producto.',
+    SET_INVALIDO: 'La expansión elegida no es válida.',
+    CANTIDAD_INVALIDA: 'La cantidad recibida debe ser un número entero mayor que 0.',
+    STOCK_MINIMO_INVALIDO: 'El stock mínimo debe ser un número entero mayor o igual a 0.',
+    PRODUCTO_CON_VENTAS: 'Este producto ya tiene ventas registradas: ocúltalo en lugar de eliminarlo.'
   },
 
   client() {
@@ -60,7 +67,8 @@ const SupabaseAPI = {
       phone: row.telefono || '',
       city: row.ciudad || '',
       address: row.direccion_principal || '',
-      token: row.token_sesion
+      token: row.token_sesion,
+      rol: row.rol || 'CLIENTE_REGISTRADO'
     };
   },
 
@@ -139,14 +147,46 @@ const SupabaseAPI = {
     return (await this.rpc('admin_listar_productos', { p_token: token })) || [];
   },
 
-  async adminUpdateGrade(token, sku, grade, price, stock) {
-    return this.rpc('admin_actualizar_grado', {
+  async adminUpdatePrice(token, sku, grade, price, minimumStock) {
+    return this.rpc('admin_actualizar_precio', {
       p_token: token,
       p_sku: sku,
       p_grado: grade,
       p_precio: price,
-      p_stock: stock
+      p_stock_minimo: minimumStock
     });
+  },
+
+  async adminRegisterIncoming(token, sku, grade, quantity, note) {
+    return this.rpc('admin_registrar_ingreso', { p_token: token, p_sku: sku, p_grado: grade, p_cantidad: quantity, p_nota: note || null });
+  },
+
+  async adminCreateProduct(token, product) {
+    return this.rpc('admin_crear_producto', { p_token: token, p_producto: product });
+  },
+
+  async adminEditProduct(token, sku, data) {
+    return this.rpc('admin_editar_producto', { p_token: token, p_sku: sku, p_datos: data });
+  },
+
+  async adminDeleteProduct(token, sku) {
+    return this.rpc('admin_eliminar_producto', { p_token: token, p_sku: sku });
+  },
+
+  async adminListSets(token) {
+    return (await this.rpc('admin_listar_sets', { p_token: token })) || [];
+  },
+
+  async adminListMovements(token, sku) {
+    return (await this.rpc('admin_listar_movimientos', { p_token: token, p_sku: sku || null })) || [];
+  },
+
+  async adminListRestocks(token) {
+    return (await this.rpc('admin_listar_reposiciones', { p_token: token })) || [];
+  },
+
+  async processRestocks() {
+    return this.rpc('procesar_reposiciones', {});
   },
 
   async adminSetActive(token, sku, active) {

@@ -8,7 +8,7 @@ const PasoGuia = ({ numero, texto }) => (
 const EncabezadoBusqueda = () => (
   <div className="mb-6 pb-5 border-b border-slate-200">
     <nav aria-label="Ruta de navegación" className="text-xs text-slate-600 mb-1.5">
-      <a href="index.html" className="hover:text-[#BE123C] hover:underline">Inicio</a>
+      <a href="index.html" className="hover:text-[#1D4ED8] hover:underline">Inicio</a>
       <span aria-hidden="true" className="mx-1">/</span>
       <span aria-current="page">Explorar cartas</span>
     </nav>
@@ -31,7 +31,7 @@ const AvisoReferencia = () => (
     <p>
       Estas cartas vienen de una base de datos pública y <strong>no forman parte de nuestro inventario</strong>.
       El precio de mercado es una referencia de TCGplayer (en dólares) y puede variar. Para comprar, usa el buscador de la tienda o
-      {' '}<a href={app.url('catalog')} className="font-semibold underline underline-offset-2 hover:text-[#BE123C]">revisa el catálogo</a>.
+      {' '}<a href={app.url('catalog')} className="font-semibold underline underline-offset-2 hover:text-[#1D4ED8]">revisa el catálogo</a>.
     </p>
   </div>
 );
@@ -263,7 +263,7 @@ const FichaCarta = ({ carta }) => {
           </dl>
           {producto
             ? (
-              <a href={app.url('pdp', { id: producto.id })} className="mt-5 w-full inline-flex justify-center items-center gap-2 px-4 py-2.5 bg-[#E11D48] hover:bg-[#BE123C] text-white text-sm font-semibold rounded-md">
+              <a href={app.url('pdp', { id: producto.id })} className="mt-5 w-full inline-flex justify-center items-center gap-2 px-4 py-2.5 bg-[#047857] hover:bg-[#065F46] text-white text-sm font-semibold rounded-md">
                 <Icono nombre="Store" /> Ver en la tienda
               </a>
             )

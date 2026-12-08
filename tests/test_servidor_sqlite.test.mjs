@@ -130,8 +130,10 @@ test('Panel de inventario: solo ADMIN, y el cambio de precio se ve en el catálo
     const lista = await s.rpc('admin_listar_productos', { p_token: token });
     assert.deepEqual(lista.data.find(p => p.sku === PIKACHU).grados.map(g => g.grado), ['raw', 'psa8', 'psa9', 'psa10']);
 
-    assert.equal((await s.rpc('admin_actualizar_grado', { p_token: token, p_sku: PIKACHU, p_grado: 'raw', p_precio: 0, p_stock: 1 })).error, 'PRECIO_INVALIDO');
-    await s.rpc('admin_actualizar_grado', { p_token: token, p_sku: PIKACHU, p_grado: 'raw', p_precio: 40.555, p_stock: 9 });
+    assert.equal((await s.rpc('admin_actualizar_precio', { p_token: token, p_sku: PIKACHU, p_grado: 'raw', p_precio: 0, p_stock_minimo: 2 })).error, 'PRECIO_INVALIDO');
+    await s.rpc('admin_actualizar_precio', { p_token: token, p_sku: PIKACHU, p_grado: 'raw', p_precio: 40.555, p_stock_minimo: 2 });
+    assert.equal((await s.rpc('admin_registrar_ingreso', { p_token: token, p_sku: PIKACHU, p_grado: 'raw', p_cantidad: 0 })).error, 'CANTIDAD_INVALIDA');
+    await s.rpc('admin_registrar_ingreso', { p_token: token, p_sku: PIKACHU, p_grado: 'raw', p_cantidad: 3, p_nota: 'Compra al proveedor' });
     await s.rpc('admin_cambiar_activo', { p_token: token, p_sku: 'charizard-ex-paldean', p_activo: false });
 
     const catalogo = (await fetch(`${s.base}/api/catalogo`).then(x => x.json())).data;

@@ -29,6 +29,11 @@
             sans: ['Inter', 'system-ui', 'sans-serif'],
             display: ['"Space Grotesk"', 'Inter', 'system-ui', 'sans-serif']
           },
+          fontSize: {
+            xs: ['0.875rem', '1.3rem'],
+            sm: ['1rem', '1.5rem'],
+            base: ['1.0625rem', '1.65rem']
+          },
           colors: {
             brand: {
               charcoal: '#0F172A',
@@ -49,7 +54,7 @@
   </script>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
-<body data-page="pdp" class="bg-[#F8FAFC] text-[#0F172A] antialiased selection:bg-[#E11D48] selection:text-white min-h-screen flex flex-col">
+<body data-page="pdp" class="bg-[#F8FAFC] text-[#0F172A] antialiased selection:bg-[#1D4ED8] selection:text-white min-h-screen flex flex-col">
 
   <a href="pages/producto.html#app-view" class="skip-link">Saltar al contenido principal</a>
 
@@ -61,10 +66,10 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <a href="index.html" class="flex items-center gap-2.5 flex-shrink-0 group" aria-label="Ir al inicio de Graded and Sealed TCG">
-          <img 
-            src="assets/img/logo/logo.png" 
-            alt="Graded &amp; Sealed TCG" 
-            width="51" 
+          <img
+            src="assets/img/logo/logo.png"
+            alt="Graded &amp; Sealed TCG"
+            width="51"
             height="40"
             class="h-10 w-auto object-contain brand-logo"
           />
@@ -78,16 +83,16 @@
       <div id="search-container" class="search-container-spotlight flex-1 max-w-xl mx-2 relative">
         <form onsubmit="event.preventDefault(); app.executeGlobalSearch(document.getElementById('global-search').value);" class="relative flex items-center w-full" role="search">
           <label for="global-search" class="sr-only">Buscar por carta, expansión o grado PSA</label>
-          <input 
-            id="global-search" 
-            type="search" 
+          <input
+            id="global-search"
+            type="search"
             autocomplete="off"
-            placeholder="Buscar Charizard, Moonbreon, Lugia, Base Set 1999..." 
+            placeholder="Buscar Charizard, Moonbreon, Lugia, Base Set 1999..."
             class="w-full pl-4 pr-11 py-2 text-xs sm:text-sm bg-[#1E293B] border border-slate-700 rounded-md text-white placeholder-slate-400 focus:placeholder-slate-600 focus:bg-white focus:text-[#0F172A] focus:border-[#D97706] transition"
           />
-          <button 
-            type="submit" 
-            class="absolute right-1.5 p-1.5 bg-[#E11D48] hover:bg-[#BE123C] text-white rounded-lg transition"
+          <button
+            type="submit"
+            class="absolute right-1.5 p-1.5 bg-slate-600 hover:bg-slate-500 text-white rounded-lg transition"
             aria-label="Ejecutar búsqueda"
           >
             <i data-lucide="search" class="w-4 h-4"></i>
@@ -98,17 +103,23 @@
       </div>
 
       <nav class="flex items-center gap-2" aria-label="Herramientas de usuario">
-        <a 
-          href="pages/catalogo.html" 
+        <button
+          type="button"
+          id="catalog-toggle"
           data-page-link="catalog"
-          class="hidden md:flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-slate-200 hover:text-white hover:bg-[#1E293B] rounded-md transition touch-target"
+          aria-expanded="false"
+          aria-controls="catalog-menu"
+          onclick="app.toggleCatalogMenu()"
+          class="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-slate-200 hover:text-white hover:bg-[#1E293B] rounded-md transition touch-target"
         >
           <i data-lucide="layout-grid" class="w-4 h-4 text-[#FEF3C7]"></i>
-          <span>Catálogo</span>
-        </a>
+          <span class="hidden sm:inline">Catálogo</span>
+          <span class="sr-only sm:hidden">Abrir el catálogo</span>
+          <i data-lucide="chevron-down" class="w-4 h-4 catalog-chevron"></i>
+        </button>
 
-        <a 
-          href="pages/seguimiento.html" 
+        <a
+          href="pages/seguimiento.html"
           data-page-link="tracking"
           class="hidden lg:flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-slate-200 hover:text-white hover:bg-[#1E293B] rounded-md transition touch-target"
         >
@@ -116,7 +127,7 @@
           <span>Tracking</span>
         </a>
 
-        <button 
+        <button
           type="button"
           id="btn-nav-account"
           onclick="app.handleNavAccountClick()"
@@ -127,15 +138,26 @@
           <span id="nav-user-label" class="hidden sm:inline">Mi Cuenta</span>
         </button>
 
-        <a 
-          href="pages/carrito.html" 
-          class="relative flex items-center gap-2 px-3.5 py-2 text-xs font-extrabold text-white bg-[#E11D48] hover:bg-[#BE123C] rounded-md transition shadow touch-target"
+        <a
+          href="pages/admin.html"
+          id="btn-nav-admin"
+          data-page-link="admin"
+          class="hidden items-center gap-1.5 px-3 py-2 text-xs font-extrabold text-[#0F172A] bg-[#FEF3C7] hover:bg-[#FDE68A] rounded-md transition touch-target"
+          aria-label="Panel de administración"
+        >
+          <i data-lucide="shield-check" class="w-4 h-4"></i>
+          <span class="hidden lg:inline">Panel admin</span>
+        </a>
+
+        <a
+          href="pages/carrito.html"
+          class="relative flex items-center gap-2 px-3.5 py-2 text-xs font-extrabold text-white bg-[#047857] hover:bg-[#065F46] rounded-md transition shadow touch-target"
           aria-label="Ver bolsa de compras"
         >
           <i data-lucide="shopping-bag" class="w-4 h-4"></i>
           <span class="hidden md:inline">Bolsa</span>
-          <span 
-            id="cart-badge" 
+          <span
+            id="cart-badge"
             class="px-1.5 py-0.5 text-xs font-black bg-[#0F172A] text-[#FEF3C7] rounded-full min-w-[20px] text-center"
           >
             0
@@ -146,18 +168,7 @@
 
     <nav class="category-bar relative bg-[#1E293B] border-t border-slate-800/80" aria-label="Categorías del catálogo">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-6 overflow-x-auto no-scrollbar whitespace-nowrap">
-        <ul class="flex items-stretch gap-1 text-[13px] font-semibold">
-          <li><a href="pages/catalogo.html" data-nav="all" class="category-link"><i data-lucide="layout-grid" class="w-4 h-4"></i>Todo</a></li>
-          <li><a href="pages/catalogo.html?cat=psa" data-nav="cat:psa" class="category-link"><i data-lucide="award" class="w-4 h-4"></i>Slabs PSA</a></li>
-          <li><a href="pages/catalogo.html?cat=raw" data-nav="cat:raw" class="category-link"><i data-lucide="layers" class="w-4 h-4"></i>Cartas raw</a></li>
-          <li><a href="pages/catalogo.html?cat=sealed" data-nav="cat:sealed" class="category-link"><i data-lucide="package" class="w-4 h-4"></i>Sellados</a></li>
-          <li class="category-divider" aria-hidden="true"></li>
-          <li>
-            <button type="button" id="expansions-toggle" class="category-link" data-nav="set" aria-expanded="false" aria-controls="expansions-menu" onclick="app.toggleExpansionsMenu()">
-              <i data-lucide="library" class="w-4 h-4" aria-hidden="true"></i>Expansiones<i data-lucide="chevron-down" class="w-4 h-4 expansions-chevron" aria-hidden="true"></i>
-            </button>
-          </li>
-          <li class="category-divider" aria-hidden="true"></li>
+        <ul class="flex items-stretch gap-1 text-sm font-semibold">
           <li><a href="pages/busqueda.html" data-page-link="search-results" class="category-link"><i data-lucide="database" class="w-4 h-4"></i>Explorar cartas</a></li>
           <li><a href="pages/guia.html" data-page-link="guide" class="category-link"><i data-lucide="book-open" class="w-4 h-4" aria-hidden="true"></i>Guía</a></li>
           <li class="category-divider lg:hidden" aria-hidden="true"></li>
@@ -165,8 +176,8 @@
         </ul>
         <span class="hidden xl:block text-xs text-slate-400">Envíos a todo Ecuador desde Quito</span>
       </div>
-      <div id="expansions-menu" class="expansions-menu hidden" role="region" aria-label="Expansiones"></div>
     </nav>
+    <div id="catalog-menu" class="catalog-menu" role="region" aria-label="Catálogo" aria-hidden="true"></div>
   </header>
 
   <div id="undo-banner" role="status" aria-live="polite" class="hidden bg-[#0F172A] text-white border-b border-slate-700 px-4 py-2.5">
@@ -176,17 +187,17 @@
         <span id="undo-text">Ítem eliminado de la bolsa.</span>
       </div>
       <div class="flex items-center gap-3">
-        <button 
-          type="button" 
+        <button
+          type="button"
           id="undo-action-btn"
-          onclick="app.undoLastDeletion()" 
+          onclick="app.undoLastDeletion()"
           class="font-bold text-[#FEF3C7] hover:underline"
         >
           [Deshacer acción]
         </button>
-        <button 
-          type="button" 
-          onclick="document.getElementById('undo-banner').classList.add('hidden')" 
+        <button
+          type="button"
+          onclick="document.getElementById('undo-banner').classList.add('hidden')"
           class="inline-flex items-center justify-center min-w-6 min-h-6 p-1 rounded text-slate-400 hover:text-white"
           aria-label="Cerrar aviso"
         >
@@ -210,7 +221,7 @@
 
   <div id="payment-modal" class="modal-backdrop fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-payment-title">
     <div tabindex="-1" class="modal-content bg-white border border-slate-200 rounded-lg max-w-md w-full p-8 text-center shadow-lg">
-      <div class="w-16 h-16 rounded-full bg-rose-50 text-[#BE123C] border border-rose-100 flex items-center justify-center mx-auto mb-4">
+      <div class="w-16 h-16 rounded-full bg-[#D1FAE5] text-[#047857] border border-emerald-100 flex items-center justify-center mx-auto mb-4">
         <i data-lucide="shield-check" class="w-8 h-8"></i>
       </div>
       <h2 id="modal-payment-title" class="text-xl font-black text-[#0F172A] tracking-tight">Procesando Transacción Segura</h2>
@@ -218,12 +229,12 @@
         Conectando con la pasarela bancaria segura...
       </p>
       <div class="mt-6 flex flex-col items-center gap-4">
-        <div class="w-10 h-10 border-4 border-slate-200 border-t-[#E11D48] rounded-full animate-spin-smooth"></div>
+        <div class="w-10 h-10 border-4 border-slate-200 border-t-[#047857] rounded-full animate-spin-smooth"></div>
         <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden border border-slate-200">
-          <div id="payment-progress-bar" class="bg-[#E11D48] h-full rounded-full transition-all duration-700 ease-out" style="width: 20%;"></div>
+          <div id="payment-progress-bar" class="bg-[#047857] h-full rounded-full transition-all duration-700 ease-out" style="width: 20%;"></div>
         </div>
       </div>
-      <button type="button" id="payment-cancel-btn" onclick="CheckoutControlador.cancelPayment()" class="mt-5 inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-[#0F172A] transition">
+      <button type="button" id="payment-cancel-btn" onclick="CheckoutControlador.cancelPayment()" class="mt-5 inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-md border border-[#BE123C] bg-white hover:bg-rose-50 text-sm font-semibold text-[#BE123C] transition">
         <i data-lucide="x-circle" class="w-4 h-4" aria-hidden="true"></i>
         <span>Cancelar pago</span>
       </button>
@@ -246,9 +257,9 @@
             <p class="text-xs text-slate-500">Estándar internacional de graduación y custodia</p>
           </div>
         </div>
-        <button 
-          type="button" 
-          onclick="app.closePSAGuideModal()" 
+        <button
+          type="button"
+          onclick="app.closePSAGuideModal()"
           class="p-1.5 text-slate-500 hover:text-[#0F172A] rounded-lg hover:bg-slate-100 transition"
           aria-label="Cerrar guía PSA"
         >
@@ -301,10 +312,10 @@
       </div>
 
       <div class="mt-6 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <a id="psa-guide-full-link" href="pages/guia.html#guia-psa" class="text-xs font-semibold text-[#BE123C] hover:underline underline-offset-2">Ver la guía completa</a>
-        <button 
-          type="button" 
-          onclick="app.closePSAGuideModal()" 
+        <a id="psa-guide-full-link" href="pages/guia.html#guia-psa" class="text-xs font-semibold text-[#1D4ED8] hover:underline underline-offset-2">Ver la guía completa</a>
+        <button
+          type="button"
+          onclick="app.closePSAGuideModal()"
           class="px-5 py-2.5 bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-extrabold rounded-md transition"
         >
           Entendido
@@ -325,17 +336,17 @@
         Esta acción retirará el producto seleccionado de tu carrito actual.
       </p>
       <div class="mt-6 flex items-center gap-3">
-        <button 
-          type="button" 
-          onclick="app.cancelRemoveItem()" 
+        <button
+          type="button"
+          onclick="app.cancelRemoveItem()"
           class="flex-1 py-2.5 px-4 border border-slate-300 hover:bg-slate-100 text-[#0F172A] text-xs font-bold rounded-md transition touch-target"
         >
           Cancelar
         </button>
-        <button 
-          type="button" 
+        <button
+          type="button"
           onclick="app.confirmRemoveItem()" 
-          class="flex-1 py-2.5 px-4 bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-extrabold rounded-md transition shadow touch-target"
+          class="flex-1 py-2.5 px-4 bg-[#BE123C] hover:bg-[#9F1239] text-white text-xs font-extrabold rounded-md transition shadow touch-target"
         >
           Eliminar
         </button>
@@ -348,13 +359,13 @@
       <div class="flex flex-col md:flex-row items-center justify-between gap-6 pb-6 border-b border-slate-800">
         <div class="flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left">
           <div class="flex items-center gap-2.5">
-            <img 
-              src="assets/img/logo/logo.png" 
-              alt="" 
-              width="51" 
+            <img
+              src="assets/img/logo/logo.png"
+              alt=""
+              width="51"
               height="40"
-              class="h-9 w-auto object-contain brand-logo" 
-              onerror="this.onerror=null; this.src='https://placehold.co/80x100/E11D48/FFFFFF?text=G%26S';" 
+              class="h-9 w-auto object-contain brand-logo"
+              onerror="this.onerror=null; this.src='https://placehold.co/80x100/E11D48/FFFFFF?text=G%26S';"
             />
             <span class="font-black text-base text-white tracking-tight">GRADED &amp; SEALED TCG</span>
           </div>

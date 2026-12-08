@@ -9,8 +9,11 @@ Proyecto académico de la materia Interacción Humano-Computador (PUCE). No tien
 
 - Catálogo con filtros por categoría, era, energía y precio; solo muestra lo que tiene stock en cada grado.
 - Ficha de producto con visor 3D de la carta o de la caja sellada.
+- Menú "Catálogo" desplegable con las categorías y las expansiones.
 - Bolsa de compras con control de stock y opción de deshacer.
-- Checkout con validación de datos y tarjetas de prueba.
+- Checkout solo con cuenta: primero se elige envío o retiro en tienda y los datos de facturación salen del perfil.
+- Panel de administración (botón visible solo para el rol ADMIN) con alta, edición, ocultar y borrado de productos.
+- Stock automático: ventas, cancelaciones, ingresos y reposiciones al proveedor quedan en un historial; nadie escribe el stock a mano.
 - Registro e inicio de sesión con contraseñas cifradas con bcrypt (funciones RPC en Supabase o API de Express con SQLite).
 - Perfil con historial de órdenes y seguimiento de pedidos.
 - Buscador de la tienda (solo inventario) y página "Explorar cartas", que consulta la API pública de Pokémon TCG solo como referencia.
@@ -126,10 +129,11 @@ dependencias de desarrollo (en el navegador React se carga por CDN). Después de
 
 La conexión está en `js/configuracion/supabase-config.js` y solo usa la clave pública (*publishable key*).
 En el editor SQL de Supabase ejecuta, en orden, `base-datos/supabase/schema.sql`, `funciones_rpc.sql`,
-`admin_rpc.sql` y `seed_catalogo.sql`.
+`admin_rpc.sql` y `seed_catalogo.sql`. Sobre una base creada antes de la versión 28, ejecuta una sola vez
+`base-datos/supabase/migracion-v28.sql`.
 
 Las tarjetas de prueba para el checkout están en [docs/tarjetas-de-prueba.md](docs/tarjetas-de-prueba.md), y la guía
-para reponer stock en [docs/guia-inventario.md](docs/guia-inventario.md).
+del panel de administración y del stock automático en [docs/guia-inventario.md](docs/guia-inventario.md).
 
 ## Tests
 

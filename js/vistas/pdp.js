@@ -385,12 +385,12 @@ const PDPView = {
                   <button 
                     type="button" 
                     onclick="PDPView.setInspectorMode('front')" 
-                    class="p-3 rounded-md border-2 text-left transition flex flex-col justify-between ${mode === 'front' ? 'border-[#E11D48] bg-rose-50/40' : 'border-slate-200 bg-[#F8FAFC] hover:border-slate-400'}"
+                    class="p-3 rounded-md border-2 text-left transition flex flex-col justify-between ${mode === 'front' ? 'border-[#0F172A] bg-slate-50' : 'border-slate-200 bg-[#F8FAFC] hover:border-slate-400'}"
                     aria-pressed="${mode === 'front'}"
                   >
                     <div class="flex items-center justify-between">
                       <span class="text-xs font-bold text-[#0F172A]">Frontal Completo</span>
-                      <i data-lucide="sparkles" class="w-4 h-4 ${mode === 'front' ? 'text-[#BE123C]' : 'text-slate-500'}"></i>
+                      <i data-lucide="sparkles" class="w-4 h-4 ${mode === 'front' ? 'text-[#0F172A]' : 'text-slate-500'}"></i>
                     </div>
                     <span class="text-xs text-slate-500 mt-0.5">Holograma intacto</span>
                   </button>
@@ -398,12 +398,12 @@ const PDPView = {
                   <button 
                     type="button" 
                     onclick="PDPView.setInspectorMode('back')" 
-                    class="p-3 rounded-md border-2 text-left transition flex flex-col justify-between ${mode === 'back' ? 'border-[#E11D48] bg-rose-50/40' : 'border-slate-200 bg-[#F8FAFC] hover:border-slate-400'}"
+                    class="p-3 rounded-md border-2 text-left transition flex flex-col justify-between ${mode === 'back' ? 'border-[#0F172A] bg-slate-50' : 'border-slate-200 bg-[#F8FAFC] hover:border-slate-400'}"
                     aria-pressed="${mode === 'back'}"
                   >
                     <div class="flex items-center justify-between">
                       <span class="text-xs font-bold text-[#0F172A]">Reverso y Bordes</span>
-                      <i data-lucide="flip-horizontal" class="w-4 h-4 ${mode === 'back' ? 'text-[#BE123C]' : 'text-slate-500'}"></i>
+                      <i data-lucide="flip-horizontal" class="w-4 h-4 ${mode === 'back' ? 'text-[#0F172A]' : 'text-slate-500'}"></i>
                     </div>
                     <span class="text-xs text-slate-500 mt-0.5">Reverso oficial (Giro 3D Y)</span>
                   </button>
@@ -411,12 +411,12 @@ const PDPView = {
                     type="button"
                     id="pdp-mode-slab"
                     onclick="PDPView.setInspectorMode('slab')"
-                    class="${isRaw ? 'hidden ' : ''}p-3 rounded-md border-2 text-left transition flex flex-col justify-between ${mode === 'slab' ? 'border-[#E11D48] bg-rose-50/40' : 'border-slate-200 bg-[#F8FAFC] hover:border-slate-400'}"
+                    class="${isRaw ? 'hidden ' : ''}p-3 rounded-md border-2 text-left transition flex flex-col justify-between ${mode === 'slab' ? 'border-[#0F172A] bg-slate-50' : 'border-slate-200 bg-[#F8FAFC] hover:border-slate-400'}"
                     aria-pressed="${mode === 'slab'}"
                   >
                     <div class="flex items-center justify-between">
                       <span class="text-xs font-bold text-[#0F172A]">Slab &amp; Empaque</span>
-                      <i data-lucide="shield-check" class="w-4 h-4 ${mode === 'slab' ? 'text-[#BE123C]' : 'text-slate-500'}"></i>
+                      <i data-lucide="shield-check" class="w-4 h-4 ${mode === 'slab' ? 'text-[#0F172A]' : 'text-slate-500'}"></i>
                     </div>
                     <span class="text-xs text-slate-500 mt-0.5">Sello de autenticidad PSA</span>
                   </button>
@@ -445,7 +445,7 @@ const PDPView = {
                   <button 
                     type="button" 
                     onclick="app.openPSAGuideModal()" 
-                    class="inline-flex items-center gap-1 text-xs font-bold text-[#BE123C] hover:text-[#9F1239] underline underline-offset-2 transition"
+                    class="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:text-[#1E3A8A] underline underline-offset-2 transition"
                   >
                     <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
                     <span>¿Qué es un grado PSA?</span>
@@ -528,7 +528,7 @@ const PDPView = {
                   id="pdp-add-to-cart"
                   onclick="ProductoControlador.addToCart()"
                   ${soldOut ? 'disabled' : ''}
-                  class="flex-1 py-3.5 px-6 bg-[#E11D48] hover:bg-[#BE123C] text-white text-base font-semibold rounded-md transition shadow-sm flex items-center justify-center gap-2 touch-target disabled:bg-slate-400 disabled:cursor-not-allowed"
+                  class="flex-1 py-3.5 px-6 bg-[#047857] hover:bg-[#065F46] text-white text-base font-semibold rounded-md transition shadow-sm flex items-center justify-center gap-2 touch-target disabled:bg-slate-400 disabled:cursor-not-allowed"
                 >
                   <i data-lucide="${soldOut ? 'ban' : 'shopping-bag'}" class="w-5 h-5"></i>
                   <span>${soldOut ? 'Agotado' : 'Añadir a la bolsa'}</span>
@@ -576,7 +576,7 @@ const PDPView = {
             <h2 id="pdp-related-title" class="text-xl font-bold text-[#0F172A] tracking-tight">${title}</h2>
             <p class="text-sm text-slate-600 mt-0.5">${intro}</p>
           </div>
-          <a href="pages/catalogo.html?set=${encodeURIComponent(product.expansion)}" class="text-sm font-semibold text-[#BE123C] hover:underline underline-offset-2 inline-flex items-center gap-1 self-start sm:self-auto">
+          <a href="pages/catalogo.html?set=${encodeURIComponent(product.expansion)}" class="text-sm font-semibold text-[#1D4ED8] hover:underline underline-offset-2 inline-flex items-center gap-1 self-start sm:self-auto">
             <span>Ver toda la expansión</span>
             <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
           </a>
@@ -588,7 +588,7 @@ const PDPView = {
                 <img src="${p.imagenLocal}" alt="${p.nombre}" width="160" height="224" loading="lazy" decoding="async" class="max-h-full max-w-full object-contain"
                   onerror="this.onerror=null; this.src='${p.imagenFallbackUrl || 'assets/img/cards/card-back.png'}'" />
               </div>
-              <span class="mt-2 text-sm font-semibold text-[#0F172A] group-hover:text-[#BE123C] line-clamp-2">${p.nombre}</span>
+              <span class="mt-2 text-sm font-semibold text-[#0F172A] group-hover:text-[#1D4ED8] line-clamp-2">${p.nombre}</span>
             </a>`).join('')}
         </div>
       </section>

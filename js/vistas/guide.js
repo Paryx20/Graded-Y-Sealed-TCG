@@ -5,6 +5,7 @@ const GuideView = {
     { id: 'guia-estado', label: 'Estado de una carta' },
     { id: 'guia-psa', label: 'Notas PSA' },
     { id: 'guia-comprar', label: 'Cómo comprar' },
+    { id: 'guia-colores', label: 'Qué significa cada color' },
     { id: 'guia-preguntas', label: 'Preguntas frecuentes' }
   ],
 
@@ -13,7 +14,7 @@ const GuideView = {
     return `
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
         <nav aria-label="Ruta de navegación" class="text-xs text-slate-600 mb-3">
-          <a href="index.html" class="hover:text-[#BE123C] hover:underline">Inicio</a>
+          <a href="index.html" class="hover:text-[#1D4ED8] hover:underline">Inicio</a>
           <span aria-hidden="true" class="mx-1">/</span>
           <span aria-current="page">Guía</span>
         </nav>
@@ -29,7 +30,7 @@ const GuideView = {
               <p class="text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">En esta guía</p>
               <ol class="space-y-1 text-sm">
                 ${this.SECTIONS.map((s, i) => `
-                  <li><a href="pages/guia.html#${s.id}" class="flex items-center gap-2 px-2 py-1.5 rounded-md text-[#0F172A] hover:bg-slate-100 hover:text-[#BE123C]"><span class="text-xs font-bold text-slate-500 w-4">${i + 1}</span>${s.label}</a></li>`).join('')}
+                  <li><a href="pages/guia.html#${s.id}" class="flex items-center gap-2 px-2 py-1.5 rounded-md text-[#0F172A] hover:bg-slate-100 hover:text-[#1D4ED8]"><span class="text-xs font-bold text-slate-500 w-4">${i + 1}</span>${s.label}</a></li>`).join('')}
               </ol>
             </nav>
           </aside>
@@ -40,6 +41,7 @@ const GuideView = {
             ${this.renderConditions()}
             ${this.renderPsa()}
             ${this.renderHowToBuy()}
+            ${this.renderColores()}
             ${this.renderFaq()}
           </div>
         </div>
@@ -50,7 +52,7 @@ const GuideView = {
   sectionTitle(id, number, title, intro) {
     return `
       <div class="max-w-2xl mb-5">
-        <p class="text-sm font-semibold text-[#BE123C]">Paso ${number}</p>
+        <p class="text-sm font-semibold text-[#1D4ED8]">Paso ${number}</p>
         <h2 id="${id}-title" class="text-2xl font-bold text-[#0F172A] tracking-tight mt-0.5">${title}</h2>
         ${intro ? `<p class="text-base text-slate-600 mt-2">${intro}</p>` : ''}
       </div>`;
@@ -68,10 +70,10 @@ const GuideView = {
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           ${items.map(i => `
             <article class="bg-white border border-slate-200 rounded-lg p-5 flex flex-col">
-              <div class="w-11 h-11 rounded-md bg-[#FFF1F2] text-[#BE123C] flex items-center justify-center"><i data-lucide="${i.icon}" class="w-6 h-6" aria-hidden="true"></i></div>
+              <div class="w-11 h-11 rounded-md bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center"><i data-lucide="${i.icon}" class="w-6 h-6" aria-hidden="true"></i></div>
               <h3 class="mt-3 text-lg font-bold text-[#0F172A]">${i.title}</h3>
               <p class="mt-1 text-sm text-slate-600 leading-relaxed flex-1">${i.text}</p>
-              <a href="${i.link}" class="mt-4 text-sm font-semibold text-[#BE123C] hover:underline underline-offset-2 inline-flex items-center gap-1">${i.cta}<i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i></a>
+              <a href="${i.link}" class="mt-4 text-sm font-semibold text-[#1D4ED8] hover:underline underline-offset-2 inline-flex items-center gap-1">${i.cta}<i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i></a>
             </article>`).join('')}
         </div>
       </section>`;
@@ -128,7 +130,7 @@ const GuideView = {
           ${grades.map(g => `
             <div class="bg-white border border-slate-200 rounded-lg p-5">
               <p class="text-2xl font-bold text-[#0F172A]">${g.grade}</p>
-              <p class="text-sm font-semibold text-[#BE123C]">${g.name}</p>
+              <p class="text-sm font-semibold text-[#1D4ED8]">${g.name}</p>
               <p class="mt-2 text-sm text-slate-600 leading-relaxed">${g.text}</p>
             </div>`).join('')}
         </div>
@@ -145,7 +147,7 @@ const GuideView = {
           <div class="bg-[#F8FAFC] border border-slate-200 rounded-lg p-5">
             <h3 class="text-base font-bold text-[#0F172A] flex items-center gap-2"><i data-lucide="badge-check" class="w-5 h-5 text-slate-600" aria-hidden="true"></i>Cómo leer la etiqueta del estuche</h3>
             <p class="mt-2 text-sm text-slate-600 leading-relaxed">Arriba del estuche hay una etiqueta con el nombre de la carta, su expansión, la nota y un <strong class="text-[#0F172A]">número de certificado</strong>. Con ese número cualquiera puede comprobar en la web de PSA que la carta es original.</p>
-            <button type="button" onclick="app.openPSAGuideModal()" class="mt-3 text-sm font-semibold text-[#BE123C] hover:underline underline-offset-2">Ver el resumen de notas</button>
+            <button type="button" onclick="app.openPSAGuideModal()" class="mt-3 text-sm font-semibold text-[#1D4ED8] hover:underline underline-offset-2">Ver el resumen de notas</button>
           </div>
         </div>
       </section>`;
@@ -166,7 +168,7 @@ const GuideView = {
             <li class="bg-white border border-slate-200 rounded-lg p-5">
               <div class="flex items-center gap-2">
                 <span class="w-7 h-7 rounded-full bg-[#0F172A] text-white text-xs font-bold flex items-center justify-center" aria-hidden="true">${i + 1}</span>
-                <i data-lucide="${s.icon}" class="w-5 h-5 text-[#BE123C]" aria-hidden="true"></i>
+                <i data-lucide="${s.icon}" class="w-5 h-5 text-[#1D4ED8]" aria-hidden="true"></i>
               </div>
               <h3 class="mt-3 text-base font-bold text-[#0F172A]">${s.title}</h3>
               <p class="mt-1 text-sm text-slate-600 leading-relaxed">${s.text}</p>
@@ -180,9 +182,32 @@ const GuideView = {
       </section>`;
   },
 
+  renderColores() {
+    const colores = [
+      { muestra: 'bg-[#047857]', icono: 'check-circle', titulo: 'Verde: avanzar', texto: 'Botones para seguir con tu compra (añadir a la bolsa, ir a pagar, confirmar) y mensajes de que algo salió bien.' },
+      { muestra: 'bg-[#BE123C]', icono: 'x-circle', titulo: 'Rojo: cancelar o borrar', texto: 'Acciones que deshacen algo (cancelar un pedido o un pago, quitar un producto) y mensajes de error. Antes de borrar siempre te pedimos confirmar.' },
+      { muestra: 'bg-[#B45309]', icono: 'alert-triangle', titulo: 'Ámbar: aviso', texto: 'Algo que conviene revisar: pago pendiente, pocas unidades o un paso que falta completar.' },
+      { muestra: 'bg-[#0F172A]', icono: 'compass', titulo: 'Azul marino: navegar', texto: 'El menú, las pestañas y los botones secundarios. Los enlaces de texto van en azul.' }
+    ];
+    return `
+      <section id="guia-colores" aria-labelledby="guia-colores-title" class="reveal scroll-mt-36">
+        ${this.sectionTitle('guia-colores', 6, 'Qué significa cada color', 'Usamos siempre los mismos colores para lo mismo, y cada color va con un icono y un texto: así no dependes solo del color.')}
+        <ul class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          ${colores.map(color => `
+            <li class="bg-white border border-slate-200 rounded-lg p-5 flex gap-3">
+              <span class="w-10 h-10 rounded-md ${color.muestra} text-white flex items-center justify-center flex-shrink-0"><i data-lucide="${color.icono}" class="w-5 h-5" aria-hidden="true"></i></span>
+              <span>
+                <strong class="block text-base text-[#0F172A]">${color.titulo}</strong>
+                <span class="text-sm text-slate-600 leading-relaxed">${color.texto}</span>
+              </span>
+            </li>`).join('')}
+        </ul>
+      </section>`;
+  },
+
   renderFaq() {
     const faq = [
-      ['¿Cómo sé cuánto vale una carta que ya tengo?', 'Usa <a href="pages/busqueda.html" class="font-semibold text-[#BE123C] hover:underline">Explorar cartas</a>: busca la carta por su nombre y verás su precio de mercado de referencia (de TCGplayer). Es solo informativo.'],
+      ['¿Cómo sé cuánto vale una carta que ya tengo?', 'Usa <a href="pages/busqueda.html" class="font-semibold text-[#1D4ED8] hover:underline">Explorar cartas</a>: busca la carta por su nombre y verás su precio de mercado de referencia (de TCGplayer). Es solo informativo.'],
       ['¿Puedo cancelar un pedido?', 'Sí, mientras esté "En preparación". Entra a Mis pedidos, abre el pedido y pulsa "Cancelar pedido". Si pagaste con tarjeta, el valor se devuelve.'],
       ['¿Qué pasa si mi pago es rechazado o lo cancelo?', 'No se cobra nada y tus productos siguen en la bolsa. Puedes intentar con otra tarjeta o elegir retiro en tienda y pagar en efectivo.'],
       ['¿Por qué una carta cuesta distinto en cada nota PSA?', 'Mientras mejor conservada esté, más difícil es de encontrar. Por eso un PSA 10 cuesta más que la misma carta suelta.'],
@@ -192,7 +217,7 @@ const GuideView = {
     ];
     return `
       <section id="guia-preguntas" aria-labelledby="guia-preguntas-title" class="reveal scroll-mt-36">
-        ${this.sectionTitle('guia-preguntas', 6, 'Preguntas frecuentes', '')}
+        ${this.sectionTitle('guia-preguntas', 7, 'Preguntas frecuentes', '')}
         <div class="space-y-2">
           ${faq.map(([q, a]) => `
             <details class="group bg-white border border-slate-200 rounded-lg">

@@ -1,12 +1,53 @@
-const CLASE_CAMPO = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#0F172A]";
-const borradorDe = (producto) => Object.fromEntries((producto.grados || []).map((grado) => [
-  grado.grado,
-  { precio: String(grado.precio ?? ""), stock: String(grado.stock ?? "") }
-]));
+const CLASE_CAMPO = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#0F172A]";
+const CLASE_ETIQUETA = "block text-sm font-medium text-[#0F172A] mb-1";
+const CLASE_BOTON_AVANZAR = "inline-flex items-center justify-center gap-2 bg-[#047857] hover:bg-[#065F46] text-white text-sm font-semibold rounded-md px-4 py-2.5 disabled:opacity-60";
+const CLASE_BOTON_SECUNDARIO = "inline-flex items-center justify-center gap-2 bg-white border border-slate-300 hover:border-[#0F172A] text-[#0F172A] text-sm font-semibold rounded-md px-4 py-2.5";
+const CLASE_BOTON_PELIGRO = "inline-flex items-center justify-center gap-2 bg-[#BE123C] hover:bg-[#9F1239] text-white text-sm font-semibold rounded-md px-4 py-2.5 disabled:opacity-60";
+const GRADOS_DE_CARTA = ["raw", "psa8", "psa9", "psa10"];
+const MiniaturaProducto = ({ imagen, nombre = "" }) => imagen ? React.createElement(
+  "img",
+  {
+    src: imagen,
+    alt: nombre ? `Foto de ${nombre}` : "",
+    width: "44",
+    height: "60",
+    loading: "lazy",
+    className: "w-11 h-[60px] object-contain bg-slate-50 border border-slate-200 rounded",
+    onError: (evento) => {
+      evento.currentTarget.src = "assets/img/cards/card-back.png";
+    }
+  }
+) : React.createElement("span", { className: "w-11 h-[60px] bg-slate-100 border border-slate-200 rounded inline-block", "aria-hidden": "true" });
+const Insignia = ({ tono, icono, children }) => {
+  const tonos = {
+    verde: "bg-[#D1FAE5] text-[#065F46]",
+    rojo: "bg-rose-100 text-[#9F1239]",
+    ambar: "bg-[#FEF3C7] text-[#92400E]",
+    gris: "bg-slate-100 text-slate-700",
+    azul: "bg-[#EFF6FF] text-[#1D4ED8]"
+  };
+  return React.createElement("span", { className: `inline-flex items-center gap-1 text-xs font-semibold rounded px-2 py-0.5 ${tonos[tono] || tonos.gris}` }, icono && React.createElement(Icono, { nombre: icono, clase: "w-3.5 h-3.5" }), children);
+};
+const MensajeEstado = () => {
+  const { texto, tipo } = AdminView.mensaje;
+  const esError = tipo === "error";
+  return React.createElement(
+    "p",
+    {
+      id: "admin-status",
+      role: "status",
+      "aria-live": "polite",
+      className: `text-sm min-h-[1.5rem] mb-4 flex items-center gap-1.5 font-medium ${esError ? "text-[#BE123C]" : "text-[#047857]"}`
+    },
+    texto && React.createElement(Icono, { nombre: esError ? "AlertCircle" : "CheckCircle" }),
+    texto
+  );
+};
 const FormularioAcceso = () => {
   const [correo, setCorreo] = React.useState("");
   const [clave, setClave] = React.useState("");
   const [enviando, setEnviando] = React.useState(false);
+  const conSesion = !!AdminControlador.tokenDeLaTienda();
   const enviar = async (evento) => {
     evento.preventDefault();
     setEnviando(true);
@@ -14,7 +55,7 @@ const FormularioAcceso = () => {
     setClave("");
     setEnviando(false);
   };
-  return React.createElement("section", { id: "admin-login", "aria-labelledby": "admin-login-title", className: "max-w-sm mx-auto bg-white border border-slate-200 rounded-lg p-6 shadow-sm" }, React.createElement("h1", { id: "admin-login-title", className: "text-lg font-semibold mb-1" }, "Iniciar sesión"), React.createElement("p", { className: "text-sm text-slate-600 mb-5" }, "Acceso restringido."), React.createElement("form", { id: "admin-login-form", noValidate: true, className: "space-y-4", onSubmit: enviar }, React.createElement("div", null, React.createElement("label", { htmlFor: "admin-email", className: "block text-sm font-medium mb-1" }, "Correo"), React.createElement(
+  return React.createElement("section", { id: "admin-login", "aria-labelledby": "admin-login-title", className: "max-w-md mx-auto bg-white border border-slate-200 rounded-lg p-6 shadow-sm" }, React.createElement("span", { className: "w-11 h-11 rounded-md bg-[#0F172A] text-[#FEF3C7] flex items-center justify-center mb-3" }, React.createElement(Icono, { nombre: "ShieldCheck", clase: "w-6 h-6" })), React.createElement("h1", { id: "admin-login-title", className: "text-xl font-semibold mb-1" }, "Panel de administración"), React.createElement("p", { className: "text-sm text-slate-600 mb-5" }, conSesion && AdminView.errorAcceso ? "Tu cuenta no tiene permisos de administrador. Entra con la cuenta del administrador de la tienda." : "Esta sección es solo para el administrador. Inicia sesión con tu cuenta de administrador."), React.createElement("form", { id: "admin-login-form", noValidate: true, className: "space-y-4", onSubmit: enviar }, React.createElement("div", null, React.createElement("label", { htmlFor: "admin-email", className: CLASE_ETIQUETA }, "Correo"), React.createElement(
     "input",
     {
       id: "admin-email",
@@ -26,7 +67,7 @@ const FormularioAcceso = () => {
       value: correo,
       onChange: (evento) => setCorreo(evento.target.value)
     }
-  )), React.createElement("div", null, React.createElement("label", { htmlFor: "admin-password", className: "block text-sm font-medium mb-1" }, "Contraseña"), React.createElement(
+  )), React.createElement("div", null, React.createElement("label", { htmlFor: "admin-password", className: CLASE_ETIQUETA }, "Contraseña"), React.createElement(
     "input",
     {
       id: "admin-password",
@@ -38,30 +79,32 @@ const FormularioAcceso = () => {
       value: clave,
       onChange: (evento) => setClave(evento.target.value)
     }
-  )), React.createElement("p", { id: "admin-login-error", role: "alert", "aria-live": "assertive", className: "text-sm text-[#BE123C] min-h-[1.25rem]" }, AdminView.errorAcceso), React.createElement(
-    "button",
-    {
-      type: "submit",
-      id: "admin-login-submit",
-      disabled: enviando,
-      className: "w-full bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-semibold rounded-md px-4 py-2.5 disabled:opacity-60"
-    },
-    "Entrar"
-  )));
+  )), React.createElement("p", { id: "admin-login-error", role: "alert", "aria-live": "assertive", className: "text-sm text-[#BE123C] min-h-[1.25rem]" }, AdminView.errorAcceso), React.createElement("button", { type: "submit", id: "admin-login-submit", disabled: enviando, className: `w-full ${CLASE_BOTON_AVANZAR}` }, React.createElement(Icono, { nombre: "LogIn" }), "Entrar al panel")), React.createElement("a", { href: "index.html", className: "mt-4 inline-flex items-center gap-1 text-sm font-semibold text-[#1D4ED8] hover:underline" }, React.createElement(Icono, { nombre: "ArrowLeft" }), "Volver a la tienda"));
+};
+const TarjetaMetrica = ({ titulo, valor, detalle, icono, tono, alPulsar }) => {
+  const tonos = { navy: "bg-[#0F172A] text-[#FEF3C7]", verde: "bg-[#D1FAE5] text-[#047857]", ambar: "bg-[#FEF3C7] text-[#B45309]", rojo: "bg-rose-100 text-[#BE123C]", azul: "bg-[#EFF6FF] text-[#1D4ED8]" };
+  const contenido = React.createElement(React.Fragment, null, React.createElement("span", { className: `w-10 h-10 rounded-md flex items-center justify-center flex-shrink-0 ${tonos[tono]}` }, React.createElement(Icono, { nombre: icono, clase: "w-5 h-5" })), React.createElement("span", { className: "text-left" }, React.createElement("span", { className: "block text-sm text-slate-600" }, titulo), React.createElement("span", { className: "block text-2xl font-bold text-[#0F172A]" }, valor), detalle && React.createElement("span", { className: "block text-xs text-slate-600" }, detalle)));
+  const clase = "flex items-start gap-3 bg-white border border-slate-200 rounded-lg p-4 w-full";
+  return alPulsar ? React.createElement("button", { type: "button", className: `${clase} hover:border-[#0F172A] transition`, onClick: alPulsar }, contenido) : React.createElement("div", { className: clase }, contenido);
+};
+const ResumenInventario = () => {
+  const m = AdminView.metricas();
+  const alertas = AdminView.productosConAlerta();
+  return React.createElement("section", { "aria-labelledby": "admin-resumen-title" }, React.createElement("h2", { id: "admin-resumen-title", className: "sr-only" }, "Resumen del inventario"), React.createElement("div", { className: "grid gap-4 sm:grid-cols-2 xl:grid-cols-4" }, React.createElement(TarjetaMetrica, { titulo: "Productos a la venta", valor: m.activos, detalle: `${m.ocultos} ocultos`, icono: "Package", tono: "navy", alPulsar: () => AdminControlador.verProductosConFiltro("activos") }), React.createElement(TarjetaMetrica, { titulo: "Unidades en stock", valor: m.unidades, detalle: `Valor: ${AdminView.formatoPrecio(m.valor)}`, icono: "Boxes", tono: "verde" }), React.createElement(TarjetaMetrica, { titulo: "Con stock bajo", valor: m.stockBajo, detalle: `${m.agotados} agotados`, icono: "AlertTriangle", tono: "ambar", alPulsar: () => AdminControlador.verProductosConFiltro("bajo") }), React.createElement(TarjetaMetrica, { titulo: "Reposiciones en camino", valor: m.enCamino, detalle: "Se piden solas", icono: "Truck", tono: "azul", alPulsar: () => AdminControlador.cambiarPestana("reposiciones") })), React.createElement("div", { className: "grid gap-6 lg:grid-cols-[1fr_22rem] mt-6" }, React.createElement("div", { className: "bg-white border border-slate-200 rounded-lg p-5" }, React.createElement("h3", { className: "text-base font-semibold mb-1" }, "Productos que necesitan atención"), React.createElement("p", { className: "text-sm text-slate-600 mb-4" }, "Tienen igual o menos unidades que su stock mínimo. Si no hay una reposición en camino, se pedirá con la próxima venta."), alertas.length ? React.createElement("ul", { className: "divide-y divide-slate-100" }, alertas.map((producto) => React.createElement("li", { key: producto.sku, className: "py-2.5 flex items-center gap-3" }, React.createElement(MiniaturaProducto, { imagen: producto.imagen }), React.createElement("span", { className: "flex-1 min-w-0" }, React.createElement("span", { className: "block text-sm font-medium truncate" }, producto.nombre), React.createElement("span", { className: "block text-xs text-slate-600" }, (producto.grados || []).filter((grado) => AdminView.gradoBajo(grado)).map((grado) => `${AdminView.GRADE_LABELS[grado.grado]}: ${grado.stock} (mín. ${AdminView.minimoDe(grado)})`).join(" · "))), AdminView.tieneReposicion(producto) ? React.createElement(Insignia, { tono: "azul", icono: "Truck" }, "En camino") : React.createElement(Insignia, { tono: "ambar", icono: "Clock" }, "Pendiente")))) : React.createElement("p", { className: "text-sm text-[#047857] flex items-center gap-1.5" }, React.createElement(Icono, { nombre: "CheckCircle" }), "Todo el inventario está sobre el mínimo.")), React.createElement("div", { className: "bg-white border border-slate-200 rounded-lg p-5" }, React.createElement("h3", { className: "text-base font-semibold mb-3" }, "Cómo se mueve el stock"), React.createElement("ol", { className: "space-y-3 text-sm text-slate-700" }, React.createElement("li", { className: "flex gap-2" }, React.createElement(Insignia, { tono: "gris", icono: "ShoppingBag" }, "Venta"), React.createElement("span", null, "Cada compra resta las unidades sola.")), React.createElement("li", { className: "flex gap-2" }, React.createElement(Insignia, { tono: "ambar", icono: "Undo2" }, "Cancelación"), React.createElement("span", null, "Si el cliente cancela, las unidades vuelven.")), React.createElement("li", { className: "flex gap-2" }, React.createElement(Insignia, { tono: "azul", icono: "Truck" }, "Reposición"), React.createElement("span", null, "Bajo el mínimo se pide al proveedor y llega en ", 3, " minutos.")), React.createElement("li", { className: "flex gap-2" }, React.createElement(Insignia, { tono: "verde", icono: "PackagePlus" }, "Ingreso"), React.createElement("span", null, "Cuando llega mercadería nueva se registra con su cantidad."))))));
 };
 const FiltrosInventario = () => {
   const filtros = AdminView.filters;
-  return React.createElement("div", { className: "flex flex-wrap items-end gap-3" }, React.createElement("div", null, React.createElement("label", { htmlFor: "admin-search", className: "block text-xs font-medium text-slate-600 mb-1" }, "Buscar"), React.createElement(
+  return React.createElement("div", { className: "flex flex-wrap items-end gap-3" }, React.createElement("div", null, React.createElement("label", { htmlFor: "admin-search", className: "block text-sm font-medium text-slate-700 mb-1" }, "Buscar"), React.createElement(
     "input",
     {
       id: "admin-search",
       type: "search",
-      placeholder: "Nombre o SKU",
-      className: "w-56 rounded-md border border-slate-300 px-3 py-2 text-sm",
+      placeholder: "Nombre, SKU o expansión",
+      className: "w-64 rounded-md border border-slate-300 px-3 py-2 text-sm",
       value: filtros.search,
       onChange: (evento) => AdminControlador.cambiarFiltro("search", evento.target.value)
     }
-  )), React.createElement("div", null, React.createElement("label", { htmlFor: "admin-category", className: "block text-xs font-medium text-slate-600 mb-1" }, "Categoría"), React.createElement(
+  )), React.createElement("div", null, React.createElement("label", { htmlFor: "admin-category", className: "block text-sm font-medium text-slate-700 mb-1" }, "Categoría"), React.createElement(
     "select",
     {
       id: "admin-category",
@@ -73,166 +116,489 @@ const FiltrosInventario = () => {
     React.createElement("option", { value: "psa" }, "Slabs PSA"),
     React.createElement("option", { value: "raw" }, "Raw"),
     React.createElement("option", { value: "sealed" }, "Sellado")
-  )), React.createElement("label", { className: "inline-flex items-center gap-2 text-sm py-2 cursor-pointer" }, React.createElement(
-    "input",
+  )), React.createElement("div", null, React.createElement("label", { htmlFor: "admin-estado", className: "block text-sm font-medium text-slate-700 mb-1" }, "Estado"), React.createElement(
+    "select",
     {
-      id: "admin-low-stock",
-      type: "checkbox",
-      className: "w-4 h-4 accent-[#0F172A]",
-      checked: filtros.lowStock,
-      onChange: (evento) => AdminControlador.cambiarFiltro("lowStock", evento.target.checked)
-    }
-  ), "Solo stock bajo (≤ 1)"));
-};
-const CampoGrado = ({ sku, grado, valores, stockBajo, alCambiar }) => {
-  const idPrecio = AdminView.inputId(sku, grado, "precio");
-  const idStock = AdminView.inputId(sku, grado, "stock");
-  const claseStock = stockBajo ? "border-[#B45309] bg-[#FEF3C7]/40" : "border-slate-300";
-  return React.createElement("fieldset", { className: "admin-grade flex items-end gap-2", "data-grade": grado }, React.createElement("legend", { className: "text-xs font-semibold text-slate-700 mb-1" }, AdminView.GRADE_LABELS[grado] || grado), React.createElement("div", null, React.createElement("label", { htmlFor: idPrecio, className: "block text-[11px] text-slate-600" }, "Precio (USD)"), React.createElement(
-    "input",
-    {
-      id: idPrecio,
-      "data-field": "precio",
-      type: "number",
-      min: "0.01",
-      step: "0.01",
-      inputMode: "decimal",
-      className: "w-24 rounded-md border border-slate-300 px-2 py-1.5 text-sm",
-      value: valores.precio,
-      onChange: (evento) => alCambiar(grado, "precio", evento.target.value)
-    }
-  )), React.createElement("div", null, React.createElement("label", { htmlFor: idStock, className: "block text-[11px] text-slate-600" }, "Stock"), React.createElement(
-    "input",
-    {
-      id: idStock,
-      "data-field": "stock",
-      type: "number",
-      min: "0",
-      step: "1",
-      inputMode: "numeric",
-      className: `w-16 rounded-md border px-2 py-1.5 text-sm ${claseStock}`,
-      value: valores.stock,
-      onChange: (evento) => alCambiar(grado, "stock", evento.target.value)
-    }
+      id: "admin-estado",
+      className: "rounded-md border border-slate-300 px-3 py-2 text-sm bg-white",
+      value: filtros.estado,
+      onChange: (evento) => AdminControlador.cambiarFiltro("estado", evento.target.value)
+    },
+    React.createElement("option", { value: "all" }, "Todos"),
+    React.createElement("option", { value: "activos" }, "Visibles"),
+    React.createElement("option", { value: "ocultos" }, "Ocultos"),
+    React.createElement("option", { value: "bajo" }, "Stock bajo"),
+    React.createElement("option", { value: "agotado" }, "Agotados"),
+    React.createElement("option", { value: "camino" }, "Reposición en camino")
   )));
 };
-const MiniaturaProducto = ({ imagen }) => imagen ? React.createElement(
-  "img",
-  {
-    src: imagen,
-    alt: "",
-    width: "40",
-    height: "56",
-    loading: "lazy",
-    className: "w-10 h-14 object-contain bg-slate-50 border border-slate-200 rounded",
-    onError: (evento) => {
-      evento.currentTarget.style.visibility = "hidden";
-    }
-  }
-) : React.createElement("span", { className: "w-10 h-14 bg-slate-100 border border-slate-200 rounded inline-block", "aria-hidden": "true" });
+const CeldaGrado = ({ grado }) => {
+  const agotado = Number(grado.stock) <= 0;
+  const bajo = AdminView.gradoBajo(grado);
+  return React.createElement("li", { className: "admin-grade flex flex-wrap items-center gap-x-2 gap-y-1 text-sm", "data-grade": grado.grado }, React.createElement("span", { className: "w-14 font-semibold text-[#0F172A]" }, AdminView.GRADE_LABELS[grado.grado] || grado.grado), React.createElement("span", { className: "min-w-[5.5rem] tabular-nums" }, AdminView.formatoPrecio(grado.precio)), React.createElement("span", { className: `tabular-nums font-semibold ${agotado ? "text-[#BE123C]" : bajo ? "text-[#B45309]" : "text-[#047857]"}` }, grado.stock, " u."), React.createElement("span", { className: "text-xs text-slate-600" }, "mín. ", AdminView.minimoDe(grado)), Number(grado.en_camino) > 0 && React.createElement(Insignia, { tono: "azul", icono: "Truck" }, "+", grado.en_camino, " en camino"));
+};
 const FilaProducto = ({ producto }) => {
-  const [borrador, setBorrador] = React.useState(() => borradorDe(producto));
-  const [guardando, setGuardando] = React.useState(false);
   const grados = producto.grados || [];
-  const esCarta = producto.tipo !== "PRODUCTO_SELLADO" && grados.some((grado) => grado.grado === "raw");
-  const cambiarCampo = (grado, campo, valor) => {
-    setBorrador((actual) => ({ ...actual, [grado]: { ...actual[grado], [campo]: valor } }));
-  };
-  const guardar = async () => {
-    setGuardando(true);
-    const editados = Object.entries(borrador).map(([grado, valores]) => ({
-      grado,
-      precio: valores.precio.trim(),
-      stock: valores.stock.trim()
-    }));
-    const error = await AdminControlador.saveRow(producto.sku, editados);
-    setGuardando(false);
-    if (error) {
-      const campo = document.getElementById(AdminView.inputId(producto.sku, error.grado, error.campo));
-      if (campo) campo.focus();
-    }
-  };
-  const recalcularPsa = () => {
-    const precios = AdminControlador.recalcRow(borrador.raw ? borrador.raw.precio : "");
-    if (!precios) return;
-    setBorrador((actual) => {
-      const nuevo = { ...actual };
-      Object.entries(precios).forEach(([grado, precio]) => {
-        if (nuevo[grado]) nuevo[grado] = { ...nuevo[grado], precio: precio.toFixed(2) };
-      });
-      return nuevo;
-    });
-  };
   const textoVisible = producto.activo ? "Visible" : "Oculto";
   const claseVisible = producto.activo ? "border-[#047857] text-[#047857]" : "border-slate-400 text-slate-600";
-  return React.createElement("tr", { "data-sku": producto.sku, className: producto.activo ? "" : "bg-slate-50 text-slate-500" }, React.createElement("td", { className: "px-3 py-3 align-top" }, React.createElement("div", { className: "flex items-start gap-3 min-w-[14rem]" }, React.createElement(MiniaturaProducto, { imagen: producto.imagen }), React.createElement("div", null, React.createElement("p", { className: "font-medium text-[#0F172A]" }, producto.nombre), React.createElement("p", { className: "text-xs text-slate-600" }, producto.set || ""), React.createElement("p", { className: "text-[11px] text-slate-500 font-mono" }, producto.sku)))), React.createElement("td", { className: "px-3 py-3 align-top" }, React.createElement("div", { className: "flex flex-wrap gap-x-5 gap-y-3" }, grados.length ? grados.map((grado) => React.createElement(
-    CampoGrado,
-    {
-      key: grado.grado,
-      sku: producto.sku,
-      grado: grado.grado,
-      valores: borrador[grado.grado] || { precio: "", stock: "" },
-      stockBajo: Number(grado.stock) <= AdminView.LOW_STOCK,
-      alCambiar: cambiarCampo
-    }
-  )) : React.createElement("span", { className: "text-xs text-slate-500" }, "Sin grados"))), React.createElement("td", { className: "px-3 py-3 align-top" }, React.createElement(
+  return React.createElement("tr", { "data-sku": producto.sku, className: producto.activo ? "" : "bg-slate-50 text-slate-600" }, React.createElement("td", { className: "px-3 py-3 align-top" }, React.createElement("div", { className: "flex items-start gap-3 min-w-[15rem]" }, React.createElement(MiniaturaProducto, { imagen: producto.imagen }), React.createElement("div", null, React.createElement("p", { className: "font-medium text-[#0F172A]" }, producto.nombre), React.createElement("p", { className: "text-xs text-slate-600" }, AdminView.CATEGORY_LABELS[producto.categoria] || producto.categoria, producto.set ? ` · ${producto.set}` : ""), React.createElement("p", { className: "text-xs text-slate-500 font-mono" }, producto.sku)))), React.createElement("td", { className: "px-3 py-3 align-top" }, grados.length ? React.createElement("ul", { className: "space-y-1 min-w-[17rem]" }, grados.map((grado) => React.createElement(CeldaGrado, { key: grado.grado, grado }))) : React.createElement("span", { className: "text-xs text-slate-600" }, "Sin grados")), React.createElement("td", { className: "px-3 py-3 align-top" }, React.createElement("div", { className: "flex flex-col items-start gap-1.5" }, React.createElement(
     "button",
     {
       type: "button",
       "data-action": "toggle",
       "aria-pressed": producto.activo ? "true" : "false",
       "aria-label": `${producto.activo ? "Ocultar" : "Mostrar"} ${producto.nombre} en la tienda`,
-      className: `inline-flex items-center gap-1.5 text-xs font-medium rounded-md border px-2.5 py-1.5 min-h-[32px] ${claseVisible}`,
+      className: `inline-flex items-center gap-1.5 text-xs font-semibold rounded-md border px-2.5 py-1.5 min-h-[32px] ${claseVisible}`,
       onClick: () => AdminControlador.toggleActive(producto.sku)
     },
     React.createElement(Icono, { nombre: producto.activo ? "Eye" : "EyeOff", clase: "w-3.5 h-3.5" }),
     textoVisible
-  )), React.createElement("td", { className: "px-3 py-3 align-top" }, React.createElement("div", { className: "flex flex-col items-stretch gap-2 min-w-[9rem]" }, React.createElement(
+  ), AdminView.estaAgotado(producto) && React.createElement(Insignia, { tono: "rojo", icono: "XCircle" }, "Agotado"), !AdminView.estaAgotado(producto) && AdminView.isLowStock(producto) && React.createElement(Insignia, { tono: "ambar", icono: "AlertTriangle" }, "Stock bajo"))), React.createElement("td", { className: "px-3 py-3 align-top" }, React.createElement("div", { className: "flex flex-col items-stretch gap-2 min-w-[10rem]" }, React.createElement(
     "button",
     {
       type: "button",
-      "data-action": "save",
-      disabled: guardando,
-      onClick: guardar,
-      className: "bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold rounded-md px-3 py-2 disabled:opacity-60"
+      "data-action": "edit",
+      className: "inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F172A] border border-slate-300 hover:border-[#0F172A] rounded-md px-3 py-2",
+      onClick: () => AdminControlador.abrirDialogo("editar", producto.sku),
+      "aria-label": `Editar ${producto.nombre}`
     },
-    "Guardar cambios"
-  ), esCarta && React.createElement(
+    React.createElement(Icono, { nombre: "Pencil", clase: "w-3.5 h-3.5" }),
+    "Editar"
+  ), React.createElement(
     "button",
     {
       type: "button",
-      "data-action": "recalc",
-      onClick: recalcularPsa,
-      className: "text-xs font-medium text-[#0F172A] border border-slate-300 hover:border-[#0F172A] rounded-md px-3 py-2"
+      "data-action": "incoming",
+      className: "inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-[#047857] hover:bg-[#065F46] rounded-md px-3 py-2",
+      onClick: () => AdminControlador.abrirDialogo("ingreso", producto.sku),
+      "aria-label": `Registrar ingreso de ${producto.nombre}`
     },
-    "Recalcular PSA desde Raw"
+    React.createElement(Icono, { nombre: "PackagePlus", clase: "w-3.5 h-3.5" }),
+    "Registrar ingreso"
+  ), React.createElement(
+    "button",
+    {
+      type: "button",
+      "data-action": "delete",
+      className: "inline-flex items-center gap-1.5 text-xs font-semibold text-[#BE123C] border border-[#BE123C] hover:bg-rose-50 rounded-md px-3 py-2",
+      onClick: () => AdminControlador.abrirDialogo("eliminar", producto.sku),
+      "aria-label": `Eliminar ${producto.nombre}`
+    },
+    React.createElement(Icono, { nombre: "Trash2", clase: "w-3.5 h-3.5" }),
+    "Eliminar"
   ))));
 };
-const TablaInventario = ({ productos }) => React.createElement("div", { className: "bg-white border border-slate-200 rounded-lg overflow-x-auto" }, React.createElement("table", { className: "w-full text-sm" }, React.createElement("caption", { className: "sr-only" }, "Productos del inventario con precio y stock por grado"), React.createElement("thead", { className: "bg-slate-50 text-left text-xs font-semibold text-slate-600 border-b border-slate-200" }, React.createElement("tr", null, React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Producto"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Precio y stock por grado"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Visible"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, React.createElement("span", { className: "sr-only" }, "Acciones")))), React.createElement("tbody", { id: "admin-rows", className: "divide-y divide-slate-100" }, productos.length ? productos.map((producto) => React.createElement(FilaProducto, { key: producto.sku, producto })) : React.createElement("tr", null, React.createElement("td", { colSpan: "4", className: "px-3 py-8 text-center text-sm text-slate-600" }, "No hay productos que coincidan con los filtros.")))));
-const Inventario = () => {
-  const { texto, tipo } = AdminView.mensaje;
-  return React.createElement("section", { id: "admin-panel", "aria-labelledby": "admin-panel-title" }, React.createElement("div", { className: "flex flex-wrap items-end justify-between gap-4 mb-5" }, React.createElement("div", null, React.createElement("h1", { id: "admin-panel-title", tabIndex: "-1", className: "text-xl font-semibold" }, "Inventario"), React.createElement("p", { id: "admin-summary", className: "text-sm text-slate-600" }, AdminView.resumen())), React.createElement(FiltrosInventario, null)), React.createElement(
-    "p",
-    {
-      id: "admin-status",
-      role: "status",
-      "aria-live": "polite",
-      className: `text-sm min-h-[1.25rem] mb-3 ${tipo === "error" ? "text-[#BE123C]" : "text-[#047857]"}`
-    },
-    texto
-  ), React.createElement(TablaInventario, { productos: AdminView.filterProducts() }));
+const Paginacion = ({ total }) => {
+  const paginas = AdminView.totalPaginas();
+  if (paginas <= 1) return null;
+  const actual = Math.min(AdminView.pagina, paginas);
+  return React.createElement("nav", { "aria-label": "Páginas del inventario", className: "flex items-center justify-between gap-3 mt-4 text-sm" }, React.createElement("span", { className: "text-slate-600" }, "Página ", actual, " de ", paginas, " · ", total, " productos"), React.createElement("span", { className: "flex gap-2" }, React.createElement("button", { type: "button", className: CLASE_BOTON_SECUNDARIO, disabled: actual <= 1, onClick: () => AdminControlador.cambiarPagina(actual - 1) }, React.createElement(Icono, { nombre: "ChevronLeft" }), "Anterior"), React.createElement("button", { type: "button", className: CLASE_BOTON_SECUNDARIO, disabled: actual >= paginas, onClick: () => AdminControlador.cambiarPagina(actual + 1) }, "Siguiente", React.createElement(Icono, { nombre: "ChevronRight" }))));
 };
-const CabeceraAdmin = () => React.createElement("header", { className: "bg-[#0F172A] text-white border-b border-slate-800" }, React.createElement("div", { className: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3" }, React.createElement("div", { className: "flex items-center gap-2.5" }, React.createElement("img", { src: "assets/img/logo/logo.png", alt: "", width: "41", height: "32", className: "h-8 w-auto" }), React.createElement("span", { className: "text-sm font-semibold" }, "Panel de inventario")), AdminView.panelVisible && React.createElement(
-  "button",
-  {
-    type: "button",
-    id: "admin-logout",
-    onClick: AdminControlador.logout,
-    className: "inline-flex items-center gap-1.5 text-sm font-medium text-slate-200 hover:text-white px-3 py-1.5 rounded-md border border-slate-600 hover:border-slate-400"
-  },
-  React.createElement(Icono, { nombre: "LogOut" }),
-  "Cerrar sesión"
-)));
+const TablaInventario = () => {
+  const filtrados = AdminView.filterProducts();
+  const productos = AdminView.paginaActual(filtrados);
+  return React.createElement("section", { "aria-labelledby": "admin-productos-title" }, React.createElement("div", { className: "flex flex-wrap items-end justify-between gap-4 mb-4" }, React.createElement("div", null, React.createElement("h2", { id: "admin-productos-title", className: "text-lg font-semibold" }, "Productos de la tienda"), React.createElement("p", { id: "admin-summary", className: "text-sm text-slate-600" }, AdminView.resumen())), React.createElement(FiltrosInventario, null)), React.createElement("div", { className: "bg-white border border-slate-200 rounded-lg overflow-x-auto" }, React.createElement("table", { className: "w-full text-sm" }, React.createElement("caption", { className: "sr-only" }, "Productos del inventario con precio, stock y stock mínimo por grado"), React.createElement("thead", { className: "bg-slate-50 text-left text-sm font-semibold text-slate-700 border-b border-slate-200" }, React.createElement("tr", null, React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Producto"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Precio y stock por grado"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Estado"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Acciones"))), React.createElement("tbody", { id: "admin-rows", className: "divide-y divide-slate-100" }, productos.length ? productos.map((producto) => React.createElement(FilaProducto, { key: producto.sku, producto })) : React.createElement("tr", null, React.createElement("td", { colSpan: "4", className: "px-3 py-8 text-center text-sm text-slate-600" }, "No hay productos que coincidan con los filtros."))))), React.createElement(Paginacion, { total: filtrados.length }));
+};
+const gradosIniciales = () => ({
+  raw: { activo: true, precio: "", stock: "1", minimo: "2" },
+  psa8: { activo: false, precio: "", stock: "1", minimo: "0" },
+  psa9: { activo: false, precio: "", stock: "1", minimo: "0" },
+  psa10: { activo: false, precio: "", stock: "1", minimo: "0" },
+  sealed: { activo: true, precio: "", stock: "5", minimo: "1" }
+});
+const formularioInicial = () => ({
+  tipo: "CARTA_INDIVIDUAL",
+  nombre: "",
+  numero: "",
+  rareza: "Rara",
+  energia: "Incoloro",
+  categoria: "raw",
+  setElegido: "",
+  setNuevo: "",
+  anio: String((/* @__PURE__ */ new Date()).getFullYear()),
+  descripcion: "",
+  imagen: "",
+  sobres: "1",
+  psaAutomatico: true,
+  grados: gradosIniciales()
+});
+const precioMostrado = (formulario, grado) => {
+  if (!grado.startsWith("psa") || !formulario.psaAutomatico) return formulario.grados[grado].precio;
+  const calculados = AdminView.psaFromRaw(formulario.grados.raw.precio);
+  return calculados ? calculados[grado].toFixed(2) : "";
+};
+const gradosParaEnviar = (formulario) => {
+  const lista = formulario.tipo === "PRODUCTO_SELLADO" ? ["sealed"] : GRADOS_DE_CARTA;
+  return lista.filter((grado) => formulario.tipo === "PRODUCTO_SELLADO" || formulario.grados[grado].activo).map((grado) => ({
+    grado,
+    precio: precioMostrado(formulario, grado),
+    stock: formulario.grados[grado].stock,
+    stock_minimo: formulario.grados[grado].minimo
+  }));
+};
+const datosDelFormulario = (formulario) => ({
+  tipo: formulario.tipo,
+  nombre: formulario.nombre.trim(),
+  categoria: formulario.tipo === "PRODUCTO_SELLADO" ? "sealed" : formulario.categoria,
+  numero: formulario.numero.trim(),
+  rareza: formulario.rareza.trim(),
+  energia: formulario.energia,
+  setElegido: formulario.setElegido,
+  codigo_set: formulario.setElegido && formulario.setElegido !== "nuevo" ? formulario.setElegido : "",
+  set_nuevo: formulario.setElegido === "nuevo" ? formulario.setNuevo.trim() : "",
+  anio: formulario.anio,
+  descripcion: formulario.descripcion.trim(),
+  imagen: formulario.imagen.trim(),
+  sobres: formulario.sobres,
+  grados: gradosParaEnviar(formulario)
+});
+const FilaGradoNuevo = ({ formulario, grado, alCambiarGrado }) => {
+  const datos = formulario.grados[grado];
+  const esSellado = grado === "sealed";
+  const calculado = grado.startsWith("psa") && formulario.psaAutomatico;
+  const habilitado = esSellado || datos.activo;
+  return React.createElement("tr", null, React.createElement("th", { scope: "row", className: "px-3 py-2 text-left font-medium" }, esSellado ? "Sellado" : React.createElement("label", { className: "inline-flex items-center gap-2 cursor-pointer" }, React.createElement(
+    "input",
+    {
+      type: "checkbox",
+      className: "w-4 h-4 accent-[#047857]",
+      checked: datos.activo,
+      onChange: (evento) => alCambiarGrado(grado, "activo", evento.target.checked)
+    }
+  ), AdminView.GRADE_LABELS[grado])), React.createElement("td", { className: "px-3 py-2" }, React.createElement("label", { htmlFor: `nuevo-${grado}-precio`, className: "sr-only" }, "Precio ", AdminView.GRADE_LABELS[grado], " en USD"), React.createElement(
+    "input",
+    {
+      id: `nuevo-${grado}-precio`,
+      type: "number",
+      min: "0.01",
+      step: "0.01",
+      inputMode: "decimal",
+      disabled: !habilitado,
+      readOnly: calculado,
+      className: `w-28 rounded-md border border-slate-300 px-2 py-1.5 text-sm ${calculado ? "bg-slate-100" : "bg-white"}`,
+      value: precioMostrado(formulario, grado),
+      onChange: (evento) => alCambiarGrado(grado, "precio", evento.target.value)
+    }
+  )), React.createElement("td", { className: "px-3 py-2" }, React.createElement("label", { htmlFor: `nuevo-${grado}-stock`, className: "sr-only" }, "Unidades recibidas ", AdminView.GRADE_LABELS[grado]), React.createElement(
+    "input",
+    {
+      id: `nuevo-${grado}-stock`,
+      type: "number",
+      min: "0",
+      step: "1",
+      inputMode: "numeric",
+      disabled: !habilitado,
+      className: "w-20 rounded-md border border-slate-300 px-2 py-1.5 text-sm bg-white",
+      value: datos.stock,
+      onChange: (evento) => alCambiarGrado(grado, "stock", evento.target.value)
+    }
+  )), React.createElement("td", { className: "px-3 py-2" }, React.createElement("label", { htmlFor: `nuevo-${grado}-minimo`, className: "sr-only" }, "Stock mínimo ", AdminView.GRADE_LABELS[grado]), React.createElement(
+    "input",
+    {
+      id: `nuevo-${grado}-minimo`,
+      type: "number",
+      min: "0",
+      step: "1",
+      inputMode: "numeric",
+      disabled: !habilitado,
+      className: "w-20 rounded-md border border-slate-300 px-2 py-1.5 text-sm bg-white",
+      value: datos.minimo,
+      onChange: (evento) => alCambiarGrado(grado, "minimo", evento.target.value)
+    }
+  )));
+};
+const SelectorExpansionAdmin = ({ formulario, alCambiar }) => React.createElement("div", { className: "grid gap-4 sm:grid-cols-[1fr_auto]" }, React.createElement("div", null, React.createElement("label", { htmlFor: "nuevo-set", className: CLASE_ETIQUETA }, "Expansión"), React.createElement("select", { id: "nuevo-set", className: CLASE_CAMPO, value: formulario.setElegido, onChange: (evento) => alCambiar("setElegido", evento.target.value) }, React.createElement("option", { value: "" }, "Sin expansión"), AdminView.sets.map((set) => React.createElement("option", { key: set.codigo, value: set.codigo }, set.nombre)), React.createElement("option", { value: "nuevo" }, "Otra expansión (escribir nombre)"))), formulario.setElegido === "nuevo" && React.createElement("div", { className: "grid grid-cols-[1fr_6rem] gap-3 sm:col-span-2" }, React.createElement("div", null, React.createElement("label", { htmlFor: "nuevo-set-nombre", className: CLASE_ETIQUETA }, "Nombre de la expansión"), React.createElement("input", { id: "nuevo-set-nombre", className: CLASE_CAMPO, value: formulario.setNuevo, onChange: (evento) => alCambiar("setNuevo", evento.target.value) })), React.createElement("div", null, React.createElement("label", { htmlFor: "nuevo-set-anio", className: CLASE_ETIQUETA }, "Año"), React.createElement("input", { id: "nuevo-set-anio", type: "number", min: "1996", max: "2100", className: CLASE_CAMPO, value: formulario.anio, onChange: (evento) => alCambiar("anio", evento.target.value) }))));
+const DatosDeCarta = ({ formulario, alCambiar }) => React.createElement("div", { className: "grid gap-4 sm:grid-cols-3" }, React.createElement("div", null, React.createElement("label", { htmlFor: "nuevo-numero", className: CLASE_ETIQUETA }, "Número de carta"), React.createElement("input", { id: "nuevo-numero", className: CLASE_CAMPO, placeholder: "Ej. 160/159", value: formulario.numero, onChange: (evento) => alCambiar("numero", evento.target.value) })), React.createElement("div", null, React.createElement("label", { htmlFor: "nuevo-rareza", className: CLASE_ETIQUETA }, "Rareza"), React.createElement("input", { id: "nuevo-rareza", list: "lista-rarezas", className: CLASE_CAMPO, value: formulario.rareza, onChange: (evento) => alCambiar("rareza", evento.target.value) }), React.createElement("datalist", { id: "lista-rarezas" }, AdminView.RAREZAS.map((rareza) => React.createElement("option", { key: rareza, value: rareza })))), React.createElement("div", null, React.createElement("label", { htmlFor: "nuevo-energia", className: CLASE_ETIQUETA }, "Tipo de energía"), React.createElement("select", { id: "nuevo-energia", className: CLASE_CAMPO, value: formulario.energia, onChange: (evento) => alCambiar("energia", evento.target.value) }, AdminView.ENERGIAS.map((energia) => React.createElement("option", { key: energia, value: energia }, energia)))), React.createElement("fieldset", { className: "sm:col-span-3" }, React.createElement("legend", { className: CLASE_ETIQUETA }, "¿Dónde se muestra en el catálogo?"), React.createElement("div", { className: "flex flex-wrap gap-4 text-sm" }, React.createElement("label", { className: "inline-flex items-center gap-2" }, React.createElement("input", { type: "radio", name: "nuevo-categoria", value: "raw", className: "accent-[#047857]", checked: formulario.categoria === "raw", onChange: () => alCambiar("categoria", "raw") }), "Cartas raw"), React.createElement("label", { className: "inline-flex items-center gap-2" }, React.createElement("input", { type: "radio", name: "nuevo-categoria", value: "psa", className: "accent-[#047857]", checked: formulario.categoria === "psa", onChange: () => alCambiar("categoria", "psa") }), "Slabs PSA"))));
+const TablaGradosNuevos = ({ formulario, alCambiar, alCambiarGrado }) => {
+  const esSellado = formulario.tipo === "PRODUCTO_SELLADO";
+  const grados = esSellado ? ["sealed"] : GRADOS_DE_CARTA;
+  return React.createElement("fieldset", { id: "nuevo-grados", tabIndex: "-1" }, React.createElement("legend", { className: "text-base font-semibold mb-1" }, "Precio y unidades que llegaron"), React.createElement("p", { className: "text-sm text-slate-600 mb-3" }, esSellado ? 'Las unidades recibidas entran al stock como "Ingreso de mercadería".' : "Marca los grados que llegaron. Los precios PSA se calculan desde el precio Raw (×1,6 PSA 8 · ×2,4 PSA 9 · ×4,5 PSA 10)."), !esSellado && React.createElement("label", { className: "inline-flex items-center gap-2 text-sm mb-3 cursor-pointer" }, React.createElement("input", { type: "checkbox", className: "w-4 h-4 accent-[#047857]", checked: formulario.psaAutomatico, onChange: (evento) => alCambiar("psaAutomatico", evento.target.checked) }), "Calcular los precios PSA automáticamente"), React.createElement("div", { className: "overflow-x-auto border border-slate-200 rounded-lg" }, React.createElement("table", { className: "w-full text-sm" }, React.createElement("thead", { className: "bg-slate-50 text-left" }, React.createElement("tr", null, React.createElement("th", { scope: "col", className: "px-3 py-2" }, "Grado"), React.createElement("th", { scope: "col", className: "px-3 py-2" }, "Precio (USD)"), React.createElement("th", { scope: "col", className: "px-3 py-2" }, "Unidades recibidas"), React.createElement("th", { scope: "col", className: "px-3 py-2" }, "Stock mínimo"))), React.createElement("tbody", { className: "divide-y divide-slate-100" }, grados.map((grado) => React.createElement(FilaGradoNuevo, { key: grado, formulario, grado, alCambiarGrado }))))));
+};
+const FormularioNuevoProducto = () => {
+  const [formulario, setFormulario] = React.useState(formularioInicial);
+  const [error, setError] = React.useState("");
+  const [enviando, setEnviando] = React.useState(false);
+  const [buscando, setBuscando] = React.useState(false);
+  const esSellado = formulario.tipo === "PRODUCTO_SELLADO";
+  const alCambiar = (campo, valor) => setFormulario((actual) => ({ ...actual, [campo]: valor }));
+  const alCambiarGrado = (grado, campo, valor) => setFormulario((actual) => ({
+    ...actual,
+    grados: { ...actual.grados, [grado]: { ...actual.grados[grado], [campo]: valor } }
+  }));
+  const completar = async () => {
+    setBuscando(true);
+    setError("");
+    const datos = await AdminControlador.completarDesdeApi(formulario.nombre);
+    setBuscando(false);
+    if (!datos) {
+      setError("No encontramos esa carta en la base pública. Completa los datos a mano.");
+      return;
+    }
+    const set = AdminView.sets.find((item) => item.nombre.toLowerCase().startsWith(String(datos.set || "").toLowerCase()));
+    setFormulario((actual) => ({
+      ...actual,
+      nombre: datos.nombre,
+      numero: datos.numero || actual.numero,
+      rareza: datos.rareza || actual.rareza,
+      imagen: datos.imagen || actual.imagen,
+      setElegido: set ? set.codigo : "nuevo",
+      setNuevo: set ? actual.setNuevo : datos.set || ""
+    }));
+  };
+  const enviar = async (evento) => {
+    evento.preventDefault();
+    setEnviando(true);
+    const resultado = await AdminControlador.crearProducto(datosDelFormulario(formulario));
+    setEnviando(false);
+    if (!resultado) return;
+    setError(resultado.texto);
+    const campo = document.getElementById(resultado.campo);
+    if (campo) campo.focus();
+  };
+  return React.createElement("section", { "aria-labelledby": "admin-nuevo-title", className: "bg-white border border-slate-200 rounded-lg p-5 sm:p-6" }, React.createElement("h2", { id: "admin-nuevo-title", className: "text-lg font-semibold mb-1" }, "Agregar un producto que llegó"), React.createElement("p", { className: "text-sm text-slate-600 mb-5" }, "Completa los datos y las unidades recibidas. Al guardar, el producto aparece en la tienda y su stock queda registrado en el historial."), React.createElement("form", { id: "admin-nuevo-form", noValidate: true, className: "space-y-6", onSubmit: enviar }, React.createElement("fieldset", null, React.createElement("legend", { className: CLASE_ETIQUETA }, "Tipo de producto"), React.createElement("div", { className: "flex flex-wrap gap-3" }, [["CARTA_INDIVIDUAL", "Carta", "Layers"], ["PRODUCTO_SELLADO", "Sobre o caja sellada", "Package"]].map(([valor, texto, icono]) => React.createElement("label", { key: valor, className: `inline-flex items-center gap-2 border rounded-md px-3 py-2 cursor-pointer text-sm ${formulario.tipo === valor ? "border-[#0F172A] bg-slate-50 font-semibold" : "border-slate-300"}` }, React.createElement("input", { type: "radio", name: "nuevo-tipo", value: valor, className: "accent-[#047857]", checked: formulario.tipo === valor, onChange: () => alCambiar("tipo", valor) }), React.createElement(Icono, { nombre: icono }), texto)))), React.createElement("div", { className: "grid gap-4 lg:grid-cols-[1fr_12rem]" }, React.createElement("div", { className: "space-y-4" }, React.createElement("div", null, React.createElement("label", { htmlFor: "nuevo-nombre", className: CLASE_ETIQUETA }, "Nombre del producto"), React.createElement("div", { className: "flex gap-2" }, React.createElement(
+    "input",
+    {
+      id: "nuevo-nombre",
+      required: true,
+      className: CLASE_CAMPO,
+      placeholder: esSellado ? "Ej. Booster Box Surging Sparks" : "Ej. Pikachu ex",
+      value: formulario.nombre,
+      onChange: (evento) => alCambiar("nombre", evento.target.value)
+    }
+  ), !esSellado && React.createElement("button", { type: "button", className: `${CLASE_BOTON_SECUNDARIO} whitespace-nowrap`, onClick: completar, disabled: buscando }, React.createElement(Icono, { nombre: "Search" }), buscando ? "Buscando…" : "Completar desde la API"))), esSellado ? React.createElement("div", { className: "w-48" }, React.createElement("label", { htmlFor: "nuevo-sobres", className: CLASE_ETIQUETA }, "Sobres por unidad"), React.createElement("input", { id: "nuevo-sobres", type: "number", min: "1", className: CLASE_CAMPO, value: formulario.sobres, onChange: (evento) => alCambiar("sobres", evento.target.value) })) : React.createElement(DatosDeCarta, { formulario, alCambiar }), React.createElement(SelectorExpansionAdmin, { formulario, alCambiar }), React.createElement("div", null, React.createElement("label", { htmlFor: "nuevo-descripcion", className: CLASE_ETIQUETA }, "Descripción"), React.createElement("textarea", { id: "nuevo-descripcion", rows: "3", className: CLASE_CAMPO, value: formulario.descripcion, onChange: (evento) => alCambiar("descripcion", evento.target.value) })), React.createElement("div", null, React.createElement("label", { htmlFor: "nuevo-imagen", className: CLASE_ETIQUETA }, "URL de la imagen"), React.createElement("input", { id: "nuevo-imagen", type: "url", className: CLASE_CAMPO, placeholder: "https://…", value: formulario.imagen, onChange: (evento) => alCambiar("imagen", evento.target.value) }))), React.createElement("div", null, React.createElement("p", { className: "text-sm font-medium mb-1" }, "Vista previa"), React.createElement("div", { className: "aspect-[5/7] bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-center overflow-hidden" }, formulario.imagen ? React.createElement(
+    "img",
+    {
+      src: formulario.imagen,
+      alt: `Vista previa de ${formulario.nombre || "el producto"}`,
+      width: "180",
+      height: "252",
+      className: "w-full h-full object-contain",
+      onError: (evento) => {
+        evento.currentTarget.src = "assets/img/cards/card-back.png";
+      }
+    }
+  ) : React.createElement("span", { className: "text-xs text-slate-600 px-4 text-center" }, "Pega la URL de la foto para verla aquí")))), React.createElement(TablaGradosNuevos, { formulario, alCambiar, alCambiarGrado }), React.createElement("p", { id: "admin-nuevo-error", role: "alert", "aria-live": "assertive", className: "text-sm text-[#BE123C] min-h-[1.25rem] flex items-center gap-1.5" }, error && React.createElement(Icono, { nombre: "AlertCircle" }), error), React.createElement("div", { className: "flex flex-wrap gap-3" }, React.createElement("button", { type: "submit", id: "admin-nuevo-submit", disabled: enviando, className: CLASE_BOTON_AVANZAR }, React.createElement(Icono, { nombre: "PackagePlus" }), enviando ? "Guardando…" : "Crear producto"), React.createElement("button", { type: "button", className: CLASE_BOTON_SECUNDARIO, onClick: () => {
+    setFormulario(formularioInicial());
+    setError("");
+  } }, "Limpiar formulario"))));
+};
+const insigniaDeMovimiento = (tipo) => ({
+  VENTA: ["gris", "ShoppingBag"],
+  CANCELACION: ["ambar", "Undo2"],
+  INGRESO: ["verde", "PackagePlus"],
+  REPOSICION: ["azul", "Truck"]
+})[tipo] || ["gris", "Circle"];
+const HistorialMovimientos = () => {
+  const productos = [...AdminView.products].sort((a, b) => a.nombre.localeCompare(b.nombre));
+  return React.createElement("section", { "aria-labelledby": "admin-mov-title" }, React.createElement("div", { className: "flex flex-wrap items-end justify-between gap-4 mb-4" }, React.createElement("div", null, React.createElement("h2", { id: "admin-mov-title", className: "text-lg font-semibold" }, "Movimientos de stock"), React.createElement("p", { className: "text-sm text-slate-600" }, "Cada cambio de stock queda registrado: nadie lo escribe a mano.")), React.createElement("div", null, React.createElement("label", { htmlFor: "admin-mov-producto", className: "block text-sm font-medium text-slate-700 mb-1" }, "Producto"), React.createElement(
+    "select",
+    {
+      id: "admin-mov-producto",
+      className: "rounded-md border border-slate-300 px-3 py-2 text-sm bg-white max-w-xs",
+      value: AdminView.filtroMovimientos,
+      onChange: (evento) => AdminControlador.cargarMovimientos(evento.target.value)
+    },
+    React.createElement("option", { value: "" }, "Todos los productos"),
+    productos.map((producto) => React.createElement("option", { key: producto.sku, value: producto.sku }, producto.nombre))
+  ))), React.createElement("div", { className: "bg-white border border-slate-200 rounded-lg overflow-x-auto" }, React.createElement("table", { id: "admin-movimientos", className: "w-full text-sm" }, React.createElement("caption", { className: "sr-only" }, "Historial de movimientos de stock"), React.createElement("thead", { className: "bg-slate-50 text-left font-semibold text-slate-700 border-b border-slate-200" }, React.createElement("tr", null, React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Fecha"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Producto"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Movimiento"), React.createElement("th", { scope: "col", className: "px-3 py-2.5 text-right" }, "Cantidad"), React.createElement("th", { scope: "col", className: "px-3 py-2.5 text-right" }, "Stock final"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Detalle"))), React.createElement("tbody", { className: "divide-y divide-slate-100" }, AdminView.movimientos.length ? AdminView.movimientos.map((movimiento) => {
+    const [tono, icono] = insigniaDeMovimiento(movimiento.tipo);
+    return React.createElement("tr", { key: movimiento.id }, React.createElement("td", { className: "px-3 py-2.5 whitespace-nowrap" }, AdminView.formatoFecha(movimiento.fecha)), React.createElement("td", { className: "px-3 py-2.5" }, movimiento.nombre, " ", React.createElement("span", { className: "text-slate-600" }, "· ", AdminView.GRADE_LABELS[movimiento.grado] || movimiento.grado)), React.createElement("td", { className: "px-3 py-2.5" }, React.createElement(Insignia, { tono, icono }, AdminView.MOVEMENT_LABELS[movimiento.tipo] || movimiento.tipo)), React.createElement("td", { className: `px-3 py-2.5 text-right tabular-nums font-semibold ${movimiento.cantidad < 0 ? "text-[#0F172A]" : "text-[#047857]"}` }, movimiento.cantidad > 0 ? `+${movimiento.cantidad}` : movimiento.cantidad), React.createElement("td", { className: "px-3 py-2.5 text-right tabular-nums" }, movimiento.stock), React.createElement("td", { className: "px-3 py-2.5 text-slate-600" }, [movimiento.referencia, movimiento.nota].filter(Boolean).join(" · ")));
+  }) : React.createElement("tr", null, React.createElement("td", { colSpan: "6", className: "px-3 py-8 text-center text-slate-600" }, "Todavía no hay movimientos registrados."))))));
+};
+const usarReloj = () => {
+  const [ahora, setAhora] = React.useState(() => Date.now());
+  React.useEffect(() => {
+    const intervalo = setInterval(() => setAhora(Date.now()), 1e3);
+    return () => clearInterval(intervalo);
+  }, []);
+  return ahora;
+};
+const ListaReposiciones = () => {
+  const ahora = usarReloj();
+  const enCamino = AdminView.reposiciones.filter((reposicion) => reposicion.estado === "EN_CAMINO");
+  const vencida = enCamino.some((reposicion) => Date.parse(reposicion.fecha_llegada) <= ahora);
+  const avisado = React.useRef(false);
+  React.useEffect(() => {
+    if (vencida && !avisado.current) {
+      avisado.current = true;
+      AdminControlador.reposicionLlego().then(() => {
+        avisado.current = false;
+      });
+    }
+  }, [vencida]);
+  return React.createElement("section", { "aria-labelledby": "admin-rep-title" }, React.createElement("h2", { id: "admin-rep-title", className: "text-lg font-semibold" }, "Reposiciones automáticas"), React.createElement("p", { className: "text-sm text-slate-600 mb-4" }, "Cuando un grado queda igual o por debajo de su stock mínimo, el sistema pide más unidades al proveedor. Al llegar, el stock sube solo."), React.createElement("div", { className: "bg-white border border-slate-200 rounded-lg overflow-x-auto" }, React.createElement("table", { id: "admin-reposiciones", className: "w-full text-sm" }, React.createElement("caption", { className: "sr-only" }, "Pedidos de reposición al proveedor"), React.createElement("thead", { className: "bg-slate-50 text-left font-semibold text-slate-700 border-b border-slate-200" }, React.createElement("tr", null, React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Producto"), React.createElement("th", { scope: "col", className: "px-3 py-2.5 text-right" }, "Unidades"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Estado"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Pedido"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Llegada"))), React.createElement("tbody", { className: "divide-y divide-slate-100" }, AdminView.reposiciones.length ? AdminView.reposiciones.map((reposicion) => React.createElement("tr", { key: reposicion.id }, React.createElement("td", { className: "px-3 py-2.5" }, reposicion.nombre, " ", React.createElement("span", { className: "text-slate-600" }, "· ", AdminView.GRADE_LABELS[reposicion.grado] || reposicion.grado)), React.createElement("td", { className: "px-3 py-2.5 text-right tabular-nums" }, "+", reposicion.cantidad), React.createElement("td", { className: "px-3 py-2.5" }, reposicion.estado === "EN_CAMINO" ? React.createElement(Insignia, { tono: "azul", icono: "Truck" }, "En camino") : React.createElement(Insignia, { tono: "verde", icono: "CheckCircle" }, "Recibida")), React.createElement("td", { className: "px-3 py-2.5 whitespace-nowrap" }, AdminView.formatoFecha(reposicion.fecha_pedido)), React.createElement("td", { className: "px-3 py-2.5 whitespace-nowrap" }, reposicion.estado === "EN_CAMINO" ? React.createElement("span", { className: "tabular-nums" }, "Llega en ", AdminView.cuentaRegresiva(reposicion.fecha_llegada, ahora)) : AdminView.formatoFecha(reposicion.recibida_en)))) : React.createElement("tr", null, React.createElement("td", { colSpan: "5", className: "px-3 py-8 text-center text-slate-600" }, "No hay reposiciones. Se crean solas cuando un producto baja de su stock mínimo."))))));
+};
+const VentanaDialogo = ({ titulo, idTitulo, children }) => {
+  const referencia = React.useRef(null);
+  React.useEffect(() => {
+    const dialogo = referencia.current;
+    if (dialogo && typeof dialogo.showModal === "function" && !dialogo.open) dialogo.showModal();
+  }, []);
+  return React.createElement(
+    "dialog",
+    {
+      ref: referencia,
+      "aria-labelledby": idTitulo,
+      className: "admin-dialog rounded-lg p-0 w-[min(40rem,calc(100vw-2rem))] shadow-xl backdrop:bg-slate-900/60",
+      onCancel: (evento) => {
+        evento.preventDefault();
+        AdminControlador.cerrarDialogo();
+      }
+    },
+    React.createElement("div", { className: "p-5 sm:p-6" }, React.createElement("div", { className: "flex items-start justify-between gap-4 mb-4" }, React.createElement("h2", { id: idTitulo, className: "text-lg font-semibold" }, titulo), React.createElement("button", { type: "button", onClick: AdminControlador.cerrarDialogo, "aria-label": "Cerrar", className: "p-1.5 rounded-md text-slate-600 hover:bg-slate-100" }, React.createElement(Icono, { nombre: "X", clase: "w-5 h-5" }))), children)
+  );
+};
+const borradorDePrecios = (producto) => Object.fromEntries((producto.grados || []).map((grado) => [
+  grado.grado,
+  { precio: String(grado.precio ?? ""), minimo: String(AdminView.minimoDe(grado)) }
+]));
+const CamposDeCartaEditables = ({ datos, alCambiar }) => React.createElement("div", { className: "grid gap-4 sm:grid-cols-3" }, React.createElement("div", null, React.createElement("label", { htmlFor: "editar-numero", className: CLASE_ETIQUETA }, "Número"), React.createElement("input", { id: "editar-numero", className: CLASE_CAMPO, value: datos.numero, onChange: (evento) => alCambiar("numero", evento.target.value) })), React.createElement("div", null, React.createElement("label", { htmlFor: "editar-rareza", className: CLASE_ETIQUETA }, "Rareza"), React.createElement("input", { id: "editar-rareza", list: "lista-rarezas-editar", className: CLASE_CAMPO, value: datos.rareza, onChange: (evento) => alCambiar("rareza", evento.target.value) }), React.createElement("datalist", { id: "lista-rarezas-editar" }, AdminView.RAREZAS.map((rareza) => React.createElement("option", { key: rareza, value: rareza })))), React.createElement("div", null, React.createElement("label", { htmlFor: "editar-energia", className: CLASE_ETIQUETA }, "Energía"), React.createElement("select", { id: "editar-energia", className: CLASE_CAMPO, value: datos.energia, onChange: (evento) => alCambiar("energia", evento.target.value) }, [.../* @__PURE__ */ new Set([datos.energia, ...AdminView.ENERGIAS])].filter(Boolean).map((energia) => React.createElement("option", { key: energia, value: energia }, energia)))));
+const TablaPreciosEditables = ({ producto, precios, psaAutomatico, alCambiarPrecio, alCambiarAutomatico }) => {
+  const tieneRaw = (producto.grados || []).some((grado) => grado.grado === "raw");
+  return React.createElement("fieldset", null, React.createElement("legend", { className: "text-base font-semibold mb-1" }, "Precios y stock mínimo"), React.createElement("p", { className: "text-sm text-slate-600 mb-2" }, "El stock actual no se escribe: cambia solo con ventas, cancelaciones, reposiciones e ingresos."), tieneRaw && React.createElement("label", { className: "inline-flex items-center gap-2 text-sm mb-2 cursor-pointer" }, React.createElement("input", { type: "checkbox", className: "w-4 h-4 accent-[#047857]", checked: psaAutomatico, onChange: (evento) => alCambiarAutomatico(evento.target.checked) }), "Calcular los precios PSA automáticamente desde Raw"), React.createElement("table", { className: "w-full text-sm border border-slate-200 rounded-lg" }, React.createElement("thead", { className: "bg-slate-50 text-left" }, React.createElement("tr", null, React.createElement("th", { scope: "col", className: "px-3 py-2" }, "Grado"), React.createElement("th", { scope: "col", className: "px-3 py-2" }, "Precio (USD)"), React.createElement("th", { scope: "col", className: "px-3 py-2" }, "Stock mínimo"), React.createElement("th", { scope: "col", className: "px-3 py-2 text-right" }, "Stock actual"))), React.createElement("tbody", { className: "divide-y divide-slate-100" }, (producto.grados || []).map((grado) => {
+    const calculado = psaAutomatico && tieneRaw && grado.grado.startsWith("psa");
+    return React.createElement("tr", { key: grado.grado }, React.createElement("th", { scope: "row", className: "px-3 py-2 text-left font-medium" }, AdminView.GRADE_LABELS[grado.grado]), React.createElement("td", { className: "px-3 py-2" }, React.createElement("label", { htmlFor: AdminView.inputId(producto.sku, grado.grado, "precio"), className: "sr-only" }, "Precio ", AdminView.GRADE_LABELS[grado.grado]), React.createElement(
+      "input",
+      {
+        id: AdminView.inputId(producto.sku, grado.grado, "precio"),
+        type: "number",
+        min: "0.01",
+        step: "0.01",
+        readOnly: calculado,
+        className: `w-28 rounded-md border border-slate-300 px-2 py-1.5 text-sm ${calculado ? "bg-slate-100" : "bg-white"}`,
+        value: precios[grado.grado].precio,
+        onChange: (evento) => alCambiarPrecio(grado.grado, "precio", evento.target.value)
+      }
+    )), React.createElement("td", { className: "px-3 py-2" }, React.createElement("label", { htmlFor: AdminView.inputId(producto.sku, grado.grado, "minimo"), className: "sr-only" }, "Stock mínimo ", AdminView.GRADE_LABELS[grado.grado]), React.createElement(
+      "input",
+      {
+        id: AdminView.inputId(producto.sku, grado.grado, "minimo"),
+        type: "number",
+        min: "0",
+        step: "1",
+        className: "w-20 rounded-md border border-slate-300 px-2 py-1.5 text-sm bg-white",
+        value: precios[grado.grado].minimo,
+        onChange: (evento) => alCambiarPrecio(grado.grado, "minimo", evento.target.value)
+      }
+    )), React.createElement("td", { className: "px-3 py-2 text-right tabular-nums" }, grado.stock));
+  }))));
+};
+const DialogoEditar = ({ producto }) => {
+  const [datos, setDatos] = React.useState(() => ({
+    nombre: producto.nombre || "",
+    descripcion: producto.descripcion || "",
+    imagen: producto.imagen || "",
+    numero: producto.numero || "",
+    rareza: producto.rareza || "",
+    energia: producto.energia || ""
+  }));
+  const [precios, setPrecios] = React.useState(() => borradorDePrecios(producto));
+  const [psaAutomatico, setPsaAutomatico] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const [guardando, setGuardando] = React.useState(false);
+  const esCarta = producto.tipo !== "PRODUCTO_SELLADO";
+  const alCambiar = (campo, valor) => setDatos((actual) => ({ ...actual, [campo]: valor }));
+  const aplicarPsa = (borrador, activo) => {
+    const calculados = activo && borrador.raw ? AdminView.psaFromRaw(borrador.raw.precio) : null;
+    if (!calculados) return borrador;
+    const nuevo = { ...borrador };
+    Object.entries(calculados).forEach(([grado, precio]) => {
+      if (nuevo[grado]) nuevo[grado] = { ...nuevo[grado], precio: precio.toFixed(2) };
+    });
+    return nuevo;
+  };
+  const alCambiarPrecio = (grado, campo, valor) => setPrecios((actual) => aplicarPsa({ ...actual, [grado]: { ...actual[grado], [campo]: valor } }, psaAutomatico));
+  const alCambiarAutomatico = (activo) => {
+    setPsaAutomatico(activo);
+    setPrecios((actual) => aplicarPsa(actual, activo));
+  };
+  const guardar = async (evento) => {
+    evento.preventDefault();
+    setGuardando(true);
+    const editados = Object.entries(precios).map(([grado, valores]) => ({ grado, precio: valores.precio.trim(), stock_minimo: valores.minimo.trim() }));
+    const resultado = await AdminControlador.guardarEdicion(producto.sku, datos, editados);
+    setGuardando(false);
+    if (!resultado) return;
+    setError(resultado.texto);
+    const id = resultado.campo === "nombre" ? "editar-nombre" : AdminView.inputId(producto.sku, resultado.grado || "", resultado.campo);
+    const campo = document.getElementById(id);
+    if (campo) campo.focus();
+  };
+  return React.createElement(VentanaDialogo, { titulo: `Editar ${producto.nombre}`, idTitulo: "admin-editar-title" }, React.createElement("form", { id: "admin-editar-form", noValidate: true, className: "space-y-4", onSubmit: guardar }, React.createElement("div", null, React.createElement("label", { htmlFor: "editar-nombre", className: CLASE_ETIQUETA }, "Nombre"), React.createElement("input", { id: "editar-nombre", className: CLASE_CAMPO, value: datos.nombre, onChange: (evento) => alCambiar("nombre", evento.target.value) })), esCarta && React.createElement(CamposDeCartaEditables, { datos, alCambiar }), React.createElement("div", null, React.createElement("label", { htmlFor: "editar-descripcion", className: CLASE_ETIQUETA }, "Descripción"), React.createElement("textarea", { id: "editar-descripcion", rows: "2", className: CLASE_CAMPO, value: datos.descripcion, onChange: (evento) => alCambiar("descripcion", evento.target.value) })), React.createElement("div", null, React.createElement("label", { htmlFor: "editar-imagen", className: CLASE_ETIQUETA }, "URL de la imagen"), React.createElement("input", { id: "editar-imagen", type: "url", className: CLASE_CAMPO, value: datos.imagen, onChange: (evento) => alCambiar("imagen", evento.target.value) })), React.createElement(
+    TablaPreciosEditables,
+    {
+      producto,
+      precios,
+      psaAutomatico,
+      alCambiarPrecio,
+      alCambiarAutomatico
+    }
+  ), React.createElement("p", { role: "alert", "aria-live": "assertive", className: "text-sm text-[#BE123C] min-h-[1.25rem]" }, error), React.createElement("div", { className: "flex flex-wrap justify-end gap-3" }, React.createElement("button", { type: "button", className: CLASE_BOTON_SECUNDARIO, onClick: AdminControlador.cerrarDialogo }, "Cancelar"), React.createElement("button", { type: "submit", disabled: guardando, className: CLASE_BOTON_AVANZAR }, React.createElement(Icono, { nombre: "Save" }), guardando ? "Guardando…" : "Guardar cambios"))));
+};
+const DialogoIngreso = ({ producto }) => {
+  const grados = producto.grados || [];
+  const [grado, setGrado] = React.useState(grados[0] ? grados[0].grado : "");
+  const [cantidad, setCantidad] = React.useState("1");
+  const [nota, setNota] = React.useState("");
+  const [error, setError] = React.useState("");
+  const [guardando, setGuardando] = React.useState(false);
+  const actual = grados.find((item) => item.grado === grado);
+  const guardar = async (evento) => {
+    evento.preventDefault();
+    setGuardando(true);
+    const resultado = await AdminControlador.registrarIngreso(producto.sku, grado, cantidad, nota.trim());
+    setGuardando(false);
+    if (resultado) setError(resultado);
+  };
+  return React.createElement(VentanaDialogo, { titulo: "Registrar ingreso de mercadería", idTitulo: "admin-ingreso-title" }, React.createElement("p", { className: "text-sm text-slate-600 mb-4" }, producto.nombre, '. Las unidades se suman al stock y quedan en el historial como "Ingreso de mercadería".'), React.createElement("form", { id: "admin-ingreso-form", noValidate: true, className: "space-y-4", onSubmit: guardar }, React.createElement("div", { className: "grid gap-4 sm:grid-cols-2" }, React.createElement("div", null, React.createElement("label", { htmlFor: "ingreso-grado", className: CLASE_ETIQUETA }, "Grado"), React.createElement("select", { id: "ingreso-grado", className: CLASE_CAMPO, value: grado, onChange: (evento) => setGrado(evento.target.value) }, grados.map((item) => React.createElement("option", { key: item.grado, value: item.grado }, AdminView.GRADE_LABELS[item.grado], " (hay ", item.stock, ")")))), React.createElement("div", null, React.createElement("label", { htmlFor: "ingreso-cantidad", className: CLASE_ETIQUETA }, "Unidades recibidas"), React.createElement("input", { id: "ingreso-cantidad", type: "number", min: "1", step: "1", className: CLASE_CAMPO, value: cantidad, onChange: (evento) => setCantidad(evento.target.value) }))), React.createElement("div", null, React.createElement("label", { htmlFor: "ingreso-nota", className: CLASE_ETIQUETA }, "Nota (opcional)"), React.createElement("input", { id: "ingreso-nota", className: CLASE_CAMPO, placeholder: "Ej. Factura del proveedor 001-245", value: nota, onChange: (evento) => setNota(evento.target.value) })), actual && React.createElement("p", { className: "text-sm text-slate-700" }, "Stock después del ingreso: ", React.createElement("strong", null, Number(actual.stock) + (Number.parseInt(cantidad, 10) || 0)), " unidades."), React.createElement("p", { role: "alert", "aria-live": "assertive", className: "text-sm text-[#BE123C] min-h-[1.25rem]" }, error), React.createElement("div", { className: "flex flex-wrap justify-end gap-3" }, React.createElement("button", { type: "button", className: CLASE_BOTON_SECUNDARIO, onClick: AdminControlador.cerrarDialogo }, "Cancelar"), React.createElement("button", { type: "submit", disabled: guardando, className: CLASE_BOTON_AVANZAR }, React.createElement(Icono, { nombre: "PackagePlus" }), "Registrar ingreso"))));
+};
+const DialogoEliminar = ({ producto }) => {
+  const [eliminando, setEliminando] = React.useState(false);
+  const eliminar = async () => {
+    setEliminando(true);
+    await AdminControlador.eliminarProducto(producto.sku);
+    setEliminando(false);
+  };
+  return React.createElement(VentanaDialogo, { titulo: "¿Eliminar este producto?", idTitulo: "admin-eliminar-title" }, React.createElement("div", { className: "flex gap-3 items-start mb-5" }, React.createElement("span", { className: "w-10 h-10 rounded-full bg-rose-100 text-[#BE123C] flex items-center justify-center flex-shrink-0" }, React.createElement(Icono, { nombre: "Trash2", clase: "w-5 h-5" })), React.createElement("p", { className: "text-sm text-slate-700" }, "Se borrará ", React.createElement("strong", null, producto.nombre), ' del inventario y de la tienda. Esta acción no se puede deshacer. Si el producto ya tiene ventas, no se puede borrar: en ese caso usa "Ocultar".')), React.createElement("div", { className: "flex flex-wrap justify-end gap-3" }, React.createElement("button", { type: "button", className: CLASE_BOTON_SECUNDARIO, onClick: AdminControlador.cerrarDialogo }, "Cancelar"), React.createElement("button", { type: "button", disabled: eliminando, className: CLASE_BOTON_PELIGRO, onClick: eliminar }, React.createElement(Icono, { nombre: "Trash2" }), "Eliminar producto")));
+};
+const DialogoActual = () => {
+  const dialogo = AdminView.dialogo;
+  const producto = dialogo ? AdminView.producto(dialogo.sku) : null;
+  if (!producto) return null;
+  const componentes = { editar: DialogoEditar, ingreso: DialogoIngreso, eliminar: DialogoEliminar };
+  const Componente = componentes[dialogo.tipo];
+  return Componente ? React.createElement(Componente, { key: `${dialogo.tipo}-${producto.sku}`, producto }) : null;
+};
+const PestanasAdmin = () => React.createElement("div", { role: "tablist", "aria-label": "Secciones del panel", className: "flex gap-1 overflow-x-auto border-b border-slate-200 mb-5" }, AdminView.PESTANAS.map((pestana) => {
+  const activa = AdminView.pestana === pestana.id;
+  return React.createElement(
+    "button",
+    {
+      key: pestana.id,
+      type: "button",
+      role: "tab",
+      id: `tab-${pestana.id}`,
+      "aria-selected": activa ? "true" : "false",
+      "aria-controls": "admin-contenido",
+      className: `inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-sm font-semibold border-b-2 -mb-px ${activa ? "border-[#0F172A] text-[#0F172A]" : "border-transparent text-slate-600 hover:text-[#0F172A]"}`,
+      onClick: () => AdminControlador.cambiarPestana(pestana.id)
+    },
+    React.createElement(Icono, { nombre: pestana.icono }),
+    pestana.titulo
+  );
+}));
+const ContenidoPestana = () => {
+  const contenidos = {
+    resumen: ResumenInventario,
+    productos: TablaInventario,
+    nuevo: FormularioNuevoProducto,
+    movimientos: HistorialMovimientos,
+    reposiciones: ListaReposiciones
+  };
+  const Componente = contenidos[AdminView.pestana] || ResumenInventario;
+  return React.createElement("div", { id: "admin-contenido", role: "tabpanel", "aria-labelledby": `tab-${AdminView.pestana}` }, React.createElement(Componente, null));
+};
+const Inventario = () => React.createElement("section", { id: "admin-panel", "aria-labelledby": "admin-panel-title" }, React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-4 mb-4" }, React.createElement("div", null, React.createElement("p", { className: "text-sm font-semibold text-[#1D4ED8]" }, "Administración"), React.createElement("h1", { id: "admin-panel-title", tabIndex: "-1", className: "text-2xl font-semibold" }, "Panel de administración"), AdminView.pestana !== "productos" && React.createElement("p", { className: "text-sm text-slate-600" }, AdminView.products.length, " productos en el inventario")), React.createElement("div", { className: "flex flex-wrap gap-2" }, React.createElement("button", { type: "button", className: CLASE_BOTON_AVANZAR, onClick: () => AdminControlador.cambiarPestana("nuevo") }, React.createElement(Icono, { nombre: "PackagePlus" }), "Nuevo producto"), React.createElement("button", { type: "button", id: "admin-logout", onClick: AdminControlador.logout, className: CLASE_BOTON_SECUNDARIO }, React.createElement(Icono, { nombre: "LogOut" }), "Cerrar sesión"))), React.createElement(PestanasAdmin, null), React.createElement(MensajeEstado, null), React.createElement(ContenidoPestana, null), React.createElement(DialogoActual, null));
 const PanelInventario = () => {
   usarVista(AdminView);
   const primeraVez = React.useRef(true);
@@ -244,10 +610,9 @@ const PanelInventario = () => {
     const destino = document.getElementById(AdminView.panelVisible ? "admin-panel-title" : "admin-email");
     if (destino) destino.focus();
   }, [AdminView.panelVisible]);
-  return React.createElement(React.Fragment, null, React.createElement(CabeceraAdmin, null), React.createElement("main", { id: "admin-main", tabIndex: "-1", className: "flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8" }, AdminView.panelVisible ? React.createElement(Inventario, null) : React.createElement(FormularioAcceso, null)));
+  const esperandoDatos = AdminView.cargando && !AdminView.panelVisible;
+  return React.createElement("div", { id: "admin-main", className: "flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8" }, esperandoDatos ? React.createElement("p", { role: "status", className: "text-sm text-slate-600 flex items-center gap-2" }, React.createElement(Icono, { nombre: "Loader2", clase: "w-4 h-4 animate-spin" }), "Cargando el inventario…") : AdminView.panelVisible ? React.createElement(Inventario, null) : React.createElement(FormularioAcceso, null));
 };
 if (typeof window !== "undefined") {
   window.PanelInventario = PanelInventario;
-  montar(PanelInventario, "raiz-admin");
-  AdminControlador.init();
 }

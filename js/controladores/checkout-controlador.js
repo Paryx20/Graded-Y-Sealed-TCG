@@ -12,12 +12,54 @@ const CheckoutControlador = {
     inputEl.value = d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
   },
 
+  irAPagar: () => {
+    if (Store.data.currentUser) {
+      app.go('checkout');
+      return;
+    }
+    app.showToast('Para pagar necesitas una cuenta: así puedes seguir tu pedido y recibir tu factura.', 'info');
+    app.go('auth', { volver: 'checkout' });
+  },
+
+  guardarBorrador: () => {
+    const leer = id => {
+      const campo = document.getElementById(id);
+      return campo && !campo.readOnly ? campo.value : undefined;
+    };
+    const valores = {
+      name: leer('guest-name'),
+      idCard: leer('guest-id'),
+      email: leer('guest-email'),
+      phone: leer('guest-phone'),
+      address: leer('guest-address'),
+      city: leer('guest-city'),
+      holder: leer('card-holder')
+    };
+    Object.entries(valores).forEach(([campo, valor]) => {
+      if (valor !== undefined) CheckoutView.borrador[campo] = valor;
+    });
+    const guardarPerfil = document.getElementById('checkout-save-profile');
+    if (guardarPerfil) CheckoutView.borrador.guardarPerfil = guardarPerfil.checked;
+  },
+
+  alternarDatosCuenta: (usar) => {
+    CheckoutControlador.guardarBorrador();
+    CheckoutView.usarDatosCuenta = usar;
+    if (usar) {
+      const { name, idCard, email, phone, ...resto } = CheckoutView.borrador;
+      CheckoutView.borrador = resto;
+    }
+    app.renderCurrentView();
+    if (!usar) document.getElementById('guest-name')?.focus();
+  },
+
   setDelivery: (method) => {
+    CheckoutControlador.guardarBorrador();
     Store.data.deliveryMethod = method;
     Store.saveDelivery();
     if (method === 'pickup' || method === 'retiro') {
       Store.data.shippingFee = APP_CONFIG.PICKUP_SHIPPING_FEE;
-      app.showToast('Entrega: Retiro en tienda ($0.00). Efectivo habilitado.', 'info');
+      app.showToast('Entrega: Retiro en tienda (gratis). Puedes pagar en efectivo.', 'info');
     } else if (method === 'quito' || method === 'local' || method === 'local_express') {
       Store.data.shippingFee = APP_CONFIG.QUITO_SHIPPING_FEE;
       app.showToast('Entrega: Local Express Quito ($3.00).', 'info');
@@ -57,7 +99,6 @@ const CheckoutControlador = {
       idCard: campo('guest-id'),
       address: campo('guest-address'),
       city: campo('guest-city'),
-      password: document.getElementById('checkout-password')?.value || '',
       phone: `+593 ${Validators.normalizePhone(campo('guest-phone'))}`
     };
   },
@@ -86,35 +127,31 @@ const CheckoutControlador = {
     app.showToast(mensaje === 'La tarjeta está caducada.' ? 'Tarjeta caducada: la transacción no se realizó.' : 'Revisa los datos de la tarjeta.', 'error');
   },
 
-  prepararCuenta: async (datos) => {
+  quiereGuardarPerfil: () => !!document.getElementById('checkout-save-profile')?.checked,
+
+  guardarEnPerfil: async (datos) => {
     const usuario = Store.data.currentUser;
-    if (!usuario) {
-      try {
-        const nuevo = await SupabaseAPI.register(datos);
-        await app.startSession(nuevo);
-        app.showToast(`Cuenta creada para ${nuevo.name}.`, 'success');
-        return true;
-      } catch (err) {
-        app.showToast(err.message, 'error');
-        return false;
-      }
+    if (!usuario || !usuario.token || !CheckoutControlador.quiereGuardarPerfil()) return;
+    const cambios = {
+      name: datos.name || usuario.name,
+      phone: datos.phone,
+      city: datos.city || usuario.city,
+      address: datos.address || usuario.address
+    };
+    try {
+      const actualizado = await SupabaseAPI.updateProfile(usuario.token, cambios);
+      Store.data.currentUser = { ...usuario, ...actualizado };
+      Store.saveUserSession();
+      app.showToast('Guardamos los cambios en tu perfil.', 'success');
+    } catch (err) {
+      app.showToast(`No se pudo actualizar tu perfil: ${err.message}`, 'error');
     }
-    if (usuario.token) {
-      try {
-        const actualizado = await SupabaseAPI.updateProfile(usuario.token, { name: datos.name, phone: datos.phone, city: datos.city, address: datos.address });
-        Store.data.currentUser = { ...usuario, ...actualizado };
-        Store.saveUserSession();
-      } catch (err) {
-        console.warn('[CheckoutView] No se pudo actualizar el perfil:', err.message);
-      }
-    }
-    return true;
   },
 
   textoEntrega: () => {
     const metodo = Store.data.deliveryMethod;
-    if (metodo === 'pickup') return 'Retiro en Local Central ($0.00)';
-    if (metodo === 'quito' || metodo === 'local_express') return 'Local Express Quito ($3.00)';
+    if (metodo === 'pickup') return 'Retiro en tienda ($0.00)';
+    if (metodo === 'quito' || metodo === 'local_express') return 'Local Express (Quito) ($3.00)';
     return 'Envío nacional ($5.00)';
   },
 
@@ -259,12 +296,21 @@ const CheckoutControlador = {
       app.go('catalog');
       return false;
     }
+    if (!Store.data.currentUser) {
+      app.go('auth', { volver: 'checkout' });
+      return false;
+    }
+    if (!CheckoutView.metodoElegido()) {
+      app.showToast('Elige cómo quieres recibir tu pedido: envío o retiro en tienda.', 'error');
+      document.querySelector('input[name="delivery-method"]')?.focus();
+      return false;
+    }
     const agotado = CheckoutControlador.productoSinStock();
     if (agotado) {
       app.showToast(`No hay stock suficiente de "${agotado.name}". Ajusta la cantidad en tu bolsa.`, 'error');
       return false;
     }
-    if (!Validators.validateAll(CheckoutView.billingRules(!Store.data.currentUser))) {
+    if (!Validators.validateAll(CheckoutView.billingRules())) {
       app.showToast('Revisa los datos de facturación marcados en rojo.', 'error');
       return false;
     }
@@ -275,12 +321,6 @@ const CheckoutControlador = {
     if (!CheckoutControlador.validarAntesDePagar()) return;
 
     const datos = CheckoutControlador.leerFacturacion();
-    const usuario = Store.data.currentUser;
-    if (usuario && usuario.idCard && usuario.idCard !== datos.idCard) {
-      app.showToast('La cédula debe coincidir con la registrada en tu cuenta.', 'error');
-      document.getElementById('guest-id')?.focus();
-      return;
-    }
 
     const pagaConTarjeta = CheckoutControlador.metodoDePago() === 'card';
     if (pagaConTarjeta && !Validators.validateAll(CheckoutView.CARD_RULES)) {
@@ -289,7 +329,7 @@ const CheckoutControlador = {
     }
     const cardInfo = pagaConTarjeta ? CheckoutControlador.leerTarjeta() : null;
 
-    if (!(await CheckoutControlador.prepararCuenta(datos))) return;
+    await CheckoutControlador.guardarEnPerfil(datos);
 
     if (!pagaConTarjeta) {
       await CheckoutControlador.finalizeOrder(datos, null, 'Efectivo en Tienda');

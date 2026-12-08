@@ -54,11 +54,13 @@ function load(rpcImpl) {
 test('Los métodos de admin llaman a las RPC correctas con el token', async () => {
   const { SupabaseAPI, calls } = load(async () => ({}));
   await SupabaseAPI.adminListProducts('tok');
-  await SupabaseAPI.adminUpdateGrade('tok', 'pikachu-1', 'raw', 12.5, 4);
+  await SupabaseAPI.adminUpdatePrice('tok', 'pikachu-1', 'raw', 12.5, 2);
   await SupabaseAPI.adminSetActive('tok', 'pikachu-1', false);
-  assert.deepEqual(calls.map(c => c.fn), ['admin_listar_productos', 'admin_actualizar_grado', 'admin_cambiar_activo']);
-  assert.deepEqual({ ...calls[1].args }, { p_token: 'tok', p_sku: 'pikachu-1', p_grado: 'raw', p_precio: 12.5, p_stock: 4 });
+  await SupabaseAPI.adminRegisterIncoming('tok', 'pikachu-1', 'raw', 3, 'Factura 12');
+  assert.deepEqual(calls.map(c => c.fn), ['admin_listar_productos', 'admin_actualizar_precio', 'admin_cambiar_activo', 'admin_registrar_ingreso']);
+  assert.deepEqual({ ...calls[1].args }, { p_token: 'tok', p_sku: 'pikachu-1', p_grado: 'raw', p_precio: 12.5, p_stock_minimo: 2 });
   assert.deepEqual({ ...calls[2].args }, { p_token: 'tok', p_sku: 'pikachu-1', p_activo: false });
+  assert.deepEqual({ ...calls[3].args }, { p_token: 'tok', p_sku: 'pikachu-1', p_grado: 'raw', p_cantidad: 3, p_nota: 'Factura 12' });
 });
 
 test('NO_AUTORIZADO del servidor se traduce y el panel vuelve al formulario', async () => {
@@ -84,6 +86,8 @@ test('Un administrador ve el inventario completo, incluidos los ocultos', async 
     return null;
   });
   assert.equal(await AdminView.login('a@x.ec', 'secreto123'), true);
+  assert.ok(dibujar(PanelInventario).includes('Productos a la venta'), 'abre en el resumen');
+  AdminView.pestana = 'productos';
   const rows = dibujar(PanelInventario);
   assert.ok(rows.includes('data-sku="pikachu-1"') && rows.includes('data-sku="box-151"'));
   assert.ok(rows.includes('Oculto'), 'muestra el estado oculto');
@@ -113,18 +117,20 @@ test('Filtros del panel: búsqueda, categoría y stock bajo', () => {
   assert.deepEqual(AdminView.filterProducts(PRODUCTS, { search: '', category: 'all', lowStock: true }).map(p => p.sku), ['pikachu-1']);
 });
 
-test('La página del panel no está enlazada desde la tienda y no se indexa', () => {
+test('El botón del panel solo se muestra a usuarios con rol ADMIN y la página no se indexa', () => {
   const html = read('pages/admin.html');
   assert.match(html, /<meta name="robots" content="noindex,nofollow/);
-  assert.ok(!html.includes('js/controladores/app.js'), 'no carga la lógica de la tienda');
-  const pages = ['index.html', ...fs.readdirSync(path.join(ROOT, 'pages')).filter(f => f.endsWith('.html') && f !== 'admin.html').map(f => `pages/${f}`)];
-  for (const page of pages) assert.ok(!read(page).includes('admin.html'), `${page} no enlaza al panel`);
-  for (const file of ['js/controladores/app.js', 'js/modelos/state.js']) assert.ok(!read(file).includes('admin.html'), `${file} no enlaza al panel`);
+  assert.match(html, /data-page="admin"/);
+  const pages = ['index.html', ...fs.readdirSync(path.join(ROOT, 'pages')).filter(f => f.endsWith('.html')).map(f => `pages/${f}`)];
+  for (const page of pages) assert.match(read(page), /id="btn-nav-admin"[^>]*class="hidden /, `${page} trae el botón oculto`);
+  const appJs = read('js/controladores/app.js');
+  assert.match(appJs, /esAdministrador\(\) \{[\s\S]{0,160}rol === 'ADMIN'/);
+  assert.match(appJs, /mostrarBotonAdmin/);
 });
 
 test('Las funciones SQL de admin exigen el rol en el servidor', () => {
   const sql = read('base-datos/supabase/admin_rpc.sql');
-  for (const fn of ['admin_listar_productos', 'admin_actualizar_grado', 'admin_cambiar_activo']) {
+  for (const fn of ['admin_listar_productos', 'admin_actualizar_precio', 'admin_cambiar_activo', 'admin_crear_producto', 'admin_eliminar_producto']) {
     const body = sql.slice(sql.indexOf(`function public.${fn}`));
     assert.ok(body.slice(0, 600).includes('_exigir_admin(p_token)'), `${fn} valida el rol`);
   }

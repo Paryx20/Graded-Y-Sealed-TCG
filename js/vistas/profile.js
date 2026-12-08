@@ -26,12 +26,12 @@ const ProfileView = {
                 <input type="password" id="prof-login-pass" autocomplete="current-password" placeholder="••••••••" class="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-lg" />
               </div>
               <p data-form-error role="alert" class="hidden text-xs text-[#BE123C] font-semibold"></p>
-              <button type="submit" class="w-full py-3 bg-[#E11D48] hover:bg-[#BE123C] text-white text-sm font-semibold rounded-md transition shadow touch-target">Iniciar sesión</button>
+              <button type="submit" class="w-full py-3 bg-[#047857] hover:bg-[#065F46] text-white text-sm font-semibold rounded-md transition shadow touch-target">Iniciar sesión</button>
             </form>
 
             <div class="pt-4 border-t border-slate-100 text-xs text-slate-500">
               ¿No tienes cuenta?
-              <a href="pages/login.html?tab=register" class="font-semibold text-[#BE123C] hover:text-[#9F1239]">Crear una cuenta</a>
+              <a href="pages/login.html?tab=register" class="font-semibold text-[#1D4ED8] hover:text-[#1E3A8A]">Crear una cuenta</a>
             </div>
           </div>
         </div>
@@ -63,7 +63,7 @@ const ProfileView = {
           <button 
             type="button" 
             onclick="app.logoutUser()" 
-            class="px-4 py-2.5 bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold rounded-md transition shadow flex items-center gap-2 self-start sm:self-center touch-target"
+            class="px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-[#0F172A] text-xs font-semibold rounded-md transition shadow flex items-center gap-2 self-start sm:self-center touch-target"
           >
             <i data-lucide="log-out" class="w-4 h-4"></i>
             <span>Cerrar Sesión</span>
@@ -193,7 +193,7 @@ const ProfileView = {
               <div class="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <button 
                   type="submit" 
-                  class="px-6 py-3 bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs sm:text-sm font-semibold rounded-md transition shadow flex items-center gap-2 touch-target"
+                  class="px-6 py-3 bg-[#047857] hover:bg-[#065F46] text-white text-xs sm:text-sm font-semibold rounded-md transition shadow flex items-center gap-2 touch-target"
                 >
                   <i data-lucide="save" class="w-4 h-4"></i>
                   <span>Guardar Cambios</span>
@@ -209,6 +209,20 @@ const ProfileView = {
               </div>
             </form>
           </div>
+
+          ${app.esAdministrador() ? `
+          <section id="profile-admin-card" class="mt-6 bg-[#0F172A] text-white rounded-lg p-6 sm:p-8 shadow-sm max-w-3xl flex flex-wrap items-center justify-between gap-4" aria-labelledby="profile-admin-title">
+            <div class="flex items-start gap-3">
+              <span class="w-10 h-10 rounded-md bg-[#FEF3C7] text-[#0F172A] flex items-center justify-center flex-shrink-0"><i data-lucide="shield-check" class="w-5 h-5" aria-hidden="true"></i></span>
+              <div>
+                <h2 id="profile-admin-title" class="text-lg font-bold">Administración</h2>
+                <p class="text-sm text-slate-300">Tu cuenta es de administrador: gestiona productos, stock y reposiciones.</p>
+              </div>
+            </div>
+            <a href="pages/admin.html" class="inline-flex items-center gap-2 px-4 py-2.5 bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#0F172A] text-sm font-semibold rounded-md transition touch-target">
+              <i data-lucide="layout-dashboard" class="w-4 h-4" aria-hidden="true"></i>Abrir panel de administración
+            </a>
+          </section>` : ''}
 
           <section class="mt-6 bg-white border border-slate-200 rounded-lg p-6 sm:p-8 shadow-sm max-w-3xl" aria-labelledby="pass-change-title">
             <div class="pb-4 border-b border-slate-200 mb-6 flex items-start gap-3">
@@ -251,7 +265,7 @@ const ProfileView = {
                 <p class="text-xs text-slate-500 max-w-md mx-auto">
                   Tus adquisiciones de Slabs PSA y Cajas Selladas aparecerán aquí con desglose tributario y acceso directo al seguimiento en vivo.
                 </p>
-                <a href="pages/catalogo.html" class="mt-2 inline-flex items-center gap-2 px-5 py-2.5 bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold rounded-md shadow transition">
+                <a href="pages/catalogo.html" class="mt-2 inline-flex items-center gap-2 px-5 py-2.5 bg-[#047857] hover:bg-[#065F46] text-white text-xs font-semibold rounded-md shadow transition">
                   <i data-lucide="shopping-bag" class="w-4 h-4"></i>
                   <span>Ir al catálogo</span>
                 </a>

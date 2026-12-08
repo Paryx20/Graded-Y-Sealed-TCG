@@ -34,10 +34,13 @@ Base de datos desde cero (editor SQL de Supabase), en este orden:
 `base-datos/supabase/schema.sql` → `base-datos/supabase/funciones_rpc.sql` → `base-datos/supabase/admin_rpc.sql` → `base-datos/supabase/seed_catalogo.sql`.
 Sobre la BD que ya existía (v23) se aplicaron el 2026-11-06 `base-datos/supabase/migracion-v24.sql` (cancelaciones, contraseñas,
 seguimiento) y `base-datos/supabase/seed-sobres-v24.sql` (8 sobres + 5 cartas). Los sobres tienen 5 unidades de stock.
+`base-datos/supabase/migracion-v28.sql` (stock automático, CRUD del panel, `rol` en el login) se genera desde
+`schema.sql` + `funciones_rpc.sql` + `admin_rpc.sql`; se aplicó a la BD en vivo el 2026-12-07 (los cambios futuros en las
+RPC necesitan su propia migración y la confirmación del usuario).
 
 ## Estado de los tests
 
-Hoy pasan 402 de 542. Los 140 fallos están en suites heredadas que prueban funciones ya descartadas
+Hoy pasan 412 de 549. Los 137 fallos están en suites heredadas que prueban funciones ya descartadas
 (Google Sign-In/GIS, `decodeJwtResponse`, rutas hash `#tracking`, persistencia Dexie, sesión simulada,
 y la compra de cartas de la API con precio estimado):
 `challenger_*`, `e2e_requirements_*`, `test_production_*`, `test_reviewer_*`, `test_adversarial_*`, entre otras.
@@ -127,8 +130,9 @@ usan `CatalogView.ordenMezclado(lista, categoria)`: una mezcla fija por categor�
 las dos listas no se vean iguales; es estable entre páginas. "Todo", "Sellados" y los demás órdenes no cambian.
 
 **Expansiones y paginación.** `EXPANSIONES` (`js/modelos/data.js`) agrupa los `set` en expansiones con `slug`; cada
-producto recibe `expansion`. El menú "Expansiones" de la navbar lo pinta `app.renderExpansionsMenu()` en
-`#expansions-menu` (fuera del contenedor con scroll) y lleva a `catalogo.html?set=<slug>`. El catálogo muestra
+producto recibe `expansion`. Hay un solo menú "Catálogo" en la navbar: el botón `#catalog-toggle` abre hacia abajo
+`#catalog-menu` (`app.renderCatalogMenu()`: categorías Todo/Slabs PSA/Raw/Sellados + expansiones de
+`app.renderExpansionsMenu()` que llevan a `catalogo.html?set=<slug>`); se maneja con flechas, Esc y clic fuera. El catálogo muestra
 `CatalogView.PAGE_SIZE` (12) productos por página con `?page=`; `getFilteredProducts()` sigue devolviendo la
 lista completa (los tests lo usan) y `paginate()` corta solo al renderizar.
 
@@ -152,10 +156,30 @@ cancelar desde el diálogo (`CheckoutControlador.cancelPayment`) y la tarjeta `4
 cancelación del banco. Contraseñas: `cambiar_password` (perfil) y `restablecer_password` (login `?tab=recover`,
 verifica correo + cédula, sin correo electrónico).
 
-**Panel de inventario.** `pages/admin.html` + `js/vistas/admin.js` (estado) + `js/controladores/admin-controlador.js` +
-`js/vistas/react/panel-inventario.jsx` (componentes React; no enlazado desde la tienda, `noindex`, no carga `app.js`). Usa las RPC de `base-datos/supabase/admin_rpc.sql`, que exigen `usuarios.rol = 'ADMIN'` en el servidor
-(`_exigir_admin`, sesión de 8 h). El rol solo se asigna a mano en el SQL Editor; nunca escribir correos reales
-en el repositorio.
+**Checkout.** Solo con cuenta: "Ir a pagar" (`CheckoutControlador.irAPagar`) lleva sin sesión a
+`login.html?volver=checkout` y `app.destinoTrasSesion()` devuelve al checkout tras entrar o registrarse
+(`Store.data.volverA`, también `admin`). Sin sesión el checkout muestra `#checkout-bloqueado`. El paso 1 es
+"¿Cómo quieres recibir tu pedido?": `deliveryMethod` empieza en `''` (sin costo de envío hasta elegir) y se guarda en
+sessionStorage; con `pickup` no se piden dirección ni ciudad (`CheckoutView.billingRules()`) y se muestra la tienda.
+Nombre único: "Retiro en tienda" (`Store.nombreEntrega()`). Los datos de facturación salen de la cuenta
+(`#checkout-use-account`, campos en solo lectura) y solo se guardan en el perfil con `#checkout-save-profile`.
+
+**Panel de administración.** `pages/admin.html` (navbar y footer de la tienda, `data-page="admin"`, `noindex`) +
+`js/vistas/admin.js` (estado) + `js/controladores/admin-controlador.js` + `js/vistas/react/panel-inventario.jsx`
+(pestañas Resumen, Productos, Nuevo producto, Movimientos de stock, Reposiciones; diálogos con `<dialog>`). El botón
+`#btn-nav-admin` está oculto en los 13 HTML y `app.mostrarBotonAdmin()` lo muestra si `currentUser.rol === 'ADMIN'`
+(el login devuelve `rol`; una sesión anterior a v28 debe volver a entrar). Usa la sesión de la tienda
+(`AdminControlador.enlazar`) y las RPC de `base-datos/supabase/admin_rpc.sql` (CRUD: `admin_crear_producto`,
+`admin_editar_producto`, `admin_actualizar_precio`, `admin_registrar_ingreso`, `admin_eliminar_producto` →
+`PRODUCTO_CON_VENTAS`, `admin_cambiar_activo`), que exigen `usuarios.rol = 'ADMIN'` (`_exigir_admin`, sesión de 8 h).
+El rol solo se asigna a mano (SQL Editor o `npm run crear-admin`); nunca escribir correos reales en el repositorio.
+Los productos que solo existen en la BD entran a la tienda con `Store.agregarProductosNuevos()`.
+
+**Stock automático.** El stock nunca se escribe a mano: `_mover_stock` (Supabase) / `stock.moverStock()`
+(`servidor/modelos/stock-modelo.js`) cambia `stock_disponible`, registra `movimientos_stock` (VENTA, CANCELACION,
+INGRESO, REPOSICION) y, si queda en o bajo `stock_minimo`, crea una fila en `reposiciones` (EN_CAMINO, llega a los
+3 min, `cantidad_reposicion` = 5). `procesar_reposiciones()` recibe las vencidas (al cargar el catálogo, al comprar y
+en el panel). Mínimo por defecto: Raw 2, sellado 1, PSA 0 (`stockMinimoPorGrado` en `servidor/base-datos/semilla.js`).
 
 **React.** Solo en el panel de inventario y en "Explorar cartas". React 18.3.1 UMD + ReactDOM desde unpkg
 (React 19 ya no publica UMD). Los componentes se escriben en JSX en `js/vistas/react/*.jsx` (`base-react.jsx`: `Icono`
@@ -179,7 +203,7 @@ La carta 3D explicativa (`js/vistas/card-explainer.js`, home y guía) usa `asset
 **Home y guía.** El home es corto: hero, ventajas, "¿Qué son las cartas Pokémon?" (lenguaje para público
 general), la carta 3D con puntos explicativos, destacados, sobres y expansiones; las secciones `.reveal` aparecen
 al hacer scroll (sin animación con reduced-motion). Ya no hay pantalla de carga. `pages/guia.html` (`GuideView`) explica productos,
-partes de una carta, estados, notas PSA, cómo comprar y preguntas frecuentes.
+partes de una carta, estados, notas PSA, cómo comprar, qué significa cada color y preguntas frecuentes.
 
 **Logo.** `assets/img/logo/logo.png` (mono con caja de cartas, trazo blanco sobre transparente, para la navbar y el footer
 navy) sale de `assets/img/logo/logo-original.jpeg`; `favicon.ico`, `assets/img/icons/favicon-32.png` y
@@ -187,15 +211,18 @@ navy) sale de `assets/img/logo/logo-original.jpeg`; `favicon.ico`, `assets/img/i
 viejo guardado en caché: si se cambia el icono, subir ese número en los 13 HTML.
 
 **Documentación.** `docs/guia-del-codigo.md` (explicación del código para la defensa),
-`docs/tarjetas-de-prueba.md` (tarjetas para el checkout), `docs/guia-inventario.md` (panel de inventario y
-SQL de stock). Ya no hay plan de trabajo ni capturas. No guardar en `docs/` prompts ni planes internos de trabajo con IA.
+`docs/tarjetas-de-prueba.md` (tarjetas para el checkout), `docs/guia-inventario.md` (panel de administración y
+stock automático). Los manuales de usuario y técnico (.docx) están fuera del repositorio, en la carpeta `IHC/`. Ya no hay plan de trabajo ni capturas. No guardar en `docs/` prompts ni planes internos de trabajo con IA.
 
 **Zip de entrega.** Para enviar la página: `index.html`, `favicon.ico`, `pages/`, `css/`, `js/`, `assets/`,
 `servidor/`, `base-datos/` (sin `.sqlite`), `package.json` (sin `test` ni `devDependencies`), `package-lock.json`, `README.md`
 y `GUIA-DEL-CODIGO.md` (copia de `docs/guia-del-codigo.md`); sin `CLAUDE.md`,
 `.claude/`, `tests/`, `tools/`, `docs/` ni `node_modules/`.
 
-**Estilo visual.** Paleta navy/carmesí sin degradados ni brillos decorativos, esquinas `rounded-lg` (tarjetas)
+**Estilo visual.** Colores con significado: verde `#047857` (hover `#065F46`) para avanzar/comprar/éxito, rojo
+`#BE123C` solo para cancelar, eliminar, errores y "Agotado", ámbar `#B45309` sobre `#FEF3C7` para avisos, azul
+`#1D4ED8` para enlaces y navy `#0F172A` para navegación y botones secundarios. Letra base más grande:
+`tailwind.config` de cada HTML redefine `xs` 14px, `sm` 16px y `base` 17px. Sin degradados ni brillos decorativos, esquinas `rounded-lg` (tarjetas)
 y `rounded-md` (botones/inputs), sombras suaves, textos de tienda (sin "bóveda/inversión"). El footer no se toca.
 
 ## Decisiones vigentes

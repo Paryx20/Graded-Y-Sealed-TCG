@@ -52,6 +52,8 @@ create table certificaciones_psa (
   numero_certificacion text unique,
   precio               real not null check (precio > 0),
   stock_disponible     integer not null default 0 check (stock_disponible >= 0),
+  stock_minimo         integer not null default 2 check (stock_minimo >= 0),
+  cantidad_reposicion  integer not null default 5 check (cantidad_reposicion > 0),
   primary key (producto_sku, grado),
   check ((grado like 'psa%') = (numero_certificacion is not null))
 );
@@ -141,23 +143,3 @@ create table eventos_tracking (
   creado_en    text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 create index idx_eventos_orden on eventos_tracking (numero_orden, creado_en);
-
-create view v_catalogo as
-select p.sku,
-       p.nombre,
-       p.slug_categoria,
-       p.tipo_discriminador,
-       s.nombre_set,
-       s.era,
-       p.imagen_url,
-       p.rendimiento_anual,
-       (select json_group_object(c.grado, c.precio) from certificaciones_psa c where c.producto_sku = p.sku) as precios,
-       (select json_group_object(c.grado, c.stock_disponible) from certificaciones_psa c where c.producto_sku = p.sku) as stock,
-       (select json_group_array(h.precio_usd) from (
-          select precio_usd from historial_precios
-           where producto_sku = p.sku
-             and grado = case when p.tipo_discriminador = 'PRODUCTO_SELLADO' then 'sealed' else 'psa10' end
-           order by mes) h) as historial
-  from productos p
-  left join sets_expansiones s on s.codigo_set = p.codigo_set
- where p.activo = 1 and p.origen = 'BOVEDA';

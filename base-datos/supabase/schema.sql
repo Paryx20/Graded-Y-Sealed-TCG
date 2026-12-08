@@ -50,6 +50,8 @@ create table certificaciones_psa (
   numero_certificacion varchar(20) unique,
   precio               numeric(10, 2) not null check (precio > 0),
   stock_disponible     integer not null default 0 check (stock_disponible >= 0),
+  stock_minimo         integer not null default 2 check (stock_minimo >= 0),
+  cantidad_reposicion  integer not null default 5 check (cantidad_reposicion > 0),
   primary key (producto_sku, grado),
   check ((grado like 'psa%') = (numero_certificacion is not null))
 );
@@ -143,6 +145,33 @@ create table eventos_tracking (
 );
 create index idx_eventos_orden on eventos_tracking (numero_orden, creado_en);
 
+create table movimientos_stock (
+  movimiento_id    bigserial primary key,
+  producto_sku     varchar(60) not null,
+  grado            varchar(10) not null,
+  tipo             varchar(15) not null check (tipo in ('VENTA', 'CANCELACION', 'INGRESO', 'REPOSICION')),
+  cantidad         integer not null check (cantidad <> 0),
+  stock_resultante integer not null check (stock_resultante >= 0),
+  referencia       varchar(40),
+  nota             varchar(200),
+  creado_en        timestamptz not null default now(),
+  foreign key (producto_sku, grado) references certificaciones_psa (producto_sku, grado) on delete cascade
+);
+create index idx_movimientos_producto on movimientos_stock (producto_sku, creado_en desc);
+
+create table reposiciones (
+  reposicion_id bigserial primary key,
+  producto_sku  varchar(60) not null,
+  grado         varchar(10) not null,
+  cantidad      integer not null check (cantidad > 0),
+  estado        varchar(10) not null default 'EN_CAMINO' check (estado in ('EN_CAMINO', 'RECIBIDA')),
+  fecha_pedido  timestamptz not null default now(),
+  fecha_llegada timestamptz not null,
+  recibida_en   timestamptz,
+  foreign key (producto_sku, grado) references certificaciones_psa (producto_sku, grado) on delete cascade
+);
+create unique index ux_reposicion_en_camino on reposiciones (producto_sku, grado) where estado = 'EN_CAMINO';
+
 create view v_catalogo with (security_invoker = true) as
 select p.sku,
        p.nombre,
@@ -155,9 +184,18 @@ select p.sku,
        (select jsonb_object_agg(c.grado, c.precio) from certificaciones_psa c where c.producto_sku = p.sku) as precios,
        (select jsonb_object_agg(c.grado, c.stock_disponible) from certificaciones_psa c where c.producto_sku = p.sku) as stock,
        (select jsonb_agg(h.precio_usd order by h.mes) from historial_precios h
-         where h.producto_sku = p.sku and h.grado = case when p.tipo_discriminador = 'PRODUCTO_SELLADO' then 'sealed' else 'psa10' end) as historial
+         where h.producto_sku = p.sku and h.grado = case when p.tipo_discriminador = 'PRODUCTO_SELLADO' then 'sealed' else 'psa10' end) as historial,
+       p.descripcion,
+       p.codigo_set,
+       s.anio_lanzamiento,
+       dc.numero_carta,
+       dc.rareza,
+       dc.tipo_energia,
+       ds.cantidad_sobres_interior
   from productos p
   left join sets_expansiones s on s.codigo_set = p.codigo_set
+  left join detalles_cartas dc on dc.producto_sku = p.sku
+  left join detalles_sellados ds on ds.producto_sku = p.sku
  where p.activo and p.origen = 'BOVEDA';
 
 alter table categorias_producto enable row level security;
@@ -173,6 +211,8 @@ alter table metodos_pago_tokenizados enable row level security;
 alter table ordenes_compra enable row level security;
 alter table items_orden enable row level security;
 alter table eventos_tracking enable row level security;
+alter table movimientos_stock enable row level security;
+alter table reposiciones enable row level security;
 
 create policy "Lectura pública" on categorias_producto for select using (true);
 create policy "Lectura pública" on sets_expansiones for select using (true);

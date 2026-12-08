@@ -64,7 +64,7 @@ const HomeView = {
               </h1>
               <p class="text-slate-200 text-base sm:text-lg max-w-xl">Cartas sueltas, cartas certificadas y sobres sellados, con envío a todo Ecuador.</p>
               <div class="pt-1 flex flex-wrap items-center gap-3">
-                <a href="pages/catalogo.html" class="px-6 py-3 bg-[#E11D48] hover:bg-[#BE123C] text-white text-sm font-semibold rounded-md transition flex items-center gap-2 touch-target">
+                <a href="pages/catalogo.html" class="px-6 py-3 bg-[#047857] hover:bg-[#065F46] text-white text-sm font-semibold rounded-md transition flex items-center gap-2 touch-target">
                   <i data-lucide="layout-grid" class="w-4 h-4" aria-hidden="true"></i>
                   <span>Ver el catálogo</span>
                 </a>
@@ -110,7 +110,7 @@ const HomeView = {
         <section aria-label="Envíos y pagos" class="reveal">
           <ul class="grid grid-cols-2 lg:grid-cols-4 gap-3">
             ${[
-              { icon: 'truck', color: 'text-[#BE123C]', text: 'Envío a todo Ecuador' },
+              { icon: 'truck', color: 'text-[#1D4ED8]', text: 'Envío a todo Ecuador' },
               { icon: 'store', color: 'text-[#B45309]', text: 'Retiro gratis en Quito' },
               { icon: 'credit-card', color: 'text-[#0F172A]', text: 'Tarjeta o efectivo' },
               { icon: 'package-search', color: 'text-[#047857]', text: 'Sigue tu pedido' }
@@ -124,7 +124,7 @@ const HomeView = {
 
         <section id="que-son" aria-labelledby="que-son-heading" class="reveal scroll-mt-32">
           <div class="max-w-2xl">
-            <p class="text-sm font-semibold text-[#BE123C]">Para quien empieza</p>
+            <p class="text-sm font-semibold text-[#1D4ED8]">Para quien empieza</p>
             <h2 id="que-son-heading" class="text-2xl sm:text-3xl font-bold text-[#0F172A] tracking-tight mt-1">¿Qué son las cartas Pokémon?</h2>
             <p class="text-base text-slate-600 mt-2">Son cartas coleccionables de los personajes de Pokémon. La gente las usa de tres formas:</p>
           </div>
@@ -135,7 +135,7 @@ const HomeView = {
               { icon: 'gift', title: 'Para regalar o abrir', text: 'Los sobres son una sorpresa: no sabes qué cartas te van a tocar hasta abrirlos.' }
             ].map((c, i) => `
               <article class="reveal bg-white border border-slate-200 rounded-lg p-5" style="transition-delay:${i * 90}ms">
-                <div class="w-11 h-11 rounded-md bg-[#FFF1F2] text-[#BE123C] flex items-center justify-center">
+                <div class="w-11 h-11 rounded-md bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center">
                   <i data-lucide="${c.icon}" class="w-6 h-6" aria-hidden="true"></i>
                 </div>
                 <h3 class="mt-3 text-lg font-bold text-[#0F172A]">${c.title}</h3>
@@ -179,7 +179,7 @@ const HomeView = {
         <section aria-labelledby="vault-highlights-heading" class="reveal space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-slate-200 pb-3">
             <h2 id="vault-highlights-heading" class="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">Destacados</h2>
-            <a href="pages/catalogo.html" class="text-sm font-semibold text-[#BE123C] hover:text-[#9F1239] hover:underline underline-offset-2 inline-flex items-center gap-1 self-start sm:self-auto">
+            <a href="pages/catalogo.html" class="text-sm font-semibold text-[#1D4ED8] hover:text-[#1E3A8A] hover:underline underline-offset-2 inline-flex items-center gap-1 self-start sm:self-auto">
               <span>Ver todo el catálogo</span>
               <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
             </a>
@@ -214,7 +214,7 @@ const HomeView = {
                   </div>
                   <div class="mt-3">
                     <span class="inline-block text-xs font-medium text-slate-600">${card.set}</span>
-                    <h3 class="font-semibold text-sm sm:text-base text-[#0F172A] group-hover:text-[#BE123C] transition mt-0.5 line-clamp-1">${card.nombre}</h3>
+                    <h3 class="font-semibold text-sm sm:text-base text-[#0F172A] group-hover:text-[#1D4ED8] transition mt-0.5 line-clamp-1">${card.nombre}</h3>
                   </div>
                 </div>
                 <div class="mt-3 pt-3 border-t border-slate-100 flex items-end justify-between">
@@ -222,7 +222,7 @@ const HomeView = {
                     <span class="text-xs text-slate-600 block">${option.grade.startsWith('psa') ? 'Desde ' : ''}${label}</span>
                     <span class="text-base font-bold text-[#0F172A]">$${money(option.price)}</span>
                   </div>
-                  <span class="text-xs font-semibold text-[#0F172A] group-hover:text-[#BE123C] inline-flex items-center gap-1">
+                  <span class="text-xs font-semibold text-[#0F172A] group-hover:text-[#1D4ED8] inline-flex items-center gap-1">
                     Ver ficha
                     <i data-lucide="arrow-right" class="w-3.5 h-3.5" aria-hidden="true"></i>
                   </span>
@@ -240,7 +240,7 @@ const HomeView = {
               <h2 id="sealed-vintage-heading" class="text-xl sm:text-2xl font-bold tracking-tight text-[#0F172A]">Sobres y cajas selladas</h2>
               <p class="text-sm text-slate-600 mt-0.5">Abre tus propios sobres y descubre qué cartas te tocan.</p>
             </div>
-            <a href="pages/catalogo.html?cat=sealed" class="text-sm font-semibold text-[#BE123C] hover:text-[#9F1239] hover:underline underline-offset-2 inline-flex items-center gap-1 self-start sm:self-auto">
+            <a href="pages/catalogo.html?cat=sealed" class="text-sm font-semibold text-[#1D4ED8] hover:text-[#1E3A8A] hover:underline underline-offset-2 inline-flex items-center gap-1 self-start sm:self-auto">
               <span>Ver todo el sellado</span>
               <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
             </a>
@@ -268,11 +268,11 @@ const HomeView = {
                     />
                   </div>
                   <span class="inline-block mt-3 text-xs font-medium text-slate-600">${pack.esSobre ? 'Sobre · 10 cartas' : (pack.era === 'vintage' ? 'Caja vintage' : 'Caja sellada')}</span>
-                  <h3 class="text-sm sm:text-base font-semibold text-[#0F172A] group-hover:text-[#BE123C] transition mt-0.5 line-clamp-2">${pack.nombre}</h3>
+                  <h3 class="text-sm sm:text-base font-semibold text-[#0F172A] group-hover:text-[#1D4ED8] transition mt-0.5 line-clamp-2">${pack.nombre}</h3>
                 </div>
                 <div class="pt-3 mt-3 flex items-end justify-between border-t border-slate-100">
                   <span class="text-base font-bold text-[#0F172A]">$${money(pack.precioUnitario || (pack.precios && (pack.precios.sealed || pack.precios.raw)))}</span>
-                  <span class="text-xs font-semibold text-[#0F172A] group-hover:text-[#BE123C] inline-flex items-center gap-1">
+                  <span class="text-xs font-semibold text-[#0F172A] group-hover:text-[#1D4ED8] inline-flex items-center gap-1">
                     Ver
                     <i data-lucide="arrow-right" class="w-3.5 h-3.5" aria-hidden="true"></i>
                   </span>
@@ -294,7 +294,7 @@ const HomeView = {
               <span class="flex items-center gap-3">
                 <i data-lucide="library" class="w-5 h-5 text-slate-600 group-hover:text-[#0F172A]" aria-hidden="true"></i>
                 <span>
-                  <span class="block text-sm font-semibold text-[#0F172A] group-hover:text-[#BE123C] transition">${e.nombre}</span>
+                  <span class="block text-sm font-semibold text-[#0F172A] group-hover:text-[#1D4ED8] transition">${e.nombre}</span>
                   <span class="block text-xs text-slate-600">${e.serie} · ${e.anio} · ${e.count} productos</span>
                 </span>
               </span>

@@ -8,8 +8,9 @@ const Store = {
     pendingDeleteItemId: null,
     orders: [],
     activeTrackingOrderId: null,
-    deliveryMethod: 'courier',
-    shippingFee: APP_CONFIG.COURIER_SHIPPING_FEE,
+    deliveryMethod: '',
+    volverA: '',
+    shippingFee: 0,
     currentPdpProduct: PRODUCTS[0],
     pdpSelectedCondition: 'psa10',
     pdpQuantity: 1,
@@ -46,7 +47,7 @@ const Store = {
       const savedUsers = localStorage.getItem('gstcg_users');
       if (savedUsers) this.data.users = JSON.parse(savedUsers);
 
-      const savedDelivery = localStorage.getItem('gstcg_delivery');
+      const savedDelivery = sessionStorage.getItem('gstcg_delivery');
       if (savedDelivery) this.data.deliveryMethod = savedDelivery;
 
       const savedPaymentError = sessionStorage.getItem('gstcg_payment_error');
@@ -100,7 +101,7 @@ const Store = {
 
   saveDelivery() {
     try {
-      localStorage.setItem('gstcg_delivery', this.data.deliveryMethod);
+      sessionStorage.setItem('gstcg_delivery', this.data.deliveryMethod);
     } catch (e) {}
   },
 
@@ -212,11 +213,97 @@ const Store = {
     return this.data.currentUser;
   },
 
+  async procesarReposicionesPendientes() {
+    if (typeof SupabaseAPI.processRestocks !== 'function' || SupabaseAPI.baseActiva() === 'sqlite') return;
+    try {
+      await SupabaseAPI.processRestocks();
+    } catch (err) {
+      console.warn('[Store] No se pudieron revisar las reposiciones:', err.message);
+    }
+  },
+
+  certificadoDesdeSku(sku) {
+    const numero = [...String(sku)].reduce((total, letra) => (total * 31 + letra.charCodeAt(0)) % 90000000, 7);
+    return String(10000000 + numero);
+  },
+
+  expansionParaSet(fila) {
+    if (typeof EXPANSIONES === 'undefined' || !fila.nombre_set) return null;
+    const existente = EXPANSIONES.find(expansion => expansion.sets.includes(fila.nombre_set));
+    if (existente) return existente.slug;
+    const nueva = {
+      slug: fila.codigo_set || fila.nombre_set.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      nombre: fila.nombre_set,
+      anio: fila.anio_lanzamiento || new Date().getFullYear(),
+      serie: 'Novedades de la tienda',
+      sets: [fila.nombre_set]
+    };
+    EXPANSIONES.push(nueva);
+    return nueva.slug;
+  },
+
+  detallesDeSelladoNuevo(fila) {
+    const sobres = Number(fila.cantidad_sobres_interior) || 1;
+    return {
+      gramaje: 'Peso de fábrica',
+      cantidad_sobres_interior: sobres,
+      es_pesado_verificado: false,
+      sellos: 'Sello original de fábrica',
+      sello_fabrica: 'sin abrir',
+      packs: sobres === 1 ? '1 sobre' : `${sobres} sobres`,
+      estado: 'Sellado de fábrica',
+      conservacion: 'Guardado en vitrina, lejos del sol'
+    };
+  },
+
+  productoDesdeServidor(fila) {
+    const esSellado = fila.tipo_discriminador === 'PRODUCTO_SELLADO';
+    const imagen = fila.imagen_url || 'assets/img/cards/card-back.png';
+    const producto = {
+      id: fila.sku,
+      nombre: fila.nombre,
+      set: fila.nombre_set || 'Sin expansión',
+      rareza: fila.rareza || (esSellado ? 'Sellado de Fábrica' : 'Común'),
+      tipo: fila.tipo_energia || 'Incoloro',
+      categoria: fila.slug_categoria,
+      tipo_discriminador: fila.tipo_discriminador,
+      tipo_item: fila.tipo_discriminador,
+      era: fila.era || 'modern',
+      condicionPrincipal: esSellado ? 'sealed' : (fila.slug_categoria === 'psa' ? 'psa10' : 'raw'),
+      certNumber: this.certificadoDesdeSku(fila.sku),
+      imagenLocal: imagen,
+      imagenFallbackUrl: 'assets/img/cards/card-back.png',
+      precios: { ...(fila.precios || {}) },
+      stock: fila.stock || {},
+      descripcion: fila.descripcion || fila.nombre,
+      tendencia12m: '+0.0%',
+      rendimientoAnual: 0,
+      historialBase: Array(12).fill(1),
+      productoNuevo: true
+    };
+    const expansion = this.expansionParaSet(fila);
+    if (expansion) producto.expansion = expansion;
+    if (esSellado) {
+      producto.precioUnitario = producto.precios.sealed;
+      producto.esSobre = Number(fila.cantidad_sobres_interior) === 1;
+      producto.galeria_sellada = { frontal: imagen, perspectiva: imagen, lateral: imagen };
+      producto.detalles_sellados = this.detallesDeSelladoNuevo(fila);
+    }
+    return producto;
+  },
+
+  agregarProductosNuevos(filas) {
+    const conocidos = new Set(PRODUCTS.map(producto => producto.id));
+    filas
+      .filter(fila => !conocidos.has(fila.sku))
+      .forEach(fila => PRODUCTS.push(this.productoDesdeServidor(fila)));
+  },
+
   async loadCatalogFromServer() {
     if (typeof SupabaseAPI === 'undefined' || !SupabaseAPI.isOnline()) return false;
     try {
       const rows = await Promise.race([
-        SupabaseAPI.loadCatalog(),
+        this.procesarReposicionesPendientes().then(() => SupabaseAPI.loadCatalog()),
         new Promise((_, reject) => setTimeout(() => reject(new Error('tiempo de espera agotado')), 4000))
       ]);
       const bySku = new Map(rows.map(r => [r.sku, r]));
@@ -249,6 +336,7 @@ const Store = {
           product.tendencia12m = `+${Number(row.rendimiento_anual).toFixed(1)}%`;
         }
       }
+      this.agregarProductosNuevos(rows);
       this.data.catalogSource = SupabaseAPI.baseActiva ? SupabaseAPI.baseActiva() : 'supabase';
       this.data.repricedCartItems = this.repriceCart();
       return true;
@@ -289,6 +377,11 @@ const Store = {
     return this.data.cart.reduce((sum, item) => sum + item.quantity, 0);
   },
 
+  nombreEntrega() {
+    const nombres = { courier: 'Envío nacional', quito: 'Local Express (Quito)', local_express: 'Local Express (Quito)', pickup: 'Retiro en tienda' };
+    return nombres[this.data.deliveryMethod] || '';
+  },
+
   getCartTotals() {
     const subtotal = this.data.cart.reduce((sum, item) => {
       const price = Number(item.price || item.precio_unitario || 0);
@@ -300,7 +393,9 @@ const Store = {
     let shipping = 0;
     if (this.data.cart.length > 0) {
       const method = (this.data.deliveryMethod || '').toLowerCase();
-      if (method === 'pickup' || method === 'retiro') {
+      if (!method) {
+        shipping = 0;
+      } else if (method === 'pickup' || method === 'retiro') {
         shipping = APP_CONFIG.PICKUP_SHIPPING_FEE;
       } else if (method === 'quito' || method === 'local' || method === 'local_express') {
         shipping = APP_CONFIG.QUITO_SHIPPING_FEE;

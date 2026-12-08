@@ -21,7 +21,7 @@ returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object(
     'cedula_ruc', u.cedula_ruc, 'nombre', u.nombre, 'email', u.email, 'telefono', u.telefono,
     'ciudad', d.ciudad, 'direccion_principal', d.calle_principal,
-    'token_sesion', u.token_sesion, 'creado_en', u.creado_en)
+    'token_sesion', u.token_sesion, 'creado_en', u.creado_en, 'rol', u.rol)
     from public.usuarios u
     left join public.direcciones_envio d on d.usuario_cedula = u.cedula_ruc and d.es_predeterminada
    where u.cedula_ruc = p_cedula;
@@ -162,6 +162,54 @@ begin
   return v_stock;
 end $$;
 
+create or replace function public._revisar_reposicion(p_sku text, p_grado text)
+returns void language sql set search_path = '' as $$
+  insert into public.reposiciones (producto_sku, grado, cantidad, fecha_llegada)
+  select c.producto_sku, c.grado, c.cantidad_reposicion, now() + interval '3 minutes'
+    from public.certificaciones_psa c
+    join public.productos p on p.sku = c.producto_sku and p.activo
+   where c.producto_sku = p_sku and c.grado = p_grado
+     and c.stock_disponible <= c.stock_minimo
+     and not exists (select 1 from public.reposiciones r
+                      where r.producto_sku = c.producto_sku and r.grado = c.grado and r.estado = 'EN_CAMINO');
+$$;
+
+create or replace function public._mover_stock(
+  p_sku text, p_grado text, p_tipo text, p_cantidad integer, p_referencia text default null, p_nota text default null)
+returns integer language plpgsql set search_path = '' as $$
+declare v_stock integer;
+begin
+  update public.certificaciones_psa
+     set stock_disponible = stock_disponible + p_cantidad
+   where producto_sku = p_sku and grado = p_grado
+  returning stock_disponible into v_stock;
+  if v_stock is null then raise exception 'GRADO_NO_DISPONIBLE:%', p_sku; end if;
+
+  insert into public.movimientos_stock (producto_sku, grado, tipo, cantidad, stock_resultante, referencia, nota)
+  values (p_sku, p_grado, p_tipo, p_cantidad, v_stock, p_referencia, p_nota);
+
+  perform public._revisar_reposicion(p_sku, p_grado);
+  return v_stock;
+end $$;
+
+create or replace function public.procesar_reposiciones()
+returns integer language plpgsql security definer set search_path = '' as $$
+declare
+  r       record;
+  v_total integer := 0;
+begin
+  for r in select * from public.reposiciones
+            where estado = 'EN_CAMINO' and fecha_llegada <= now()
+            order by fecha_llegada
+            for update skip locked loop
+    update public.reposiciones set estado = 'RECIBIDA', recibida_en = now() where reposicion_id = r.reposicion_id;
+    perform public._mover_stock(r.producto_sku, r.grado, 'REPOSICION', r.cantidad,
+                                'REP-' || r.reposicion_id, 'Llegó el pedido de reposición del proveedor');
+    v_total := v_total + 1;
+  end loop;
+  return v_total;
+end $$;
+
 create or replace function public.guardar_orden(p_token uuid, p_orden jsonb, p_items jsonb, p_tarjeta jsonb default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -178,6 +226,7 @@ begin
   select cedula_ruc into v_cedula from public.usuarios where token_sesion = p_token;
   if v_cedula is null then raise exception 'SESION_INVALIDA'; end if;
   if jsonb_array_length(coalesce(p_items, '[]'::jsonb)) = 0 then raise exception 'ORDEN_VACIA'; end if;
+  perform public.procesar_reposiciones();
 
   if v_entrega <> 'pickup' then
     v_dir := public._guardar_direccion(v_cedula, p_orden->>'shippingStreet', p_orden->>'shippingCity');
@@ -207,10 +256,8 @@ begin
       raise exception 'PRODUCTO_NO_DISPONIBLE:%', v_item->>'nombre';
     end if;
 
-    update public.certificaciones_psa
-       set stock_disponible = stock_disponible - v_cant
-     where producto_sku = v_item->>'sku' and grado = v_item->>'grado'
-    returning precio into v_precio;
+    select precio into v_precio from public.certificaciones_psa
+     where producto_sku = v_item->>'sku' and grado = v_item->>'grado';
 
     if not found then
       raise exception 'GRADO_NO_DISPONIBLE:%', v_item->>'nombre';
@@ -218,6 +265,8 @@ begin
     if abs(v_precio - (v_item->>'precio')::numeric) > 0.009 then
       raise exception 'PRECIO_CAMBIO:%', v_item->>'nombre';
     end if;
+
+    perform public._mover_stock(v_item->>'sku', v_item->>'grado', 'VENTA', -v_cant, v_numero, null);
 
     insert into public.items_orden (numero_orden, sku, grado, cantidad, precio_unitario)
     values (v_numero, v_item->>'sku', v_item->>'grado', v_cant, v_precio);
@@ -288,6 +337,7 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_cedula text;
   o        public.ordenes_compra;
+  v_item   record;
 begin
   select cedula_ruc into v_cedula from public.usuarios where token_sesion = p_token;
   if v_cedula is null then raise exception 'SESION_INVALIDA'; end if;
@@ -300,10 +350,10 @@ begin
     raise exception 'ORDEN_NO_CANCELABLE';
   end if;
 
-  update public.certificaciones_psa c
-     set stock_disponible = c.stock_disponible + i.cantidad
-    from public.items_orden i
-   where i.numero_orden = o.numero_orden and c.producto_sku = i.sku and c.grado = i.grado;
+  for v_item in select sku, grado, cantidad from public.items_orden where numero_orden = o.numero_orden loop
+    perform public._mover_stock(v_item.sku, v_item.grado, 'CANCELACION', v_item.cantidad,
+                                o.numero_orden, 'Pedido cancelado por el cliente');
+  end loop;
 
   update public.ordenes_compra
      set paso_tracking = 0, estado = 'Cancelado',
@@ -319,6 +369,8 @@ end $$;
 
 revoke all on function public._cedula_valida(text) from public, anon, authenticated;
 revoke all on function public.reponer_stock(text, text, integer) from public, anon, authenticated;
+revoke all on function public._revisar_reposicion(text, text) from public, anon, authenticated;
+revoke all on function public._mover_stock(text, text, text, integer, text, text) from public, anon, authenticated;
 revoke all on function public._usuario_json(text) from public, anon, authenticated;
 revoke all on function public._guardar_direccion(text, text, text) from public, anon, authenticated;
 revoke all on function public._orden_json(public.ordenes_compra) from public, anon, authenticated;
@@ -327,6 +379,7 @@ grant execute on function public.registrar_usuario(text, text, text, text, text,
 grant execute on function public.iniciar_sesion(text, text) to anon, authenticated;
 grant execute on function public.actualizar_perfil(uuid, text, text, text, text, text, text) to anon, authenticated;
 grant execute on function public.guardar_orden(uuid, jsonb, jsonb, jsonb) to anon, authenticated;
+grant execute on function public.procesar_reposiciones() to anon, authenticated;
 grant execute on function public.listar_mis_ordenes(uuid) to anon, authenticated;
 grant execute on function public.rastrear_orden(text, text) to anon, authenticated;
 grant execute on function public.actualizar_estado_orden(text, text, jsonb) to anon, authenticated;

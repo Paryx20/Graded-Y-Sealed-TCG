@@ -17,7 +17,7 @@ const ordenJson = fila => ({
   fecha_creacion: fila.fecha_creacion
 });
 
-const crearOrdenModelo = (db, usuarios) => {
+const crearOrdenModelo = (db, usuarios, stock) => {
   const guardarTarjeta = (cedula, t) => db.prepare(`
       insert into metodos_pago_tokenizados
         (token_tarjeta, usuario_cedula, marca_tarjeta, ultimos_4_digitos, titular, mes_expiracion, anio_expiracion)
@@ -31,6 +31,7 @@ const crearOrdenModelo = (db, usuarios) => {
   const guardar = (token, orden, items, tarjeta) => enTransaccion(db, () => {
     const cedula = usuarios.cedulaDeSesion(token);
     if (!Array.isArray(items) || !items.length) fallo('ORDEN_VACIA');
+    stock.procesarReposiciones();
     const entrega = orden.metodo_entrega || 'courier';
     const numero = orden.orderId;
     const direccion = entrega !== 'pickup' ? usuarios.guardarDireccion(cedula, orden.shippingStreet, orden.shippingCity) : null;
@@ -51,8 +52,7 @@ const crearOrdenModelo = (db, usuarios) => {
       if (!grado) fallo(`GRADO_NO_DISPONIBLE:${item.nombre}`);
       if (grado.stock_disponible < cantidad) fallo(`SIN_STOCK:${item.nombre}`);
       if (Math.abs(grado.precio - Number(item.precio)) > 0.009) fallo(`PRECIO_CAMBIO:${item.nombre}`);
-      db.prepare('update certificaciones_psa set stock_disponible = stock_disponible - ? where producto_sku = ? and grado = ?')
-        .run(cantidad, item.sku, item.grado);
+      stock.moverStock(item.sku, item.grado, 'VENTA', -cantidad, numero);
       db.prepare('insert into items_orden (numero_orden, sku, grado, cantidad, precio_unitario) values (?, ?, ?, ?, ?)')
         .run(numero, item.sku, item.grado, cantidad, grado.precio);
       subtotal += grado.precio * cantidad;
@@ -108,8 +108,7 @@ const crearOrdenModelo = (db, usuarios) => {
     if (o.paso_tracking !== 1 || Date.now() - Date.parse(o.fecha_creacion) > CANCELABLE_MS) fallo('ORDEN_NO_CANCELABLE');
 
     db.prepare('select sku, grado, cantidad from items_orden where numero_orden = ?').all(o.numero_orden).forEach(i => {
-      db.prepare('update certificaciones_psa set stock_disponible = stock_disponible + ? where producto_sku = ? and grado = ?')
-        .run(i.cantidad, i.sku, i.grado);
+      stock.moverStock(i.sku, i.grado, 'CANCELACION', i.cantidad, o.numero_orden, 'Pedido cancelado por el cliente');
     });
     const detalle = { ...JSON.parse(o.detalle), trackingStep: 0, status: 'Cancelado', cancelledAt: fechaEcuador() };
     db.prepare("update ordenes_compra set paso_tracking = 0, estado = 'Cancelado', detalle = ? where numero_orden = ?")

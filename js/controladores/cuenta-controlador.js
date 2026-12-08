@@ -59,7 +59,7 @@ const CuentaControlador = {
       });
       await app.startSession(user);
       app.showToast(`¡Cuenta creada con éxito, ${user.name}!`, 'success');
-      app.go('profile');
+      app.go(app.destinoTrasSesion());
     } catch (err) {
       app.showFormError(err.message);
       app.showToast(err.message, 'error');

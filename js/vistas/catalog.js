@@ -239,7 +239,7 @@ const CatalogView = {
         <div class="mb-6 pb-5 border-b border-slate-200 flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
             <nav aria-label="Ruta de navegación" class="text-xs text-slate-600 mb-1.5">
-              <a href="index.html" class="hover:text-[#BE123C] hover:underline">Inicio</a>
+              <a href="index.html" class="hover:text-[#1D4ED8] hover:underline">Inicio</a>
               <span aria-hidden="true" class="mx-1">/</span>
               <span aria-current="page">Catálogo</span>
             </nav>
@@ -269,13 +269,13 @@ const CatalogView = {
           >
             <div class="flex items-center justify-between pb-3 border-b border-slate-200">
               <div class="flex items-center gap-2">
-                <i data-lucide="filter" class="w-4 h-4 text-[#BE123C]"></i>
+                <i data-lucide="filter" class="w-4 h-4 text-[#0F172A]"></i>
                 <h2 class="text-sm font-bold text-[#0F172A]">Filtros</h2>
               </div>
               <button 
                 type="button" 
                 onclick="CatalogoControlador.resetFilters()" 
-                class="text-xs font-semibold text-[#BE123C] hover:text-[#9F1239] underline"
+                class="text-xs font-semibold text-[#1D4ED8] hover:text-[#1E3A8A] underline"
               >
                 Limpiar filtros
               </button>
@@ -479,7 +479,7 @@ const CatalogView = {
           <button
             type="button"
             onclick="CatalogoControlador.resetFilters()"
-            class="px-5 py-2.5 bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold rounded-md transition shadow touch-target"
+            class="px-5 py-2.5 bg-[#047857] hover:bg-[#065F46] text-white text-xs font-semibold rounded-md transition shadow touch-target"
           >
             Limpiar filtros
           </button>
@@ -499,7 +499,7 @@ const CatalogView = {
           : { icon: 'layers', label: gradeCount > 1 ? 'Desde Raw · NM' : 'Raw · Near Mint' };
 
       const badgeHtml = card.edicionEspecial
-        ? `<span class="px-2 py-0.5 text-xs font-semibold bg-[#E11D48] text-white rounded">Edición especial</span>`
+        ? `<span class="px-2 py-0.5 text-xs font-semibold bg-[#0F172A] text-[#FEF3C7] rounded">Edición especial</span>`
         : grade === 'sealed'
           ? `<span class="px-2 py-0.5 text-xs font-semibold bg-[#0F172A] text-white rounded">${card.era === 'vintage' ? 'Sellado WotC' : 'Sellado'}</span>`
           : isPsaGrade
@@ -531,7 +531,7 @@ const CatalogView = {
 
             <div class="mt-3">
               <span class="inline-block text-xs font-medium text-slate-600">${card.set}${card.tipo ? ` · ${card.tipo}` : ''}</span>
-              <h3 class="font-semibold text-sm sm:text-base text-[#0F172A] group-hover:text-[#BE123C] transition mt-0.5 line-clamp-1">${card.nombre}</h3>
+              <h3 class="font-semibold text-sm sm:text-base text-[#0F172A] group-hover:text-[#1D4ED8] transition mt-0.5 line-clamp-1">${card.nombre}</h3>
               <p class="text-xs text-slate-600 mt-0.5 line-clamp-1">${card.rareza}${isPsaGrade && card.certNumber ? ` · Cert #${card.certNumber}` : ''}</p>
             </div>
           </a>
@@ -559,7 +559,7 @@ const CatalogView = {
               <button
                 type="button"
                 onclick="CatalogoControlador.quickAdd('${card.id}')"
-                class="h-10 px-3.5 text-xs font-semibold text-white bg-[#0F172A] hover:bg-[#E11D48] rounded-md transition inline-flex items-center gap-1.5"
+                class="h-10 px-3.5 text-xs font-semibold text-white bg-[#047857] hover:bg-[#065F46] rounded-md transition inline-flex items-center gap-1.5"
                 aria-label="Añadir ${card.nombre} (${this.GRADE_LABELS[grade]}) a la bolsa"
               >
                 <i data-lucide="shopping-bag" class="w-4 h-4"></i>

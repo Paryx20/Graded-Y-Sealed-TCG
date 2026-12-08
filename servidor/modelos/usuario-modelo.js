@@ -25,7 +25,7 @@ const crearUsuarioModelo = db => {
   const usuarioJson = cedula => {
     const fila = db.prepare(`
       select u.cedula_ruc, u.nombre, u.email, u.telefono, d.ciudad, d.calle_principal as direccion_principal,
-             u.token_sesion, u.creado_en
+             u.token_sesion, u.creado_en, u.rol
         from usuarios u
         left join direcciones_envio d on d.usuario_cedula = u.cedula_ruc and d.es_predeterminada = 1
        where u.cedula_ruc = ?`).get(cedula);

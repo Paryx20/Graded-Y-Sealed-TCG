@@ -1,119 +1,104 @@
-GRADED & SEALED TCG - GUIA PARA REPONER Y AGREGAR PRODUCTOS
-============================================================
+GRADED & SEALED TCG - GUIA DEL PANEL DE ADMINISTRACION Y DEL STOCK
+===================================================================
 
-El stock (cantidad disponible) vive en Supabase, en la tabla
-"certificaciones_psa": una fila por producto y grado (raw, psa8, psa9,
-psa10 o sealed), con su precio y su columna "stock_disponible".
-La pagina web lee esa tabla cada vez que se abre, asi que cualquier cambio
-se ve al recargar la pagina (F5). No hay que tocar el codigo.
+El inventario vive en la base de datos (Supabase en la web publicada, SQLite con
+`npm start`), en la tabla "certificaciones_psa": una fila por producto y grado
+(raw, psa8, psa9, psa10 o sealed) con su precio, su "stock_disponible", su
+"stock_minimo" y su "cantidad_reposicion".
 
-La base de datos es la que manda: con conexion, la tienda muestra el precio y
-el stock de Supabase. Los precios de js/modelos/data.js solo se usan sin conexion.
-Si un grado tiene stock 0, desaparece de su categoria en el catalogo (Slabs
-PSA, Raw o Sellados); si no queda stock en ningun grado, el producto deja de
-aparecer.
+La base de datos es la que manda: con conexion, la tienda muestra el precio y el
+stock de la base. Los precios de js/modelos/data.js solo se usan sin conexion.
+Si un grado tiene stock 0, desaparece de su categoria en el catalogo.
 
 
-0) PANEL DE INVENTARIO (la forma mas facil)
--------------------------------------------
-Abre pages/admin.html directamente en la barra de direcciones (no esta
-enlazado desde la tienda). Inicia sesion con tu cuenta de la tienda: solo
-funciona si esa cuenta tiene el rol ADMIN. Desde ahi puedes:
-  - cambiar el precio y el stock de cada grado ("Guardar cambios"),
-  - recalcular los precios PSA desde el Raw (x1.6 / x2.4 / x4.5),
-  - ocultar o mostrar un producto en la tienda.
-La sesion del panel caduca a las 8 horas.
+1) ENTRAR AL PANEL
+------------------
+Inicia sesion en la tienda con una cuenta que tenga el rol ADMIN. En la barra de
+navegacion aparece el boton amarillo "Panel admin" (y en Mi perfil la tarjeta
+"Administracion"). Los clientes normales no ven ese boton, y aunque escriban
+pages/admin.html el servidor rechaza todas las acciones (_exigir_admin).
 
-Preparacion (una sola vez), en el SQL Editor de Supabase:
-  a) Ejecuta el archivo base-datos/supabase/admin_rpc.sql completo.
-  b) Da el rol de administrador a tu cuenta (cambia el correo):
-         update usuarios set rol = 'ADMIN' where email = 'tu-correo@ejemplo.com';
-  c) Comprueba que solo tu cuenta es administradora:
-         select email, rol from usuarios where rol = 'ADMIN';
+Si la sesion se inicio antes de la version 28, cierra sesion y vuelve a entrar
+una vez: el rol llega con el inicio de sesion.
 
-Las secciones siguientes hacen lo mismo con SQL, por si prefieres hacerlo a mano.
-
-Entra a https://supabase.com/dashboard -> tu proyecto -> menu izquierdo.
+Dar el rol ADMIN (una sola vez):
+  - Supabase, SQL Editor:  update usuarios set rol = 'ADMIN' where email = 'tu-correo@ejemplo.com';
+  - SQLite:                npm run crear-admin -- tu-correo@ejemplo.com
+Comprobar quien es administrador:
+      select email, rol from usuarios where rol = 'ADMIN';
 
 
-1) VER QUE PRODUCTOS SE ESTAN AGOTANDO
---------------------------------------
-SQL Editor -> New query -> pega y presiona "Run":
+2) EL STOCK ES AUTOMATICO (nadie lo escribe a mano)
+---------------------------------------------------
+Cada cambio de stock pasa por _mover_stock y queda en "movimientos_stock":
 
-    select producto_sku, grado, stock_disponible
+  VENTA          una compra resta las unidades (guardar_orden).
+  CANCELACION    si el cliente cancela, las unidades vuelven (cancelar_orden).
+  REPOSICION     llega un pedido al proveedor y el stock sube solo.
+  INGRESO        el administrador registra mercaderia que llego.
+
+Reposicion automatica: despues de cada movimiento, si un grado queda con
+stock igual o menor que su "stock_minimo" y no tiene un pedido en camino, se
+crea una fila en "reposiciones" (EN_CAMINO) por "cantidad_reposicion" unidades
+(5 por defecto). La llegada se simula a los 3 minutos: procesar_reposiciones()
+la recibe cuando alguien abre la tienda, compra o entra al panel.
+
+Stock minimo por defecto: Raw 2, sellado 1, PSA 0 (un slab se repone cuando se
+agota). Se cambia por grado en el panel, en "Editar".
+
+
+3) QUE SE HACE EN CADA PESTANA DEL PANEL
+----------------------------------------
+Resumen         productos a la venta, unidades, valor del inventario, productos
+                con stock bajo y reposiciones en camino.
+Productos       tabla con busqueda, filtros (categoria, estado) y 20 por pagina.
+                Por producto: Editar, Registrar ingreso, Ocultar/Mostrar y Eliminar.
+Nuevo producto  formulario para una carta o un sellado que llego.
+Movimientos     historial de VENTA / CANCELACION / INGRESO / REPOSICION.
+Reposiciones    pedidos al proveedor con cuenta regresiva hasta su llegada.
+
+Editar: nombre, descripcion, imagen, numero, rareza, energia, precio y stock
+minimo de cada grado. Con "Calcular los precios PSA automaticamente" los PSA se
+recalculan desde el Raw (x1.6 PSA 8, x2.4 PSA 9, x4.5 PSA 10).
+
+Eliminar: solo si el producto nunca se vendio. Si ya tiene ventas el servidor
+responde PRODUCTO_CON_VENTAS y hay que usar "Ocultar".
+
+
+4) AGREGAR UN PRODUCTO NUEVO
+----------------------------
+Pestana "Nuevo producto":
+  a) Tipo: Carta o Sobre/caja sellada.
+  b) Nombre. Para cartas, "Completar desde la API" trae numero, rareza, imagen y
+     expansion desde la base publica de cartas.
+  c) Expansion: una existente o "Otra expansion" con su nombre y ano.
+  d) Precio y unidades recibidas por grado. Si el precio PSA queda vacio se
+     calcula desde el Raw.
+  e) "Crear producto". El SKU se genera desde el nombre y los certificados PSA
+     los genera el servidor. Las unidades entran como INGRESO.
+El producto aparece en la tienda al recargar (la tienda agrega los SKU que solo
+existen en la base, con su imagen o el reverso de carta si no tiene).
+
+
+5) SQL UTIL (solo lectura)
+--------------------------
+Grados en o bajo su minimo:
+    select producto_sku, grado, stock_disponible, stock_minimo
     from certificaciones_psa
-    where stock_disponible <= 1
-    order by stock_disponible, producto_sku;
+    where stock_disponible <= stock_minimo
+    order by producto_sku;
 
-Stock 0 = agotado: la web ya no deja comprar ese grado.
+Ultimos movimientos:
+    select * from movimientos_stock order by creado_en desc limit 20;
 
-
-2) REPONER STOCK (la forma recomendada)
----------------------------------------
-SQL Editor -> pega y cambia los datos:
-
-    select public.reponer_stock('pikachu-crown-zenith', 'psa10', 5);
-                                 ^ codigo del producto    ^ grado ^ cantidad a SUMAR
-
-- Devuelve el stock nuevo (ej. 0 + 5 = 5).
-- Para restar (ej. se rompio una caja) usa un numero negativo: -1
-- Esta funcion solo se puede usar desde Supabase. Los visitantes de la
-  pagina no pueden llamarla.
-
-Ejemplos:
-    select public.reponer_stock('booster-box-fossil-1999', 'sealed', 2);
-    select public.reponer_stock('charizard-ex-paldean', 'raw', 10);
-
-Codigos (sku) de productos:
-    Cartas:   pikachu-crown-zenith, charizard-ex-paldean, eevee-twilight,
-              gengar-scarlet-violet, greninja-ex-twilight, mimikyu-paldean,
-              mewtwo-151, lucario-vstar-zenith, raichu-gx, blastoise-ex-151
-              (grados: raw, psa8, psa9, psa10)
-    Sellados: booster-team-rocket, booster-box-fossil-1999,
-              booster-pack-base-1999, upc-pokemon-151,
-              etb-prismatic-evolutions, spc-charizard-ex,
-              etb-crown-zenith, etb-ascended-heroes
-              (grado: sealed)
+Reposiciones en camino:
+    select * from reposiciones where estado = 'EN_CAMINO';
 
 
-3) REPONER STOCK SIN ESCRIBIR SQL (Table Editor)
-------------------------------------------------
-Table Editor -> tabla "certificaciones_psa" -> busca la fila del producto
-y grado -> doble clic en "stock_disponible" -> escribe el numero nuevo ->
-Enter -> "Save". Aqui escribes el TOTAL (no lo que sumas).
-
-
-4) CAMBIAR UN PRECIO
---------------------
-    update certificaciones_psa set precio = 52.00
-    where producto_sku = 'pikachu-crown-zenith' and grado = 'psa10';
-
-
-5) AGREGAR UN PRODUCTO NUEVO (que todavia no existe en la tienda)
------------------------------------------------------------------
-Un producto nuevo necesita datos en la web (nombre, fotos, descripcion) y
-en la base (precio y stock). Si solo esta en la web, la pagina lo oculta.
-
-  a) Pon sus fotos en assets/img/sealed/<codigo>/ (o assets/img/cards/ si es carta).
-  b) Copia un producto parecido en js/modelos/data.js y cambia sus datos
-     (id, nombre, set, precios, imagenLocal...). El "id" es el codigo (sku).
-  c) En la terminal, desde la carpeta del proyecto:
-         node tools/generar_seed.js
-     Esto actualiza base-datos/supabase/seed_catalogo.sql con el producto nuevo.
-     Ojo: el seed lleva los precios de data.js y un stock inicial fijo. No lo
-     ejecutes entero sobre una base que ya tiene datos: pisaria lo que cambiaste
-     en el panel. Solo sirve completo para crear la base desde cero.
-  d) Copia de seed_catalogo.sql solo las lineas del producto nuevo (las
-     que tienen su codigo) en el SQL Editor de Supabase y ejecutalas.
-     Va en este orden: sets_expansiones (si el set es nuevo), productos,
-     detalles_cartas o detalles_sellados, certificaciones_psa,
-     historial_precios.
-  e) Recarga la pagina: el producto aparece con su stock.
-  f) Haz commit y push para que tus companeros tengan el cambio.
-
-
-6) RETIRAR UN PRODUCTO DE LA TIENDA (sin borrarlo)
---------------------------------------------------
-    update productos set activo = false where sku = 'raichu-gx';
-
-Para volver a mostrarlo cambia false por true.
+6) BASE DE DATOS EXISTENTE (Supabase)
+-------------------------------------
+Sobre una base creada antes de la version 28 ejecuta una sola vez
+base-datos/supabase/migracion-v28.sql (columnas de stock, tablas de
+movimientos y reposiciones, v_catalogo ampliada, funciones nuevas y RPC del
+panel). Para crear la base desde cero sigue el orden del README.
+No ejecutes seed_catalogo.sql sobre una base con datos: pisaria lo cambiado en el panel.

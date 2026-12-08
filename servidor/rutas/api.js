@@ -2,6 +2,7 @@ const express = require('express');
 const { crearUsuarioModelo } = require('../modelos/usuario-modelo');
 const { crearProductoModelo } = require('../modelos/producto-modelo');
 const { crearOrdenModelo } = require('../modelos/orden-modelo');
+const { crearStockModelo } = require('../modelos/stock-modelo');
 const { crearUsuariosControlador } = require('../controladores/usuarios-controlador');
 const { crearOrdenesControlador } = require('../controladores/ordenes-controlador');
 const { crearCatalogoControlador } = require('../controladores/catalogo-controlador');
@@ -24,14 +25,16 @@ const responder = (res, fn) => {
 
 const crearRutasApi = db => {
   const usuarios = crearUsuarioModelo(db);
-  const productos = crearProductoModelo(db);
-  const ordenes = crearOrdenModelo(db, usuarios);
+  const stock = crearStockModelo(db);
+  const productos = crearProductoModelo(db, stock);
+  const ordenes = crearOrdenModelo(db, usuarios, stock);
 
-  const catalogo = crearCatalogoControlador({ productos });
+  const catalogo = crearCatalogoControlador({ productos, stock });
   const acciones = {
     ...crearUsuariosControlador({ usuarios }),
     ...crearOrdenesControlador({ ordenes }),
-    ...crearAdminControlador({ usuarios, productos })
+    procesar_reposiciones: catalogo.procesar_reposiciones,
+    ...crearAdminControlador({ usuarios, productos, stock })
   };
 
   const router = express.Router();
