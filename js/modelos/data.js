@@ -279,6 +279,18 @@ const POKEMON_CARDS_EXTRA = [
   historialBase: [0.88, 0.89, 0.90, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.00]
 }));
 
+const DETALLES_CAJA_WOTC = {
+  gramaje: '750g (Caja Completa)',
+  gramaje_gramos: 750,
+  cantidad_sobres_interior: 36,
+  es_pesado_verificado: true,
+  sellos: 'Sello oficial Wizards of the Coast termo-sellado con logo blanco',
+  sello_fabrica: 'Wizards of the Coast Authentic Shrinkwrap with White Logo',
+  packs: '36 Sobres de 11 Cartas c/u',
+  estado: 'Sin pesar / Unweighed • Sellado de Fábrica Intacto',
+  conservacion: 'Almacenado a 19 °C y 45 % de humedad'
+};
+
 const SEALED_PRODUCTS = [
   {
     id: 'booster-team-rocket',
@@ -299,17 +311,7 @@ const SEALED_PRODUCTS = [
       perspectiva: 'assets/img/sealed/team-rocket-box-perspective.png',
       lateral: 'assets/img/sealed/team-rocket-box-side.png'
     },
-    detalles_sellados: {
-      gramaje: '750g (Caja Completa)',
-      gramaje_gramos: 750,
-      cantidad_sobres_interior: 36,
-      es_pesado_verificado: true,
-      sellos: 'Sello oficial Wizards of the Coast termo-sellado con logo blanco',
-      sello_fabrica: 'Wizards of the Coast Authentic Shrinkwrap with White Logo',
-      packs: '36 Sobres de 11 Cartas c/u',
-      estado: 'Sin pesar / Unweighed • Sellado de Fábrica Intacto',
-      conservacion: 'Almacenado a 19 °C y 45 % de humedad'
-    },
+    detalles_sellados: DETALLES_CAJA_WOTC,
     precios: {
       raw: 3500.00,
       psa8: 3800.00,
@@ -384,17 +386,7 @@ const SEALED_PRODUCTS = [
       lateral: 'assets/img/sealed/booster-box-base-1999/lateral.webp',
       superior: 'assets/img/sealed/booster-box-base-1999/superior.webp'
     },
-    detalles_sellados: {
-      gramaje: '750g (Caja Completa)',
-      gramaje_gramos: 750,
-      cantidad_sobres_interior: 36,
-      es_pesado_verificado: true,
-      sellos: 'Sello oficial Wizards of the Coast termo-sellado con logo blanco',
-      sello_fabrica: 'Wizards of the Coast Authentic Shrinkwrap with White Logo',
-      packs: '36 Sobres de 11 Cartas c/u',
-      estado: 'Sin pesar / Unweighed • Primera tirada 1st Edition',
-      conservacion: 'Almacenado a 19 °C y 45 % de humedad'
-    },
+    detalles_sellados: { ...DETALLES_CAJA_WOTC, estado: 'Sin pesar / Unweighed • Primera tirada 1st Edition' },
     precios: {
       raw: 187500.00,
       sealed: 187500.00
@@ -1048,17 +1040,7 @@ PRODUCTS.forEach(p => {
       };
     }
     if (!p.detalles_sellados) {
-      p.detalles_sellados = {
-        gramaje: '750g (Caja Completa)',
-        gramaje_gramos: 750,
-        cantidad_sobres_interior: 36,
-        es_pesado_verificado: true,
-        sellos: 'Sello oficial Wizards of the Coast termo-sellado con logo blanco',
-        sello_fabrica: 'Wizards of the Coast Authentic Shrinkwrap with White Logo',
-        packs: '36 Sobres de 11 Cartas c/u',
-        estado: 'Sin pesar / Unweighed • Sellado de Fábrica Intacto',
-        conservacion: 'Almacenado a 19 °C y 45 % de humedad'
-      };
+      p.detalles_sellados = { ...DETALLES_CAJA_WOTC };
     }
     if (!p.precios.sealed) {
       p.precios.sealed = p.precioUnitario || p.precios.raw || 1000;

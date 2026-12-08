@@ -219,15 +219,6 @@ const AdminControlador = {
     }, 'No se pudo cambiar la visibilidad.');
   },
 
-  recalcRow: (precioRaw) => {
-    const precios = AdminView.psaFromRaw(precioRaw);
-    if (!precios) {
-      AdminView.setStatus('Escribe primero un precio Raw válido.', 'error');
-      return null;
-    }
-    return precios;
-  },
-
   validarNuevoProducto: datos => {
     if (!datos.nombre || datos.nombre.trim().length < 3) return { campo: 'nuevo-nombre', texto: 'Escribe el nombre del producto (mínimo 3 caracteres).' };
     if (datos.setElegido === 'nuevo' && !String(datos.set_nuevo || '').trim()) return { campo: 'nuevo-set-nombre', texto: 'Escribe el nombre de la nueva expansión.' };

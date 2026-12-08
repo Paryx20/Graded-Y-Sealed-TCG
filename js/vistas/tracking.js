@@ -27,11 +27,6 @@ const TrackingView = {
     return order.trackingStep === 0 || /cancelad/i.test(order.status || '');
   },
 
-  maskId(id) {
-    const v = String(id || '');
-    return v.length > 4 ? '•'.repeat(v.length - 4) + v.slice(-4) : v;
-  },
-
   timeLabel(date) {
     return date.toLocaleString('es-EC', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
   },

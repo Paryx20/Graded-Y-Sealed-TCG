@@ -55,10 +55,6 @@ const SeguimientoControlador = {
     app.renderCurrentView();
   },
 
-  resetLookup: () => {
-    SeguimientoControlador.backToList();
-  },
-
   askCancel: () => {
     TrackingView.confirmingCancel = true;
     TrackingView.refreshDetail();

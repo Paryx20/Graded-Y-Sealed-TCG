@@ -234,17 +234,7 @@ const PDPView = {
   },
 
   renderFactorySpecs(product) {
-    const specs = product.detalles_sellados || {
-      gramaje: '750g (Caja Completa)',
-      gramaje_gramos: 750,
-      cantidad_sobres_interior: 36,
-      es_pesado_verificado: true,
-      sellos: 'Sello oficial Wizards of the Coast termo-sellado con logo blanco',
-      sello_fabrica: 'Wizards of the Coast Authentic Shrinkwrap with White Logo',
-      packs: '36 Sobres de 11 Cartas c/u',
-      estado: 'Sin pesar / Unweighed • Sellado de Fábrica Intacto',
-      conservacion: 'Almacenado a 19 °C y 45 % de humedad'
-    };
+    const specs = product.detalles_sellados || DETALLES_CAJA_WOTC;
 
     return `
       <div id="sealed-factory-specs" class="bg-[#F8FAFC] border border-slate-200 rounded-md p-4 sm:p-5 space-y-3.5">
