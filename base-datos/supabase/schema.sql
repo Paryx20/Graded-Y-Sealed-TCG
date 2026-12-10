@@ -172,6 +172,17 @@ create table reposiciones (
 );
 create unique index ux_reposicion_en_camino on reposiciones (producto_sku, grado) where estado = 'EN_CAMINO';
 
+create or replace function public._en_camino_por_grado(p_sku text)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_object_agg(r.grado, r.total), '{}'::jsonb)
+    from (select grado, sum(cantidad)::integer as total
+            from public.reposiciones
+           where producto_sku = p_sku and estado = 'EN_CAMINO'
+           group by grado) r;
+$$;
+revoke all on function public._en_camino_por_grado(text) from public;
+grant execute on function public._en_camino_por_grado(text) to anon, authenticated;
+
 create view v_catalogo with (security_invoker = true) as
 select p.sku,
        p.nombre,
@@ -191,7 +202,8 @@ select p.sku,
        dc.numero_carta,
        dc.rareza,
        dc.tipo_energia,
-       ds.cantidad_sobres_interior
+       ds.cantidad_sobres_interior,
+       public._en_camino_por_grado(p.sku) as en_camino
   from productos p
   left join sets_expansiones s on s.codigo_set = p.codigo_set
   left join detalles_cartas dc on dc.producto_sku = p.sku

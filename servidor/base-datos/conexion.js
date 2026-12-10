@@ -18,7 +18,30 @@ const crearTablas = db => {
   db.exec(generarSeed().sql);
 };
 
+const definicionDeUsuarios = () => {
+  const esquema = fs.readFileSync(ESQUEMA, 'utf8');
+  const inicio = esquema.indexOf('create table usuarios');
+  return esquema.slice(inicio, esquema.indexOf(');', inicio) + 2);
+};
+
+const permitirAdminPrincipal = db => {
+  const tabla = db.prepare("select sql from sqlite_master where type = 'table' and name = 'usuarios'").get();
+  if (!tabla || tabla.sql.includes('ADMIN_PRINCIPAL')) return;
+  db.exec('pragma foreign_keys = off');
+  try {
+    enTransaccion(db, () => {
+      db.exec(definicionDeUsuarios().replace('create table usuarios', 'create table usuarios_con_roles'));
+      db.exec('insert into usuarios_con_roles select cedula_ruc, nombre, email, telefono, rol, password_hash, token_sesion, ultimo_acceso, creado_en, actualizado_en from usuarios');
+      db.exec('drop table usuarios');
+      db.exec('alter table usuarios_con_roles rename to usuarios');
+    });
+  } finally {
+    db.exec('pragma foreign_keys = on');
+  }
+};
+
 const actualizarBase = db => {
+  permitirAdminPrincipal(db);
   const columnas = db.prepare('pragma table_info(certificaciones_psa)').all().map(columna => columna.name);
   const faltantes = COLUMNAS_DE_STOCK.filter(([nombre]) => !columnas.includes(nombre));
   faltantes.forEach(([nombre, definicion]) => db.exec(`alter table certificaciones_psa add column ${nombre} ${definicion}`));

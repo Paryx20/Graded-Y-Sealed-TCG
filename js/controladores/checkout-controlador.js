@@ -12,7 +12,53 @@ const CheckoutControlador = {
     inputEl.value = d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
   },
 
-  irAPagar: () => {
+  mensajeDeCambios: cambios => {
+    if (!cambios) return '';
+    if (cambios.agotados.length) {
+      return cambios.agotados.length === 1
+        ? `"${cambios.agotados[0]}" se acaba de agotar. Quítalo de tu bolsa para continuar.`
+        : `${cambios.agotados.length} productos de tu bolsa se acaban de agotar. Quítalos para continuar.`;
+    }
+    if (cambios.ajustados.length) {
+      return `Ajustamos la cantidad de "${cambios.ajustados[0]}" al stock que queda.`;
+    }
+    if (cambios.precios.length) {
+      return `El precio de "${cambios.precios[0]}" cambió. Revisa el total antes de pagar.`;
+    }
+    return '';
+  },
+
+  revisarBolsa: async ({ avisar = true } = {}) => {
+    let cambios = null;
+    try {
+      cambios = await Store.verificarBolsa();
+    } catch (err) {
+      return { ok: true, cambios: null };
+    }
+    const hayCambios = !!cambios && (cambios.agotados.length + cambios.ajustados.length + cambios.precios.length) > 0;
+    if (hayCambios) {
+      app.updateCartBadge();
+      if (avisar) app.showToast(CheckoutControlador.mensajeDeCambios(cambios), cambios.agotados.length ? 'error' : 'info');
+    }
+    return { ok: !hayCambios && Store.itemsAgotados().length === 0, hayCambios, cambios };
+  },
+
+  revisarBolsaAlAbrir: async () => {
+    const revision = await CheckoutControlador.revisarBolsa();
+    if (revision.hayCambios) app.renderCurrentView();
+  },
+
+  irAPagar: async () => {
+    const agotados = Store.itemsAgotados();
+    if (agotados.length) {
+      app.showToast(`"${agotados[0].name}" está agotado. Quítalo de tu bolsa para continuar.`, 'error');
+      return;
+    }
+    const revision = await CheckoutControlador.revisarBolsa();
+    if (revision.hayCambios) {
+      app.renderCurrentView();
+      return;
+    }
     if (Store.data.currentUser) {
       app.go('checkout');
       return;
@@ -305,6 +351,11 @@ const CheckoutControlador = {
       document.querySelector('input[name="delivery-method"]')?.focus();
       return false;
     }
+    const sinStock = Store.itemsAgotados()[0];
+    if (sinStock) {
+      app.showToast(`"${sinStock.name}" está agotado. Quítalo de tu bolsa para continuar.`, 'error');
+      return false;
+    }
     const agotado = CheckoutControlador.productoSinStock();
     if (agotado) {
       app.showToast(`No hay stock suficiente de "${agotado.name}". Ajusta la cantidad en tu bolsa.`, 'error');
@@ -319,6 +370,12 @@ const CheckoutControlador = {
 
   processPayment: async () => {
     if (!CheckoutControlador.validarAntesDePagar()) return;
+    const revision = await CheckoutControlador.revisarBolsa();
+    if (revision.hayCambios) {
+      CheckoutControlador.guardarBorrador();
+      app.renderCurrentView();
+      return;
+    }
 
     const datos = CheckoutControlador.leerFacturacion();
 

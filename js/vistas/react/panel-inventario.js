@@ -428,6 +428,134 @@ const ListaReposiciones = () => {
   }, [vencida]);
   return React.createElement("section", { "aria-labelledby": "admin-rep-title" }, React.createElement("h2", { id: "admin-rep-title", className: "text-lg font-semibold" }, "Reposiciones automáticas"), React.createElement("p", { className: "text-sm text-slate-600 mb-4" }, "Cuando un grado queda igual o por debajo de su stock mínimo, el sistema pide más unidades al proveedor. Al llegar, el stock sube solo."), React.createElement("div", { className: "bg-white border border-slate-200 rounded-lg overflow-x-auto" }, React.createElement("table", { id: "admin-reposiciones", className: "w-full text-sm" }, React.createElement("caption", { className: "sr-only" }, "Pedidos de reposición al proveedor"), React.createElement("thead", { className: "bg-slate-50 text-left font-semibold text-slate-700 border-b border-slate-200" }, React.createElement("tr", null, React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Producto"), React.createElement("th", { scope: "col", className: "px-3 py-2.5 text-right" }, "Unidades"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Estado"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Pedido"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Llegada"))), React.createElement("tbody", { className: "divide-y divide-slate-100" }, AdminView.reposiciones.length ? AdminView.reposiciones.map((reposicion) => React.createElement("tr", { key: reposicion.id }, React.createElement("td", { className: "px-3 py-2.5" }, reposicion.nombre, " ", React.createElement("span", { className: "text-slate-600" }, "· ", AdminView.GRADE_LABELS[reposicion.grado] || reposicion.grado)), React.createElement("td", { className: "px-3 py-2.5 text-right tabular-nums" }, "+", reposicion.cantidad), React.createElement("td", { className: "px-3 py-2.5" }, reposicion.estado === "EN_CAMINO" ? React.createElement(Insignia, { tono: "azul", icono: "Truck" }, "En camino") : React.createElement(Insignia, { tono: "verde", icono: "CheckCircle" }, "Recibida")), React.createElement("td", { className: "px-3 py-2.5 whitespace-nowrap" }, AdminView.formatoFecha(reposicion.fecha_pedido)), React.createElement("td", { className: "px-3 py-2.5 whitespace-nowrap" }, reposicion.estado === "EN_CAMINO" ? React.createElement("span", { className: "tabular-nums" }, "Llega en ", AdminView.cuentaRegresiva(reposicion.fecha_llegada, ahora)) : AdminView.formatoFecha(reposicion.recibida_en)))) : React.createElement("tr", null, React.createElement("td", { colSpan: "5", className: "px-3 py-8 text-center text-slate-600" }, "No hay reposiciones. Se crean solas cuando un producto baja de su stock mínimo."))))));
 };
+const TarjetaSeccion = ({ titulo, idTitulo, descripcion, children, acciones }) => React.createElement("section", { "aria-labelledby": idTitulo, className: "bg-white border border-slate-200 rounded-lg p-5" }, React.createElement("div", { className: "flex flex-wrap items-start justify-between gap-3 mb-4" }, React.createElement("div", null, React.createElement("h3", { id: idTitulo, className: "text-base font-semibold" }, titulo), descripcion && React.createElement("p", { className: "text-sm text-slate-600" }, descripcion)), acciones), children);
+const GraficoVentasMes = () => {
+  const barras = AdminView.barrasDeVentas();
+  return React.createElement(
+    TarjetaSeccion,
+    {
+      titulo: "Ingresos por mes",
+      idTitulo: "reporte-meses",
+      descripcion: "Consulta con función de ventana: el acumulado del año se calcula con sum() over (partition by año order by mes)."
+    },
+    barras.length ? React.createElement("table", { id: "reporte-ventas-mes", className: "w-full text-sm" }, React.createElement("caption", { className: "sr-only" }, "Ingresos por mes y acumulado anual"), React.createElement("thead", { className: "text-left text-slate-700" }, React.createElement("tr", null, React.createElement("th", { scope: "col", className: "py-1.5 pr-3 w-24" }, "Mes"), React.createElement("th", { scope: "col", className: "py-1.5 pr-3" }, "Ingresos"), React.createElement("th", { scope: "col", className: "py-1.5 text-right w-36" }, "Acumulado del año"))), React.createElement("tbody", null, barras.map((barra) => React.createElement("tr", { key: barra.mes }, React.createElement("th", { scope: "row", className: "py-1 pr-3 font-normal whitespace-nowrap" }, barra.etiqueta), React.createElement("td", { className: "py-1 pr-3" }, React.createElement("span", { className: "flex items-center gap-2" }, React.createElement("span", { "aria-hidden": "true", className: "h-4 rounded-sm bg-[#047857]", style: { width: `${barra.porcentaje}%` } }), React.createElement("span", { className: "tabular-nums whitespace-nowrap" }, AdminView.formatoPrecio(barra.ingresos)))), React.createElement("td", { className: "py-1 text-right tabular-nums text-slate-600" }, AdminView.formatoPrecio(barra.acumulado_anual)))))) : React.createElement("p", { className: "text-sm text-slate-600" }, "Todavía no hay ventas cargadas en el Data Warehouse.")
+  );
+};
+const TablaCategoriasRollup = () => {
+  const filas = AdminView.reportes && AdminView.reportes.categorias || [];
+  return React.createElement(TarjetaSeccion, { titulo: "Ventas por año y categoría", idTitulo: "reporte-categorias", descripcion: "GROUP BY ROLLUP (año, categoría): las filas en negrita son los subtotales que agrega ROLLUP." }, React.createElement("table", { id: "reporte-categorias-tabla", className: "w-full text-sm" }, React.createElement("caption", { className: "sr-only" }, "Ventas por año y categoría con subtotales"), React.createElement("thead", { className: "text-left text-slate-700 border-b border-slate-200" }, React.createElement("tr", null, React.createElement("th", { scope: "col", className: "py-1.5" }, "Año"), React.createElement("th", { scope: "col", className: "py-1.5" }, "Categoría"), React.createElement("th", { scope: "col", className: "py-1.5 text-right" }, "Unidades"), React.createElement("th", { scope: "col", className: "py-1.5 text-right" }, "Ingresos"))), React.createElement("tbody", { className: "divide-y divide-slate-100" }, filas.map((fila) => React.createElement("tr", { key: `${fila.anio}-${fila.categoria}`, className: fila.es_total ? "font-semibold bg-slate-50" : "" }, React.createElement("td", { className: "py-1.5" }, fila.anio || "Todos"), React.createElement("td", { className: "py-1.5" }, AdminView.CATEGORIA_REPORTE[fila.categoria] || fila.categoria), React.createElement("td", { className: "py-1.5 text-right tabular-nums" }, AdminView.formatoNumero(fila.unidades)), React.createElement("td", { className: "py-1.5 text-right tabular-nums" }, AdminView.formatoPrecio(fila.ingresos)))))));
+};
+const TablaTopProductos = () => {
+  const productos = AdminView.reportes && AdminView.reportes.top_productos || [];
+  return React.createElement(TarjetaSeccion, { titulo: "Los 10 productos que más venden", idTitulo: "reporte-top", descripcion: "Ranking con rank() over (order by ingresos desc)." }, React.createElement("ol", { id: "reporte-top-lista", className: "divide-y divide-slate-100 text-sm" }, productos.map((producto) => React.createElement("li", { key: producto.sku, className: "py-2 flex items-center gap-3" }, React.createElement("span", { className: "w-7 h-7 rounded-md bg-[#0F172A] text-white text-xs font-bold flex items-center justify-center flex-shrink-0" }, producto.puesto), React.createElement("span", { className: "flex-1 min-w-0" }, React.createElement("span", { className: "block font-medium truncate" }, producto.nombre), React.createElement("span", { className: "block text-xs text-slate-600" }, AdminView.CATEGORIA_REPORTE[producto.categoria] || producto.categoria, " · ", AdminView.formatoNumero(producto.unidades), " ", Number(producto.unidades) === 1 ? "unidad" : "unidades")), React.createElement("span", { className: "tabular-nums font-semibold" }, AdminView.formatoPrecio(producto.ingresos))))));
+};
+const TablaRegiones = () => {
+  const filas = AdminView.reportes && AdminView.reportes.regiones || [];
+  return React.createElement(TarjetaSeccion, { titulo: "Ventas por región y provincia", idTitulo: "reporte-regiones", descripcion: "Las regiones son los fragmentos de la tabla de hechos (partición por lista)." }, React.createElement("table", { id: "reporte-regiones-tabla", className: "w-full text-sm" }, React.createElement("caption", { className: "sr-only" }, "Ingresos y participación por región y provincia"), React.createElement("thead", { className: "text-left text-slate-700 border-b border-slate-200" }, React.createElement("tr", null, React.createElement("th", { scope: "col", className: "py-1.5" }, "Región / provincia"), React.createElement("th", { scope: "col", className: "py-1.5 text-right" }, "Ingresos"), React.createElement("th", { scope: "col", className: "py-1.5 text-right" }, "Participación"))), React.createElement("tbody", { className: "divide-y divide-slate-100" }, filas.map((fila) => React.createElement("tr", { key: `${fila.region}-${fila.provincia || "total"}`, className: fila.es_total_region ? "font-semibold bg-slate-50" : "" }, React.createElement("td", { className: `py-1.5 ${fila.es_total_region ? "" : "pl-4"}` }, fila.es_total_region ? fila.region : fila.provincia), React.createElement("td", { className: "py-1.5 text-right tabular-nums" }, AdminView.formatoPrecio(fila.ingresos)), React.createElement("td", { className: "py-1.5 text-right tabular-nums" }, fila.participacion, "%"))))));
+};
+const TablaEntregaCube = () => {
+  const celdas = AdminView.reportes && AdminView.reportes.entrega_cube || [];
+  const regiones = [...new Set(celdas.map((celda) => celda.region))];
+  const entregas = [...new Set(celdas.map((celda) => celda.entrega))];
+  const valor = (region, entrega) => (celdas.find((celda) => celda.region === region && celda.entrega === entrega) || {}).ingresos;
+  return React.createElement(TarjetaSeccion, { titulo: "Región × forma de entrega", idTitulo: "reporte-cube", descripcion: "GROUP BY CUBE (región, entrega): todas las combinaciones, con totales por fila y columna." }, React.createElement("div", { className: "overflow-x-auto" }, React.createElement("table", { id: "reporte-cube-tabla", className: "w-full text-sm" }, React.createElement("caption", { className: "sr-only" }, "Ingresos por región y forma de entrega"), React.createElement("thead", { className: "text-left text-slate-700 border-b border-slate-200" }, React.createElement("tr", null, React.createElement("th", { scope: "col", className: "py-1.5 pr-3" }, "Región"), entregas.map((entrega) => React.createElement("th", { key: entrega, scope: "col", className: "py-1.5 px-2 text-right whitespace-nowrap" }, AdminView.ENTREGA_LABELS[entrega] || entrega)))), React.createElement("tbody", { className: "divide-y divide-slate-100" }, regiones.map((region) => React.createElement("tr", { key: region, className: region === "Todas" ? "font-semibold bg-slate-50" : "" }, React.createElement("th", { scope: "row", className: "py-1.5 pr-3 text-left font-medium" }, region), entregas.map((entrega) => React.createElement("td", { key: entrega, className: `py-1.5 px-2 text-right tabular-nums ${entrega === "Todas" ? "font-semibold" : ""}` }, valor(region, entrega) === void 0 ? "—" : AdminView.formatoPrecio(valor(region, entrega))))))))));
+};
+const EstadoFragmentos = ({ estado }) => React.createElement(
+  TarjetaSeccion,
+  {
+    titulo: "Distribución de la tabla de hechos",
+    idTitulo: "estado-fragmentos",
+    descripcion: "dw.fact_ventas está fragmentada por fecha (rango) y por región (lista). El fragmento histórico vive en el servidor réplica."
+  },
+  (estado.fragmentos || []).length ? React.createElement("ul", { id: "estado-fragmentos-lista", className: "divide-y divide-slate-100 text-sm" }, estado.fragmentos.map((fragmento) => React.createElement("li", { key: fragmento.tabla, className: `py-2 flex flex-wrap items-center gap-2 ${fragmento.nivel > 1 ? "pl-5" : ""}` }, React.createElement("span", { className: "font-mono text-xs" }, fragmento.tabla), React.createElement(Insignia, { tono: fragmento.tipo.startsWith("REMOTO") ? "azul" : fragmento.tipo === "PARTICIONADA" ? "gris" : "verde", icono: fragmento.tipo.startsWith("REMOTO") ? "Network" : "Database" }, fragmento.tipo), React.createElement("span", { className: "text-xs text-slate-600 flex-1" }, fragmento.rango), React.createElement("span", { className: "tabular-nums text-xs" }, fragmento.filas === null ? "" : fragmento.filas < 0 ? "Sin conexión con la réplica" : `${AdminView.formatoNumero(fragmento.filas)} filas`)))) : React.createElement("p", { className: "text-sm text-slate-600" }, "La base SQLite local no tiene fragmentos.")
+);
+const UltimaSincronizacion = ({ extraccion }) => {
+  if (!extraccion) return null;
+  if (!extraccion.conectada) {
+    return React.createElement("div", { className: "col-span-2" }, React.createElement(Insignia, { tono: "ambar", icono: "AlertTriangle" }, "Sin conexión con la réplica"));
+  }
+  const ultima = (extraccion.ultimas || [])[0];
+  return React.createElement(React.Fragment, null, React.createElement("div", null, React.createElement("dt", { className: "text-slate-600" }, "Sincronización"), React.createElement("dd", { className: "font-semibold" }, "Cada ", extraccion.cada)), React.createElement("div", null, React.createElement("dt", { className: "text-slate-600" }, "Ejecuciones"), React.createElement("dd", { className: "font-semibold" }, AdminView.formatoNumero(extraccion.total))), ultima && React.createElement("div", { id: "estado-replicacion-ultima", className: "col-span-2 flex flex-wrap items-center gap-2" }, React.createElement(Insignia, { tono: ultima.estado === "OK" ? "verde" : "ambar", icono: "Server" }, "Última: ", ultima.estado), React.createElement("span", { className: "text-xs text-slate-600" }, "Hace ", ultima.hace_segundos, " s · ", ultima.filas === 1 ? "1 fila cambiada" : `${AdminView.formatoNumero(ultima.filas)} filas cambiadas`, " · tardó ", AdminView.formatoNumero(ultima.milisegundos), " ms")));
+};
+const EstadoReplicacion = ({ estado }) => {
+  const replicacion = estado.replicacion || {};
+  const suscriptores = replicacion.suscriptores || [];
+  return React.createElement(
+    TarjetaSeccion,
+    {
+      titulo: "Replicación",
+      idTitulo: "estado-replicacion",
+      descripcion: "El servidor réplica copia cada minuto el catálogo, el stock y los pedidos (sin datos personales) desde la tienda con postgres_fdw y MERGE."
+    },
+    React.createElement("dl", { className: "grid grid-cols-2 gap-3 text-sm" }, React.createElement(UltimaSincronizacion, { extraccion: replicacion.extraccion }), React.createElement("div", null, React.createElement("dt", { className: "text-slate-600" }, "Publicación"), React.createElement("dd", { className: "font-semibold" }, replicacion.publicacion ? `${replicacion.publicacion.nombre} (${replicacion.publicacion.tablas} tablas)` : "No configurada")), React.createElement("div", null, React.createElement("dt", { className: "text-slate-600" }, "Suscripciones nativas"), React.createElement("dd", { className: "font-semibold" }, suscriptores.length)), suscriptores.map((suscriptor) => React.createElement("div", { key: suscriptor.nombre, className: "col-span-2 flex flex-wrap items-center gap-2" }, React.createElement(Insignia, { tono: suscriptor.estado === "streaming" ? "verde" : "ambar", icono: "Server" }, suscriptor.nombre, ": ", suscriptor.estado), React.createElement("span", { className: "text-xs text-slate-600" }, "Retraso de aplicación: ", suscriptor.retraso_aplicacion || "0 s"))), (replicacion.slots || []).map((slot) => React.createElement("div", { key: slot.nombre, className: "col-span-2 text-xs text-slate-600" }, "Slot ", slot.nombre, ": ", slot.activo ? "activo" : "inactivo", " · WAL retenido ", slot.wal_retenido)))
+  );
+};
+const EstadoParalelismo = ({ estado }) => {
+  const filas = AdminView.aceleracion();
+  const paralelismo = estado.paralelismo || {};
+  return React.createElement(
+    TarjetaSeccion,
+    {
+      titulo: "Consultas en paralelo",
+      idTitulo: "estado-paralelismo",
+      descripcion: `PostgreSQL reparte la lectura de la tabla entre varios procesos (workers) y une los resultados con un nodo Gather. Máximo del servidor: ${paralelismo.workers_maximos || 0} workers.`,
+      acciones: React.createElement("button", { type: "button", id: "btn-medir-paralelismo", className: CLASE_BOTON_SECUNDARIO, disabled: AdminView.midiendo || estado.solo_supabase, onClick: AdminControlador.medirParalelismo }, React.createElement(Icono, { nombre: AdminView.midiendo ? "Loader2" : "Cpu", clase: `w-4 h-4 ${AdminView.midiendo ? "animate-spin" : ""}` }), AdminView.midiendo ? "Midiendo…" : "Medir otra vez")
+    },
+    filas.length ? React.createElement("table", { id: "estado-paralelismo-tabla", className: "w-full text-sm" }, React.createElement("caption", { className: "sr-only" }, "Tiempo de cada consulta sin y con workers en paralelo"), React.createElement("thead", { className: "text-left text-slate-700 border-b border-slate-200" }, React.createElement("tr", null, React.createElement("th", { scope: "col", className: "py-1.5" }, "Consulta"), React.createElement("th", { scope: "col", className: "py-1.5 text-right" }, "Sin paralelo"), React.createElement("th", { scope: "col", className: "py-1.5 text-right" }, "En paralelo"), React.createElement("th", { scope: "col", className: "py-1.5 text-right" }, "Más rápida"))), React.createElement("tbody", { className: "divide-y divide-slate-100" }, filas.map((fila) => React.createElement("tr", { key: fila.consulta }, React.createElement("td", { className: "py-1.5" }, fila.consulta), React.createElement("td", { className: "py-1.5 text-right tabular-nums" }, fila.serial ? `${fila.serial.milisegundos} ms` : "—"), React.createElement("td", { className: "py-1.5 text-right tabular-nums" }, fila.paralelo ? `${fila.paralelo.milisegundos} ms (${fila.paralelo.workers_usados} workers)` : "—"), React.createElement("td", { className: "py-1.5 text-right tabular-nums font-semibold text-[#047857]" }, fila.veces ? `${fila.veces}×` : "—"))))) : React.createElement("p", { className: "text-sm text-slate-600" }, estado.solo_supabase ? "La medición de paralelismo solo existe en Supabase (PostgreSQL)." : "Todavía no hay mediciones.")
+  );
+};
+const EstadoBaseDeDatos = () => {
+  const estado = AdminView.estadoBd;
+  if (!estado) return null;
+  const carga = estado.ultima_carga;
+  return React.createElement("div", { className: "grid gap-6 lg:grid-cols-2" }, React.createElement(
+    TarjetaSeccion,
+    {
+      titulo: "Data Warehouse",
+      idTitulo: "estado-dw",
+      descripcion: `Motor: ${estado.motor}. El ETL copia las ventas y los movimientos de la tienda al esquema dw.`,
+      acciones: !estado.solo_supabase && React.createElement("button", { type: "button", id: "btn-actualizar-dw", className: CLASE_BOTON_AVANZAR, onClick: AdminControlador.actualizarDw }, React.createElement(Icono, { nombre: "RefreshCw" }), "Ejecutar ETL ahora")
+    },
+    React.createElement("dl", { className: "grid grid-cols-2 gap-3 text-sm" }, React.createElement("div", null, React.createElement("dt", { className: "text-slate-600" }, "Última carga"), React.createElement("dd", { className: "font-semibold" }, carga ? AdminView.formatoFecha(carga.terminada_en || carga.iniciada_en) : "Sin cargas")), React.createElement("div", null, React.createElement("dt", { className: "text-slate-600" }, "Estado"), React.createElement("dd", { className: "font-semibold" }, carga ? carga.estado : estado.solo_supabase ? "Reportes calculados en SQLite" : "—")), React.createElement("div", { className: "col-span-2" }, React.createElement("dt", { className: "text-slate-600" }, "Carga programada"), React.createElement("dd", { className: "font-semibold" }, (estado.cargas_programadas || []).length ? estado.cargas_programadas.map((tarea) => `${tarea.nombre} (${tarea.horario})`).join(", ") : "Ninguna")))
+  ), React.createElement(EstadoReplicacion, { estado }), React.createElement(EstadoFragmentos, { estado }), React.createElement(EstadoParalelismo, { estado }));
+};
+const ReportesDw = () => {
+  const reportes = AdminView.reportes;
+  if (!reportes) {
+    return React.createElement("p", { role: "status", className: "text-sm text-slate-600 flex items-center gap-2" }, React.createElement(Icono, { nombre: "Loader2", clase: "w-4 h-4 animate-spin" }), "Cargando los reportes…");
+  }
+  const k = reportes.kpis || {};
+  return React.createElement("section", { "aria-labelledby": "admin-reportes-title", className: "space-y-6" }, React.createElement("div", null, React.createElement("h2", { id: "admin-reportes-title", className: "text-lg font-semibold" }, "Reportes del Data Warehouse"), React.createElement("p", { className: "text-sm text-slate-600" }, k.desde ? `Ventas desde ${AdminView.nombreMes(k.desde)} hasta ${AdminView.nombreMes(k.hasta)}.` : "Sin ventas registradas.", " ", AdminView.estadoBd && AdminView.estadoBd.solo_supabase ? "Con la base SQLite local, los reportes se calculan directamente desde los pedidos." : "Los datos salen del modelo estrella (dw.fact_ventas y sus dimensiones), no de las tablas de la tienda.")), React.createElement("div", { className: "grid gap-4 sm:grid-cols-2 xl:grid-cols-4" }, React.createElement(TarjetaMetrica, { titulo: "Ingresos", valor: AdminView.formatoPrecio(k.ingresos), detalle: "Sin pedidos cancelados", icono: "TrendingUp", tono: "verde" }), React.createElement(TarjetaMetrica, { titulo: "Pedidos", valor: AdminView.formatoNumero(k.ordenes), icono: "ShoppingBag", tono: "navy" }), React.createElement(TarjetaMetrica, { titulo: "Unidades vendidas", valor: AdminView.formatoNumero(k.unidades), icono: "Boxes", tono: "azul" }), React.createElement(TarjetaMetrica, { titulo: "Ticket promedio", valor: AdminView.formatoPrecio(k.ticket_promedio), detalle: "Ingresos ÷ pedidos", icono: "Receipt", tono: "ambar" })), React.createElement(GraficoVentasMes, null), React.createElement("div", { className: "grid gap-6 lg:grid-cols-2" }, React.createElement(TablaCategoriasRollup, null), React.createElement(TablaTopProductos, null), React.createElement(TablaRegiones, null), React.createElement(TablaEntregaCube, null)), React.createElement("h2", { className: "text-lg font-semibold pt-2" }, "Estado de la base de datos"), React.createElement(EstadoBaseDeDatos, null));
+};
+const FilaUsuario = ({ usuario }) => {
+  const [rol, setRol] = React.useState(usuario.rol);
+  const [guardando, setGuardando] = React.useState(false);
+  const editable = !usuario.es_yo && usuario.rol !== "ADMIN_PRINCIPAL";
+  const idSelector = `rol-${usuario.email}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const guardar = async () => {
+    setGuardando(true);
+    const ok = await AdminControlador.cambiarRol(usuario.email, rol);
+    setGuardando(false);
+    if (!ok) setRol(usuario.rol);
+  };
+  return React.createElement("tr", null, React.createElement("td", { className: "px-3 py-2.5" }, React.createElement("span", { className: "block font-medium" }, usuario.nombre, usuario.es_yo && React.createElement("span", { className: "text-slate-600 font-normal" }, " (tú)")), React.createElement("span", { className: "block text-xs text-slate-600" }, usuario.email)), React.createElement("td", { className: "px-3 py-2.5" }, React.createElement(Insignia, { tono: usuario.rol === "CLIENTE_REGISTRADO" ? "gris" : usuario.rol === "ADMIN" ? "azul" : "verde", icono: usuario.rol === "CLIENTE_REGISTRADO" ? "User" : "ShieldCheck" }, AdminView.ROL_LABELS[usuario.rol] || usuario.rol)), React.createElement("td", { className: "px-3 py-2.5 text-right tabular-nums" }, usuario.pedidos), React.createElement("td", { className: "px-3 py-2.5 whitespace-nowrap text-slate-600" }, usuario.ultimo_acceso ? AdminView.formatoFecha(usuario.ultimo_acceso) : "Nunca"), React.createElement("td", { className: "px-3 py-2.5" }, editable ? React.createElement("span", { className: "flex flex-wrap items-center gap-2" }, React.createElement("label", { htmlFor: idSelector, className: "sr-only" }, "Rol de ", usuario.nombre), React.createElement("select", { id: idSelector, className: "rounded-md border border-slate-300 px-2 py-1.5 text-sm bg-white", value: rol, onChange: (evento) => setRol(evento.target.value) }, React.createElement("option", { value: "CLIENTE_REGISTRADO" }, "Cliente"), React.createElement("option", { value: "ADMIN" }, "Administrador")), React.createElement("button", { type: "button", className: CLASE_BOTON_SECUNDARIO, disabled: guardando || rol === usuario.rol, onClick: guardar }, React.createElement(Icono, { nombre: "Save" }), "Guardar rol")) : React.createElement("span", { className: "text-xs text-slate-600" }, usuario.es_yo ? "No puedes cambiar tu propio rol" : "Protegido")));
+};
+const TablaUsuarios = () => {
+  if (!AdminView.esAdminPrincipal()) {
+    return React.createElement("p", { className: "text-sm text-slate-600" }, "Solo el administrador principal puede ver los usuarios.");
+  }
+  const usuarios = AdminView.filtrarUsuarios();
+  return React.createElement("section", { "aria-labelledby": "admin-usuarios-title" }, React.createElement("div", { className: "flex flex-wrap items-end justify-between gap-4 mb-4" }, React.createElement("div", null, React.createElement("h2", { id: "admin-usuarios-title", className: "text-lg font-semibold" }, "Usuarios y roles"), React.createElement("p", { className: "text-sm text-slate-600" }, "Un administrador entra al panel de inventario. Al quitarle el rol, su sesión se cierra.")), React.createElement("div", null, React.createElement("label", { htmlFor: "admin-buscar-usuario", className: "block text-sm font-medium text-slate-700 mb-1" }, "Buscar por nombre o correo"), React.createElement(
+    "input",
+    {
+      id: "admin-buscar-usuario",
+      type: "search",
+      className: "rounded-md border border-slate-300 px-3 py-2 text-sm bg-white w-64",
+      value: AdminView.busquedaUsuarios,
+      onChange: (evento) => AdminControlador.buscarUsuarios(evento.target.value)
+    }
+  ))), React.createElement("div", { className: "bg-white border border-slate-200 rounded-lg overflow-x-auto" }, React.createElement("table", { id: "admin-usuarios", className: "w-full text-sm" }, React.createElement("caption", { className: "sr-only" }, "Cuentas registradas y su rol"), React.createElement("thead", { className: "bg-slate-50 text-left font-semibold text-slate-700 border-b border-slate-200" }, React.createElement("tr", null, React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Usuario"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Rol actual"), React.createElement("th", { scope: "col", className: "px-3 py-2.5 text-right" }, "Pedidos"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Último acceso"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Cambiar rol"))), React.createElement("tbody", { className: "divide-y divide-slate-100" }, usuarios.length ? usuarios.map((usuario) => React.createElement(FilaUsuario, { key: `${usuario.email}-${usuario.rol}`, usuario })) : React.createElement("tr", null, React.createElement("td", { colSpan: "5", className: "px-3 py-8 text-center text-slate-600" }, "No hay usuarios que coincidan con la búsqueda."))))));
+};
 const VentanaDialogo = ({ titulo, idTitulo, children }) => {
   const referencia = React.useRef(null);
   React.useEffect(() => {
@@ -569,7 +697,7 @@ const DialogoActual = () => {
   const Componente = componentes[dialogo.tipo];
   return Componente ? React.createElement(Componente, { key: `${dialogo.tipo}-${producto.sku}`, producto }) : null;
 };
-const PestanasAdmin = () => React.createElement("div", { role: "tablist", "aria-label": "Secciones del panel", className: "flex gap-1 overflow-x-auto border-b border-slate-200 mb-5" }, AdminView.PESTANAS.map((pestana) => {
+const PestanasAdmin = () => React.createElement("div", { role: "tablist", "aria-label": "Secciones del panel", className: "flex gap-1 overflow-x-auto border-b border-slate-200 mb-5" }, AdminView.pestanasVisibles().map((pestana) => {
   const activa = AdminView.pestana === pestana.id;
   return React.createElement(
     "button",
@@ -593,7 +721,9 @@ const ContenidoPestana = () => {
     productos: TablaInventario,
     nuevo: FormularioNuevoProducto,
     movimientos: HistorialMovimientos,
-    reposiciones: ListaReposiciones
+    reposiciones: ListaReposiciones,
+    reportes: ReportesDw,
+    usuarios: TablaUsuarios
   };
   const Componente = contenidos[AdminView.pestana] || ResumenInventario;
   return React.createElement("div", { id: "admin-contenido", role: "tabpanel", "aria-labelledby": `tab-${AdminView.pestana}` }, React.createElement(Componente, null));

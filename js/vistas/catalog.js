@@ -31,6 +31,25 @@ const CatalogView = {
     return stock === null || stock > 0;
   },
 
+  POCAS_UNIDADES: 3,
+
+  pocasUnidades(card, grade) {
+    const stock = Store.getStock(card.id, grade);
+    return stock !== null && stock > 0 && stock <= this.POCAS_UNIDADES ? stock : null;
+  },
+
+  textoPocasUnidades(stock) {
+    return stock === 1 ? 'Queda 1' : `Quedan ${stock}`;
+  },
+
+  renderPocasUnidades(card, grade) {
+    const stock = this.pocasUnidades(card, grade);
+    if (!stock) return '';
+    return `<span class="pocas-unidades inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded text-xs font-semibold text-[#B45309] bg-[#FEF3C7]">
+      <i data-lucide="hourglass" class="w-3.5 h-3.5" aria-hidden="true"></i>${this.textoPocasUnidades(stock)}
+    </span>`;
+  },
+
   availableGrades(card, category = 'all') {
     if (!card) return [];
     const own = this.isSealedItem(card) ? ['sealed'] : ['raw', 'psa8', 'psa9', 'psa10'];
@@ -544,6 +563,7 @@ const CatalogView = {
               </span>
               <span class="font-display text-lg font-bold text-[#0F172A]">$${Number(price || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
               ${grade === 'raw' && typeof PRECIOS_FUENTE !== 'undefined' ? `<span class="block text-xs text-slate-500">Precio ${PRECIOS_FUENTE}</span>` : ''}
+              ${this.renderPocasUnidades(card, grade)}
             </div>
             <div class="flex items-center gap-2 flex-shrink-0">
               <button

@@ -281,7 +281,7 @@ const app = {
   },
 
   handleRoute() {
-    const route = (document.body && document.body.dataset.page) || 'home';
+    const route = (document.body && document.body.dataset && document.body.dataset.page) || 'home';
     const params = new URLSearchParams(window.location.search);
 
     if (route === 'pdp') {
@@ -377,7 +377,10 @@ const app = {
       pintar: () => PDPView.render(),
       despues: () => PDPView.afterRender()
     },
-    cart: { pintar: () => CartView.render() },
+    cart: {
+      pintar: () => CartView.render(),
+      despues: () => typeof CheckoutControlador !== 'undefined' && CheckoutControlador.revisarBolsaAlAbrir()
+    },
     checkout: {
       pintar: () => CheckoutView.renderCheckout(),
       despues: () => app.llamarPrimero(typeof CheckoutView !== 'undefined' && CheckoutView, 'afterCheckoutRender', 'afterRender')
@@ -797,7 +800,7 @@ const app = {
 
   esAdministrador() {
     const usuario = Store.data.currentUser;
-    return !!(usuario && usuario.rol === 'ADMIN');
+    return !!(usuario && (usuario.rol === 'ADMIN' || usuario.rol === 'ADMIN_PRINCIPAL'));
   },
 
   mostrarBotonAdmin() {
@@ -978,6 +981,9 @@ const app = {
             <span class="block text-right">
               <span class="text-xs font-bold text-[#0F172A]">$${Number(opt.price || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
               <span class="block text-xs text-slate-600">${gradeLabel}</span>
+              ${typeof CatalogView !== 'undefined' && CatalogView.pocasUnidades && CatalogView.pocasUnidades(card, opt.grade)
+                ? `<span class="pocas-unidades block text-xs font-semibold text-[#B45309]">${CatalogView.textoPocasUnidades(CatalogView.pocasUnidades(card, opt.grade))}</span>`
+                : ''}
             </span>
           </button>`;
         }).join('')}

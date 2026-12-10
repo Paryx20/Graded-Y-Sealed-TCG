@@ -37,17 +37,14 @@ seguimiento) y `base-datos/supabase/seed-sobres-v24.sql` (8 sobres + 5 cartas). 
 `base-datos/supabase/migracion-v28.sql` (stock automático, CRUD del panel, `rol` en el login) se genera desde
 `schema.sql` + `funciones_rpc.sql` + `admin_rpc.sql`; se aplicó a la BD en vivo el 2026-12-07 (los cambios futuros en las
 RPC necesitan su propia migración y la confirmación del usuario).
+`base-datos/supabase/migracion-v29.sql` (Data Warehouse, paralelismo, roles, Reportes, publicación y `logica-tcg.sql`) se
+genera concatenando `dw-esquema.sql`, `dw-etl.sql`, `dw-olap.sql`, `paralelismo.sql`, `admin_rpc.sql`, `logica-tcg.sql` y la
+publicación de `replicacion-principal.sql`; se aplicó el 2026-12-09. Ver "Versión 29" más abajo y `docs/guia-base-datos.md`.
 
 ## Estado de los tests
 
-Hoy pasan 412 de 549. Los 137 fallos están en suites heredadas que prueban funciones ya descartadas
-(Google Sign-In/GIS, `decodeJwtResponse`, rutas hash `#tracking`, persistencia Dexie, sesión simulada,
-y la compra de cartas de la API con precio estimado):
-`challenger_*`, `e2e_requirements_*`, `test_production_*`, `test_reviewer_*`, `test_adversarial_*`, entre otras.
-Un cambio no debe aumentar el número de fallos ni romper las suites que hoy están en verde
-(`test_pdp_3d_drag`, `test_keyboard_nav`, `test_catalog_stock`, `test_admin`, `test_catalogo_ampliado`,
-`test_card_images`, `test_sealed_packs`, `test_condition_pricing`, `test_validations`, `test_cart_toast`,
-`test_e2e_suite`, `test_servidor_sqlite`, `test_react_y_orden`, …).
+Hoy pasan 293 de 293 (las suites heredadas de Google Sign-In, router hash, Dexie y sesión simulada se borraron en la
+versión 29 con aprobación del usuario). Un cambio no debe dejar ningún test en rojo.
 Antes de borrar o reescribir una suite heredada, consultar al usuario.
 
 `tests/test_harness.mjs` no usa navegador: `createMockEnvironment()` simula DOM/localStorage y
@@ -212,12 +209,40 @@ viejo guardado en caché: si se cambia el icono, subir ese número en los 13 HTM
 
 **Documentación.** `docs/guia-del-codigo.md` (explicación del código para la defensa),
 `docs/tarjetas-de-prueba.md` (tarjetas para el checkout), `docs/guia-inventario.md` (panel de administración y
-stock automático). Los manuales de usuario y técnico (.docx) están fuera del repositorio, en la carpeta `IHC/`. Ya no hay plan de trabajo ni capturas. No guardar en `docs/` prompts ni planes internos de trabajo con IA.
+stock automático), `docs/guia-base-datos.md` (Data Warehouse, replicación, distribución y paralelismo). Los manuales de usuario y técnico (.docx) están fuera del repositorio, en la carpeta `IHC/`. Ya no hay plan de trabajo ni capturas. No guardar en `docs/` prompts ni planes internos de trabajo con IA.
 
 **Zip de entrega.** Para enviar la página: `index.html`, `favicon.ico`, `pages/`, `css/`, `js/`, `assets/`,
 `servidor/`, `base-datos/` (sin `.sqlite`), `package.json` (sin `test` ni `devDependencies`), `package-lock.json`, `README.md`
 y `GUIA-DEL-CODIGO.md` (copia de `docs/guia-del-codigo.md`); sin `CLAUDE.md`,
 `.claude/`, `tests/`, `tools/`, `docs/` ni `node_modules/`.
+
+**Versión 29: base de datos avanzada (Supabase).** Dos proyectos gratis: principal `dlbsjkdolegcxcnwgike` (tienda + esquema
+`dw`) y réplica `ihniatltljigvbmjccjr` ("graded-sealed-replica", sa-east-1). Las contraseñas de la base las escribe siempre el
+usuario en el SQL Editor (user mappings); nunca van en el repositorio.
+- Data Warehouse (`dw-esquema.sql`, `dw-etl.sql`, `dw-olap.sql`): estrella con `dw.fact_ventas` (RANGE por fecha, LIST por región)
+  y dimensiones; `dw.cargar_dw()` (pg_cron `cargar_dw_cada_hora`) carga las ventas reales de 2026 y refresca las vistas
+  materializadas; `dw.generar_ventas()` crea historial sintético (`origen = 'SINTETICO'`); `dw.reporte_dw()` usa ROLLUP, CUBE y ventanas.
+- Paralelismo (`paralelismo.sql`): `dw.medir_paralelismo()` compara 0 y 2 workers y guarda los planes en `dw.pruebas_paralelismo`.
+- Distribución (`distribucion.sql` en el principal, `distribucion-replica.sql` en la réplica): `postgres_fdw` (servidor
+  `nodo_replica` por el pooler `aws-0-sa-east-1`); `dw.fact_ventas_historico` es una tabla foránea adjunta como partición
+  2024–2025 (120 071 filas viven en la réplica). Una partición foránea necesita los mismos CHECK que la tabla padre.
+- Replicación: `CREATE SUBSCRIPTION` no funciona entre proyectos gratis (directo solo IPv6 y el pooler no habla el protocolo de
+  replicación). Se usa replicación por extracción (`replicacion-replica.sql` + `replicacion-extraccion.sql`, en la réplica):
+  tablas foráneas `origen.*` hacia el principal y `replica.sincronizar()` con MERGE cada minuto (pg_cron
+  `sincronizar_replica_cada_minuto`), sin usuarios, direcciones, tarjetas ni datos del comprador. La publicación `pub_tienda`
+  queda creada para un plan de pago. El panel lee el historial con `dw.sincronizaciones_replica` (`_sincronizaciones_remotas`).
+- Panel: pestaña "Reportes" (`admin_reporte_dw`, `admin_estado_bd`, `admin_actualizar_dw`, `admin_medir_paralelismo`) y pestaña
+  "Usuarios" solo para `ADMIN_PRINCIPAL` (`admin_listar_usuarios`, `admin_cambiar_rol`). SQLite calcula los reportes en
+  `servidor/modelos/reporte-modelo.js` y responde `SOLO_SUPABASE` para réplica y paralelismo; `npm run crear-admin -- correo --principal`.
+
+**Lógica TCG (v29).** `logica-tcg.sql`: `v_catalogo.en_camino` (unidades de reposición por grado, `_en_camino_por_grado`) y la RPC
+`verificar_bolsa(p_items)` (stock, precio y reposición vigentes por ítem; en SQLite `productos.verificarBolsa`). `Store.verificarBolsa()`
+ajusta cantidades y precios; `Store.estadoItemBolsa()` marca `agotado`/`ajustar` y la bolsa no deja pagar hasta resolverlo
+(`CheckoutControlador.revisarBolsa` al abrir la bolsa, en "Ir a pagar" y antes de cobrar). "Quedan N" (1 a 3 unidades,
+`CatalogView.POCAS_UNIDADES`) en tarjetas, buscador, botones de grado y ficha. La ficha de una carta tiene "Compara los grados"
+(`PDPView.comparacionDeGrados`, se repinta con `ProductoControlador.pintarComparador`) y la de una caja "Precio por sobre"
+(`PDPView.analisisDeSellado`: compara con el sobre suelto de la misma expansión y la misma edición 1st/Unlimited). En los botones de
+grado el precio lleva `.grado-precio` y el aviso `.grado-aviso`.
 
 **Estilo visual.** Colores con significado: verde `#047857` (hover `#065F46`) para avanzar/comprar/éxito, rojo
 `#BE123C` solo para cancelar, eliminar, errores y "Agotado", ámbar `#B45309` sobre `#FEF3C7` para avisos, azul

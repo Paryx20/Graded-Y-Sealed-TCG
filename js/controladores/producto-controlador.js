@@ -50,8 +50,18 @@ const ProductoControlador = {
         app.refreshIcons();
       }
     }
-    const precio = boton.querySelector('div:last-child');
-    if (precio) precio.className = `text-sm font-bold mt-0.5 ${activo ? 'text-[#FEF3C7]' : 'text-slate-600'}`;
+    const precio = boton.querySelector('.grado-precio') || boton.querySelector('div:last-child');
+    if (precio) precio.className = `grado-precio text-sm font-bold mt-0.5 ${activo ? 'text-[#FEF3C7]' : 'text-slate-600'}`;
+    const aviso = boton.querySelector('.grado-aviso');
+    if (aviso && aviso !== precio) aviso.className = `grado-aviso text-xs font-semibold mt-0.5 ${activo ? 'text-[#FEF3C7]' : 'text-[#B45309]'}`;
+  },
+
+  pintarComparador: (producto, grado) => {
+    const comparador = document.getElementById('pdp-comparador-grados');
+    if (!comparador) return;
+    const estabaDentro = typeof document.activeElement !== 'undefined' && document.activeElement && comparador.contains(document.activeElement);
+    comparador.outerHTML = PDPView.renderComparadorGrados(producto, grado);
+    if (estabaDentro) document.getElementById('pdp-comparador-titulo')?.focus();
   },
 
   pintarSelectorDeGrado: (producto, gradoElegido) => {
@@ -99,6 +109,7 @@ const ProductoControlador = {
 
     ProductoControlador.pintarResumenDeGrado(producto, condKey, precio);
     ProductoControlador.pintarSelectorDeGrado(producto, condKey);
+    ProductoControlador.pintarComparador(producto, condKey);
     if (document.getElementById('pdp-interactive-chart') && typeof PDPView.drawChart === 'function') PDPView.drawChart();
     if (cruzaRaw) PDPView.applyGradedState(producto, condKey);
 

@@ -72,7 +72,7 @@ create table usuarios (
   nombre         text not null check (length(trim(nombre)) >= 5),
   email          text not null unique,
   telefono       text,
-  rol            text not null default 'CLIENTE_REGISTRADO' check (rol in ('CLIENTE_REGISTRADO', 'ADMIN')),
+  rol            text not null default 'CLIENTE_REGISTRADO' check (rol in ('CLIENTE_REGISTRADO', 'ADMIN', 'ADMIN_PRINCIPAL')),
   password_hash  text not null,
   token_sesion   text unique,
   ultimo_acceso  text,

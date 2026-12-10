@@ -386,3 +386,27 @@ grant execute on function public.actualizar_estado_orden(text, text, jsonb) to a
 grant execute on function public.cancelar_orden(uuid, text) to anon, authenticated;
 grant execute on function public.cambiar_password(uuid, text, text) to anon, authenticated;
 grant execute on function public.restablecer_password(text, text, text) to anon, authenticated;
+
+create or replace function public.verificar_bolsa(p_items jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  if jsonb_typeof(coalesce(p_items, '[]'::jsonb)) <> 'array' then raise exception 'BOLSA_NO_VALIDA'; end if;
+  if jsonb_array_length(coalesce(p_items, '[]'::jsonb)) > 50 then raise exception 'BOLSA_MUY_GRANDE'; end if;
+  perform public.procesar_reposiciones();
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'sku', i.sku,
+             'grado', i.grado,
+             'disponible', p.sku is not null and c.producto_sku is not null,
+             'stock', case when p.sku is null then 0 else coalesce(c.stock_disponible, 0) end,
+             'precio', c.precio,
+             'en_camino', coalesce((public._en_camino_por_grado(i.sku) ->> i.grado)::integer, 0))
+           order by e.n)
+      from jsonb_array_elements(coalesce(p_items, '[]'::jsonb)) with ordinality as e(item, n)
+      cross join lateral (select e.item ->> 'sku' as sku, e.item ->> 'grado' as grado) i
+      left join public.productos p on p.sku = i.sku and p.activo and p.origen = 'BOVEDA'
+      left join public.certificaciones_psa c on c.producto_sku = i.sku and c.grado = i.grado
+  ), '[]'::jsonb);
+end $$;
+revoke all on function public.verificar_bolsa(jsonb) from public;
+grant execute on function public.verificar_bolsa(jsonb) to anon, authenticated;

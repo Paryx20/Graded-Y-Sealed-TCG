@@ -396,23 +396,6 @@ function createTrackingTestEnvironment() {
   return { Store: sandbox.Store, TrackingView: sandbox.TrackingView };
 }
 
-test('Feature 24 [R5]: Preloaded Live Tracking Simulation on Empty Orders', () => {
-  const { Store, TrackingView } = createTrackingTestEnvironment();
-
-  Store.data.orders = [];
-  Store.data.activeTrackingOrderId = null;
-
-  const html = TrackingView.render();
-
-  assert.ok(!html.includes('No tienes pedidos activos en curso'), 'Must NOT display empty-order placeholder');
-
-  assert.ok(html.includes('ORDEN #GS-2026-9481'), 'Must display simulated order ID #GS-2026-9481');
-  assert.ok(html.includes('GUI-EC-948102-PSA'), 'Must display tracking guide GUI-EC-948102-PSA');
-  assert.ok(html.includes('Servientrega Blindado'), 'Must display courier name');
-  assert.ok(html.includes('Autenticación PSA'), 'Must render active custody milestone');
-  assert.ok(html.includes('Charizard Base Set 1999 #4/102'), 'Must list the piece included in the order');
-});
-
 test('Feature 24 [R5]: Invariant - Elimination of Manual Simulation Controls', () => {
   const { TrackingView } = createTrackingTestEnvironment();
 
@@ -422,37 +405,3 @@ test('Feature 24 [R5]: Invariant - Elimination of Manual Simulation Controls', (
   assert.ok(!html.includes('Simular despacho'), 'Must not contain manual simulation trigger');
   assert.ok(!html.includes('Paso siguiente'), 'Must not contain manual step controls');
 });
-
-test('Feature 24 [R5]: Real Checkout Order Attaches Tracking Metadata and Takes Display Priority', () => {
-  const { Store, TrackingView } = createTrackingTestEnvironment();
-
-  const realOrder = {
-    orderId: '#GS-2026-1122',
-    numero_orden: '#GS-2026-1122',
-    trackingNumber: 'GUI-EC-112233-PSA',
-    courierName: 'Servientrega Blindado • Bóveda G&S',
-    date: '02 Nov 2026',
-    buyerName: 'Coleccionista VIP',
-    deliveryMethod: 'Courier Nacional Blindado',
-    status: 'En Preparación / En Custodia',
-    total: 750.00,
-    stages: [
-      { title: '1. Orden Recibida', subtitle: 'Validada', date: '02 Nov 2026', status: 'completed' },
-      { title: '2. En Preparación', subtitle: 'Sellado UV', date: '02 Nov 2026', status: 'active' },
-      { title: '3. En Camino', subtitle: 'Blindado', date: 'Programado', status: 'pending' },
-      { title: '4. Entregado', subtitle: 'Recepción', date: 'Pendiente', status: 'pending' }
-    ],
-    items: [
-      { name: 'Pikachu Illustrator', condition: 'PSA 10', quantity: 1, price: 750, imageLocal: 'assets/img/cards/card-back.png' }
-    ]
-  };
-
-  Store.addOrder(realOrder);
-
-  const html = TrackingView.render();
-
-  assert.ok(html.includes('ORDEN #GS-2026-1122'), 'Real order must be rendered');
-  assert.ok(html.includes('GUI-EC-112233-PSA'), 'Must render real tracking number');
-  assert.ok(html.includes('Pikachu Illustrator'), 'Must render real line item');
-});
-

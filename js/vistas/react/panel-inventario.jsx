@@ -732,6 +732,411 @@ const ListaReposiciones = () => {
   );
 };
 
+const TarjetaSeccion = ({ titulo, idTitulo, descripcion, children, acciones }) => (
+  <section aria-labelledby={idTitulo} className="bg-white border border-slate-200 rounded-lg p-5">
+    <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+      <div>
+        <h3 id={idTitulo} className="text-base font-semibold">{titulo}</h3>
+        {descripcion && <p className="text-sm text-slate-600">{descripcion}</p>}
+      </div>
+      {acciones}
+    </div>
+    {children}
+  </section>
+);
+
+const GraficoVentasMes = () => {
+  const barras = AdminView.barrasDeVentas();
+  return (
+    <TarjetaSeccion titulo="Ingresos por mes" idTitulo="reporte-meses"
+      descripcion="Consulta con función de ventana: el acumulado del año se calcula con sum() over (partition by año order by mes).">
+      {barras.length
+        ? <table id="reporte-ventas-mes" className="w-full text-sm">
+            <caption className="sr-only">Ingresos por mes y acumulado anual</caption>
+            <thead className="text-left text-slate-700">
+              <tr>
+                <th scope="col" className="py-1.5 pr-3 w-24">Mes</th>
+                <th scope="col" className="py-1.5 pr-3">Ingresos</th>
+                <th scope="col" className="py-1.5 text-right w-36">Acumulado del año</th>
+              </tr>
+            </thead>
+            <tbody>
+              {barras.map(barra => (
+                <tr key={barra.mes}>
+                  <th scope="row" className="py-1 pr-3 font-normal whitespace-nowrap">{barra.etiqueta}</th>
+                  <td className="py-1 pr-3">
+                    <span className="flex items-center gap-2">
+                      <span aria-hidden="true" className="h-4 rounded-sm bg-[#047857]" style={{ width: `${barra.porcentaje}%` }}></span>
+                      <span className="tabular-nums whitespace-nowrap">{AdminView.formatoPrecio(barra.ingresos)}</span>
+                    </span>
+                  </td>
+                  <td className="py-1 text-right tabular-nums text-slate-600">{AdminView.formatoPrecio(barra.acumulado_anual)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        : <p className="text-sm text-slate-600">Todavía no hay ventas cargadas en el Data Warehouse.</p>}
+    </TarjetaSeccion>
+  );
+};
+
+const TablaCategoriasRollup = () => {
+  const filas = (AdminView.reportes && AdminView.reportes.categorias) || [];
+  return (
+    <TarjetaSeccion titulo="Ventas por año y categoría" idTitulo="reporte-categorias" descripcion="GROUP BY ROLLUP (año, categoría): las filas en negrita son los subtotales que agrega ROLLUP.">
+      <table id="reporte-categorias-tabla" className="w-full text-sm">
+        <caption className="sr-only">Ventas por año y categoría con subtotales</caption>
+        <thead className="text-left text-slate-700 border-b border-slate-200">
+          <tr>
+            <th scope="col" className="py-1.5">Año</th>
+            <th scope="col" className="py-1.5">Categoría</th>
+            <th scope="col" className="py-1.5 text-right">Unidades</th>
+            <th scope="col" className="py-1.5 text-right">Ingresos</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {filas.map(fila => (
+            <tr key={`${fila.anio}-${fila.categoria}`} className={fila.es_total ? 'font-semibold bg-slate-50' : ''}>
+              <td className="py-1.5">{fila.anio || 'Todos'}</td>
+              <td className="py-1.5">{AdminView.CATEGORIA_REPORTE[fila.categoria] || fila.categoria}</td>
+              <td className="py-1.5 text-right tabular-nums">{AdminView.formatoNumero(fila.unidades)}</td>
+              <td className="py-1.5 text-right tabular-nums">{AdminView.formatoPrecio(fila.ingresos)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TarjetaSeccion>
+  );
+};
+
+const TablaTopProductos = () => {
+  const productos = (AdminView.reportes && AdminView.reportes.top_productos) || [];
+  return (
+    <TarjetaSeccion titulo="Los 10 productos que más venden" idTitulo="reporte-top" descripcion="Ranking con rank() over (order by ingresos desc).">
+      <ol id="reporte-top-lista" className="divide-y divide-slate-100 text-sm">
+        {productos.map(producto => (
+          <li key={producto.sku} className="py-2 flex items-center gap-3">
+            <span className="w-7 h-7 rounded-md bg-[#0F172A] text-white text-xs font-bold flex items-center justify-center flex-shrink-0">{producto.puesto}</span>
+            <span className="flex-1 min-w-0">
+              <span className="block font-medium truncate">{producto.nombre}</span>
+              <span className="block text-xs text-slate-600">{AdminView.CATEGORIA_REPORTE[producto.categoria] || producto.categoria} · {AdminView.formatoNumero(producto.unidades)} {Number(producto.unidades) === 1 ? 'unidad' : 'unidades'}</span>
+            </span>
+            <span className="tabular-nums font-semibold">{AdminView.formatoPrecio(producto.ingresos)}</span>
+          </li>
+        ))}
+      </ol>
+    </TarjetaSeccion>
+  );
+};
+
+const TablaRegiones = () => {
+  const filas = (AdminView.reportes && AdminView.reportes.regiones) || [];
+  return (
+    <TarjetaSeccion titulo="Ventas por región y provincia" idTitulo="reporte-regiones" descripcion="Las regiones son los fragmentos de la tabla de hechos (partición por lista).">
+      <table id="reporte-regiones-tabla" className="w-full text-sm">
+        <caption className="sr-only">Ingresos y participación por región y provincia</caption>
+        <thead className="text-left text-slate-700 border-b border-slate-200">
+          <tr>
+            <th scope="col" className="py-1.5">Región / provincia</th>
+            <th scope="col" className="py-1.5 text-right">Ingresos</th>
+            <th scope="col" className="py-1.5 text-right">Participación</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {filas.map(fila => (
+            <tr key={`${fila.region}-${fila.provincia || 'total'}`} className={fila.es_total_region ? 'font-semibold bg-slate-50' : ''}>
+              <td className={`py-1.5 ${fila.es_total_region ? '' : 'pl-4'}`}>{fila.es_total_region ? fila.region : fila.provincia}</td>
+              <td className="py-1.5 text-right tabular-nums">{AdminView.formatoPrecio(fila.ingresos)}</td>
+              <td className="py-1.5 text-right tabular-nums">{fila.participacion}%</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TarjetaSeccion>
+  );
+};
+
+const TablaEntregaCube = () => {
+  const celdas = (AdminView.reportes && AdminView.reportes.entrega_cube) || [];
+  const regiones = [...new Set(celdas.map(celda => celda.region))];
+  const entregas = [...new Set(celdas.map(celda => celda.entrega))];
+  const valor = (region, entrega) => (celdas.find(celda => celda.region === region && celda.entrega === entrega) || {}).ingresos;
+  return (
+    <TarjetaSeccion titulo="Región × forma de entrega" idTitulo="reporte-cube" descripcion="GROUP BY CUBE (región, entrega): todas las combinaciones, con totales por fila y columna.">
+      <div className="overflow-x-auto">
+        <table id="reporte-cube-tabla" className="w-full text-sm">
+          <caption className="sr-only">Ingresos por región y forma de entrega</caption>
+          <thead className="text-left text-slate-700 border-b border-slate-200">
+            <tr>
+              <th scope="col" className="py-1.5 pr-3">Región</th>
+              {entregas.map(entrega => <th key={entrega} scope="col" className="py-1.5 px-2 text-right whitespace-nowrap">{AdminView.ENTREGA_LABELS[entrega] || entrega}</th>)}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {regiones.map(region => (
+              <tr key={region} className={region === 'Todas' ? 'font-semibold bg-slate-50' : ''}>
+                <th scope="row" className="py-1.5 pr-3 text-left font-medium">{region}</th>
+                {entregas.map(entrega => (
+                  <td key={entrega} className={`py-1.5 px-2 text-right tabular-nums ${entrega === 'Todas' ? 'font-semibold' : ''}`}>
+                    {valor(region, entrega) === undefined ? '—' : AdminView.formatoPrecio(valor(region, entrega))}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </TarjetaSeccion>
+  );
+};
+
+const EstadoFragmentos = ({ estado }) => (
+  <TarjetaSeccion titulo="Distribución de la tabla de hechos" idTitulo="estado-fragmentos"
+    descripcion="dw.fact_ventas está fragmentada por fecha (rango) y por región (lista). El fragmento histórico vive en el servidor réplica.">
+    {(estado.fragmentos || []).length
+      ? <ul id="estado-fragmentos-lista" className="divide-y divide-slate-100 text-sm">
+          {estado.fragmentos.map(fragmento => (
+            <li key={fragmento.tabla} className={`py-2 flex flex-wrap items-center gap-2 ${fragmento.nivel > 1 ? 'pl-5' : ''}`}>
+              <span className="font-mono text-xs">{fragmento.tabla}</span>
+              <Insignia tono={fragmento.tipo.startsWith('REMOTO') ? 'azul' : fragmento.tipo === 'PARTICIONADA' ? 'gris' : 'verde'} icono={fragmento.tipo.startsWith('REMOTO') ? 'Network' : 'Database'}>{fragmento.tipo}</Insignia>
+              <span className="text-xs text-slate-600 flex-1">{fragmento.rango}</span>
+              <span className="tabular-nums text-xs">
+                {fragmento.filas === null ? '' : fragmento.filas < 0 ? 'Sin conexión con la réplica' : `${AdminView.formatoNumero(fragmento.filas)} filas`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      : <p className="text-sm text-slate-600">La base SQLite local no tiene fragmentos.</p>}
+  </TarjetaSeccion>
+);
+
+const UltimaSincronizacion = ({ extraccion }) => {
+  if (!extraccion) return null;
+  if (!extraccion.conectada) {
+    return <div className="col-span-2"><Insignia tono="ambar" icono="AlertTriangle">Sin conexión con la réplica</Insignia></div>;
+  }
+  const ultima = (extraccion.ultimas || [])[0];
+  return (
+    <>
+      <div><dt className="text-slate-600">Sincronización</dt><dd className="font-semibold">Cada {extraccion.cada}</dd></div>
+      <div><dt className="text-slate-600">Ejecuciones</dt><dd className="font-semibold">{AdminView.formatoNumero(extraccion.total)}</dd></div>
+      {ultima && (
+        <div id="estado-replicacion-ultima" className="col-span-2 flex flex-wrap items-center gap-2">
+          <Insignia tono={ultima.estado === 'OK' ? 'verde' : 'ambar'} icono="Server">Última: {ultima.estado}</Insignia>
+          <span className="text-xs text-slate-600">
+            Hace {ultima.hace_segundos} s · {ultima.filas === 1 ? '1 fila cambiada' : `${AdminView.formatoNumero(ultima.filas)} filas cambiadas`} · tardó {AdminView.formatoNumero(ultima.milisegundos)} ms
+          </span>
+        </div>
+      )}
+    </>
+  );
+};
+
+const EstadoReplicacion = ({ estado }) => {
+  const replicacion = estado.replicacion || {};
+  const suscriptores = replicacion.suscriptores || [];
+  return (
+    <TarjetaSeccion titulo="Replicación" idTitulo="estado-replicacion"
+      descripcion="El servidor réplica copia cada minuto el catálogo, el stock y los pedidos (sin datos personales) desde la tienda con postgres_fdw y MERGE.">
+      <dl className="grid grid-cols-2 gap-3 text-sm">
+        <UltimaSincronizacion extraccion={replicacion.extraccion} />
+        <div><dt className="text-slate-600">Publicación</dt><dd className="font-semibold">{replicacion.publicacion ? `${replicacion.publicacion.nombre} (${replicacion.publicacion.tablas} tablas)` : 'No configurada'}</dd></div>
+        <div><dt className="text-slate-600">Suscripciones nativas</dt><dd className="font-semibold">{suscriptores.length}</dd></div>
+        {suscriptores.map(suscriptor => (
+          <div key={suscriptor.nombre} className="col-span-2 flex flex-wrap items-center gap-2">
+            <Insignia tono={suscriptor.estado === 'streaming' ? 'verde' : 'ambar'} icono="Server">{suscriptor.nombre}: {suscriptor.estado}</Insignia>
+            <span className="text-xs text-slate-600">Retraso de aplicación: {suscriptor.retraso_aplicacion || '0 s'}</span>
+          </div>
+        ))}
+        {(replicacion.slots || []).map(slot => (
+          <div key={slot.nombre} className="col-span-2 text-xs text-slate-600">Slot {slot.nombre}: {slot.activo ? 'activo' : 'inactivo'} · WAL retenido {slot.wal_retenido}</div>
+        ))}
+      </dl>
+    </TarjetaSeccion>
+  );
+};
+
+const EstadoParalelismo = ({ estado }) => {
+  const filas = AdminView.aceleracion();
+  const paralelismo = estado.paralelismo || {};
+  return (
+    <TarjetaSeccion titulo="Consultas en paralelo" idTitulo="estado-paralelismo"
+      descripcion={`PostgreSQL reparte la lectura de la tabla entre varios procesos (workers) y une los resultados con un nodo Gather. Máximo del servidor: ${paralelismo.workers_maximos || 0} workers.`}
+      acciones={<button type="button" id="btn-medir-paralelismo" className={CLASE_BOTON_SECUNDARIO} disabled={AdminView.midiendo || estado.solo_supabase} onClick={AdminControlador.medirParalelismo}>
+        <Icono nombre={AdminView.midiendo ? 'Loader2' : 'Cpu'} clase={`w-4 h-4 ${AdminView.midiendo ? 'animate-spin' : ''}`} />{AdminView.midiendo ? 'Midiendo…' : 'Medir otra vez'}
+      </button>}>
+      {filas.length
+        ? <table id="estado-paralelismo-tabla" className="w-full text-sm">
+            <caption className="sr-only">Tiempo de cada consulta sin y con workers en paralelo</caption>
+            <thead className="text-left text-slate-700 border-b border-slate-200">
+              <tr>
+                <th scope="col" className="py-1.5">Consulta</th>
+                <th scope="col" className="py-1.5 text-right">Sin paralelo</th>
+                <th scope="col" className="py-1.5 text-right">En paralelo</th>
+                <th scope="col" className="py-1.5 text-right">Más rápida</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filas.map(fila => (
+                <tr key={fila.consulta}>
+                  <td className="py-1.5">{fila.consulta}</td>
+                  <td className="py-1.5 text-right tabular-nums">{fila.serial ? `${fila.serial.milisegundos} ms` : '—'}</td>
+                  <td className="py-1.5 text-right tabular-nums">{fila.paralelo ? `${fila.paralelo.milisegundos} ms (${fila.paralelo.workers_usados} workers)` : '—'}</td>
+                  <td className="py-1.5 text-right tabular-nums font-semibold text-[#047857]">{fila.veces ? `${fila.veces}×` : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        : <p className="text-sm text-slate-600">{estado.solo_supabase ? 'La medición de paralelismo solo existe en Supabase (PostgreSQL).' : 'Todavía no hay mediciones.'}</p>}
+    </TarjetaSeccion>
+  );
+};
+
+const EstadoBaseDeDatos = () => {
+  const estado = AdminView.estadoBd;
+  if (!estado) return null;
+  const carga = estado.ultima_carga;
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <TarjetaSeccion titulo="Data Warehouse" idTitulo="estado-dw"
+        descripcion={`Motor: ${estado.motor}. El ETL copia las ventas y los movimientos de la tienda al esquema dw.`}
+        acciones={!estado.solo_supabase && <button type="button" id="btn-actualizar-dw" className={CLASE_BOTON_AVANZAR} onClick={AdminControlador.actualizarDw}>
+          <Icono nombre="RefreshCw" />Ejecutar ETL ahora
+        </button>}>
+        <dl className="grid grid-cols-2 gap-3 text-sm">
+          <div><dt className="text-slate-600">Última carga</dt><dd className="font-semibold">{carga ? AdminView.formatoFecha(carga.terminada_en || carga.iniciada_en) : 'Sin cargas'}</dd></div>
+          <div><dt className="text-slate-600">Estado</dt><dd className="font-semibold">{carga ? carga.estado : (estado.solo_supabase ? 'Reportes calculados en SQLite' : '—')}</dd></div>
+          <div className="col-span-2"><dt className="text-slate-600">Carga programada</dt>
+            <dd className="font-semibold">{(estado.cargas_programadas || []).length ? estado.cargas_programadas.map(tarea => `${tarea.nombre} (${tarea.horario})`).join(', ') : 'Ninguna'}</dd>
+          </div>
+        </dl>
+      </TarjetaSeccion>
+      <EstadoReplicacion estado={estado} />
+      <EstadoFragmentos estado={estado} />
+      <EstadoParalelismo estado={estado} />
+    </div>
+  );
+};
+
+const ReportesDw = () => {
+  const reportes = AdminView.reportes;
+  if (!reportes) {
+    return <p role="status" className="text-sm text-slate-600 flex items-center gap-2"><Icono nombre="Loader2" clase="w-4 h-4 animate-spin" />Cargando los reportes…</p>;
+  }
+  const k = reportes.kpis || {};
+  return (
+    <section aria-labelledby="admin-reportes-title" className="space-y-6">
+      <div>
+        <h2 id="admin-reportes-title" className="text-lg font-semibold">Reportes del Data Warehouse</h2>
+        <p className="text-sm text-slate-600">
+          {k.desde ? `Ventas desde ${AdminView.nombreMes(k.desde)} hasta ${AdminView.nombreMes(k.hasta)}.` : 'Sin ventas registradas.'}{' '}
+          {AdminView.estadoBd && AdminView.estadoBd.solo_supabase
+            ? 'Con la base SQLite local, los reportes se calculan directamente desde los pedidos.'
+            : 'Los datos salen del modelo estrella (dw.fact_ventas y sus dimensiones), no de las tablas de la tienda.'}
+        </p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <TarjetaMetrica titulo="Ingresos" valor={AdminView.formatoPrecio(k.ingresos)} detalle="Sin pedidos cancelados" icono="TrendingUp" tono="verde" />
+        <TarjetaMetrica titulo="Pedidos" valor={AdminView.formatoNumero(k.ordenes)} icono="ShoppingBag" tono="navy" />
+        <TarjetaMetrica titulo="Unidades vendidas" valor={AdminView.formatoNumero(k.unidades)} icono="Boxes" tono="azul" />
+        <TarjetaMetrica titulo="Ticket promedio" valor={AdminView.formatoPrecio(k.ticket_promedio)} detalle="Ingresos ÷ pedidos" icono="Receipt" tono="ambar" />
+      </div>
+      <GraficoVentasMes />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <TablaCategoriasRollup />
+        <TablaTopProductos />
+        <TablaRegiones />
+        <TablaEntregaCube />
+      </div>
+      <h2 className="text-lg font-semibold pt-2">Estado de la base de datos</h2>
+      <EstadoBaseDeDatos />
+    </section>
+  );
+};
+
+const FilaUsuario = ({ usuario }) => {
+  const [rol, setRol] = React.useState(usuario.rol);
+  const [guardando, setGuardando] = React.useState(false);
+  const editable = !usuario.es_yo && usuario.rol !== 'ADMIN_PRINCIPAL';
+  const idSelector = `rol-${usuario.email}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const guardar = async () => {
+    setGuardando(true);
+    const ok = await AdminControlador.cambiarRol(usuario.email, rol);
+    setGuardando(false);
+    if (!ok) setRol(usuario.rol);
+  };
+  return (
+    <tr>
+      <td className="px-3 py-2.5">
+        <span className="block font-medium">{usuario.nombre}{usuario.es_yo && <span className="text-slate-600 font-normal"> (tú)</span>}</span>
+        <span className="block text-xs text-slate-600">{usuario.email}</span>
+      </td>
+      <td className="px-3 py-2.5">
+        <Insignia tono={usuario.rol === 'CLIENTE_REGISTRADO' ? 'gris' : usuario.rol === 'ADMIN' ? 'azul' : 'verde'} icono={usuario.rol === 'CLIENTE_REGISTRADO' ? 'User' : 'ShieldCheck'}>
+          {AdminView.ROL_LABELS[usuario.rol] || usuario.rol}
+        </Insignia>
+      </td>
+      <td className="px-3 py-2.5 text-right tabular-nums">{usuario.pedidos}</td>
+      <td className="px-3 py-2.5 whitespace-nowrap text-slate-600">{usuario.ultimo_acceso ? AdminView.formatoFecha(usuario.ultimo_acceso) : 'Nunca'}</td>
+      <td className="px-3 py-2.5">
+        {editable
+          ? <span className="flex flex-wrap items-center gap-2">
+              <label htmlFor={idSelector} className="sr-only">Rol de {usuario.nombre}</label>
+              <select id={idSelector} className="rounded-md border border-slate-300 px-2 py-1.5 text-sm bg-white" value={rol} onChange={evento => setRol(evento.target.value)}>
+                <option value="CLIENTE_REGISTRADO">Cliente</option>
+                <option value="ADMIN">Administrador</option>
+              </select>
+              <button type="button" className={CLASE_BOTON_SECUNDARIO} disabled={guardando || rol === usuario.rol} onClick={guardar}>
+                <Icono nombre="Save" />Guardar rol
+              </button>
+            </span>
+          : <span className="text-xs text-slate-600">{usuario.es_yo ? 'No puedes cambiar tu propio rol' : 'Protegido'}</span>}
+      </td>
+    </tr>
+  );
+};
+
+const TablaUsuarios = () => {
+  if (!AdminView.esAdminPrincipal()) {
+    return <p className="text-sm text-slate-600">Solo el administrador principal puede ver los usuarios.</p>;
+  }
+  const usuarios = AdminView.filtrarUsuarios();
+  return (
+    <section aria-labelledby="admin-usuarios-title">
+      <div className="flex flex-wrap items-end justify-between gap-4 mb-4">
+        <div>
+          <h2 id="admin-usuarios-title" className="text-lg font-semibold">Usuarios y roles</h2>
+          <p className="text-sm text-slate-600">Un administrador entra al panel de inventario. Al quitarle el rol, su sesión se cierra.</p>
+        </div>
+        <div>
+          <label htmlFor="admin-buscar-usuario" className="block text-sm font-medium text-slate-700 mb-1">Buscar por nombre o correo</label>
+          <input id="admin-buscar-usuario" type="search" className="rounded-md border border-slate-300 px-3 py-2 text-sm bg-white w-64"
+            value={AdminView.busquedaUsuarios} onChange={evento => AdminControlador.buscarUsuarios(evento.target.value)} />
+        </div>
+      </div>
+      <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+        <table id="admin-usuarios" className="w-full text-sm">
+          <caption className="sr-only">Cuentas registradas y su rol</caption>
+          <thead className="bg-slate-50 text-left font-semibold text-slate-700 border-b border-slate-200">
+            <tr>
+              <th scope="col" className="px-3 py-2.5">Usuario</th>
+              <th scope="col" className="px-3 py-2.5">Rol actual</th>
+              <th scope="col" className="px-3 py-2.5 text-right">Pedidos</th>
+              <th scope="col" className="px-3 py-2.5">Último acceso</th>
+              <th scope="col" className="px-3 py-2.5">Cambiar rol</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {usuarios.length
+              ? usuarios.map(usuario => <FilaUsuario key={`${usuario.email}-${usuario.rol}`} usuario={usuario} />)
+              : <tr><td colSpan="5" className="px-3 py-8 text-center text-slate-600">No hay usuarios que coincidan con la búsqueda.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+};
+
 const VentanaDialogo = ({ titulo, idTitulo, children }) => {
   const referencia = React.useRef(null);
   React.useEffect(() => {
@@ -978,7 +1383,7 @@ const DialogoActual = () => {
 
 const PestanasAdmin = () => (
   <div role="tablist" aria-label="Secciones del panel" className="flex gap-1 overflow-x-auto border-b border-slate-200 mb-5">
-    {AdminView.PESTANAS.map(pestana => {
+    {AdminView.pestanasVisibles().map(pestana => {
       const activa = AdminView.pestana === pestana.id;
       return (
         <button key={pestana.id} type="button" role="tab" id={`tab-${pestana.id}`} aria-selected={activa ? 'true' : 'false'} aria-controls="admin-contenido"
@@ -997,7 +1402,9 @@ const ContenidoPestana = () => {
     productos: TablaInventario,
     nuevo: FormularioNuevoProducto,
     movimientos: HistorialMovimientos,
-    reposiciones: ListaReposiciones
+    reposiciones: ListaReposiciones,
+    reportes: ReportesDw,
+    usuarios: TablaUsuarios
   };
   const Componente = contenidos[AdminView.pestana] || ResumenInventario;
   return <div id="admin-contenido" role="tabpanel" aria-labelledby={`tab-${AdminView.pestana}`}><Componente /></div>;

@@ -21,14 +21,45 @@ const precioPsaDesdeRaw = (grado, raw) => redondear(raw * MULTIPLICADORES_PSA[gr
 const certificadoNuevo = () => 'GS' + crypto.randomBytes(5).toString('hex').toUpperCase();
 
 const crearProductoModelo = (db, stock) => {
+  const enCaminoPorGrado = sku => Object.fromEntries(db.prepare(`
+      select grado, sum(cantidad) as total from reposiciones
+       where producto_sku = ? and estado = 'EN_CAMINO' group by grado`).all(sku)
+    .map(fila => [fila.grado, fila.total]));
+
   const catalogo = () => {
     stock.procesarReposiciones();
     return db.prepare('select * from v_catalogo').all().map(fila => ({
       ...fila,
       precios: json(fila.precios, {}),
       stock: json(fila.stock, {}),
-      historial: json(fila.historial, [])
+      historial: json(fila.historial, []),
+      en_camino: enCaminoPorGrado(fila.sku)
     }));
+  };
+
+  const estadoDeItem = item => {
+    const sku = texto(item && item.sku);
+    const grado = texto(item && item.grado);
+    const fila = db.prepare(`
+        select c.stock_disponible, c.precio from certificaciones_psa c
+          join productos p on p.sku = c.producto_sku and p.activo = 1 and p.origen = 'BOVEDA'
+         where c.producto_sku = ? and c.grado = ?`).get(sku, grado);
+    return {
+      sku,
+      grado,
+      disponible: !!fila,
+      stock: fila ? fila.stock_disponible : 0,
+      precio: fila ? fila.precio : null,
+      en_camino: stock.enCamino(sku, grado)
+    };
+  };
+
+  const verificarBolsa = items => {
+    const lista = items === undefined || items === null ? [] : items;
+    if (!Array.isArray(lista)) fallo('BOLSA_NO_VALIDA');
+    if (lista.length > 50) fallo('BOLSA_MUY_GRANDE');
+    stock.procesarReposiciones();
+    return lista.map(estadoDeItem);
   };
 
   const gradosDe = sku => db.prepare(`
@@ -186,7 +217,7 @@ const crearProductoModelo = (db, stock) => {
   };
 
   return {
-    catalogo, listarInventario, listarSets, crearProducto, editarProducto,
+    catalogo, verificarBolsa, listarInventario, listarSets, crearProducto, editarProducto,
     actualizarPrecio, registrarIngreso, eliminarProducto, cambiarActivo
   };
 };

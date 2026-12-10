@@ -1,6 +1,24 @@
 const CartView = {
+  avisoDeItem(item) {
+    const estado = Store.estadoItemBolsa(item);
+    const { sku, grade } = Store.parseCartItemId(item.id);
+    if (estado === 'agotado') {
+      const llegan = Store.getEnCamino(sku, grade);
+      return `<p class="cart-item-aviso text-xs font-semibold text-[#BE123C] mt-1.5 flex items-center gap-1" role="status">
+        <i data-lucide="ban" class="w-3.5 h-3.5" aria-hidden="true"></i>
+        <span>Ya no está disponible${llegan ? `: llegan ${llegan} ${llegan === 1 ? 'unidad' : 'unidades'} pronto` : ''}. Quítalo para continuar.</span>
+      </p>`;
+    }
+    if (estado === 'ajustar') {
+      const stock = Store.getStock(sku, grade);
+      return `<p class="cart-item-aviso text-xs font-semibold text-[#B45309] mt-1.5" role="status">Solo ${stock === 1 ? 'queda 1 unidad' : `quedan ${stock} unidades`}. Baja la cantidad para continuar.</p>`;
+    }
+    return '';
+  },
+
   render() {
     const items = Store.data.cart;
+    const bloqueados = items.filter(item => Store.estadoItemBolsa(item) !== 'ok');
     const { subtotal, shipping, tax, total } = Store.getCartTotals();
 
     return `
@@ -48,6 +66,7 @@ const CartView = {
                     <div>
                       <h3 class="font-semibold text-sm text-[#0F172A]">${item.name}</h3>
                       <span class="text-xs text-[#B45309] bg-[#FEF3C7] px-2 py-0.5 rounded font-bold inline-block mt-1">${item.condition}</span>
+                      ${this.avisoDeItem(item)}
                       <span class="text-xs font-bold text-[#0F172A] block sm:hidden mt-1.5">$${(item.price * item.quantity).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
                     </div>
                   </div>
@@ -127,7 +146,20 @@ const CartView = {
               </div>
             </div>
 
-            ${items.length === 0 ? `
+            ${bloqueados.length ? `
+            <button
+              type="button"
+              id="cart-checkout-btn"
+              disabled
+              aria-disabled="true"
+              aria-describedby="cart-blocked-hint"
+              class="w-full mt-6 py-3.5 bg-slate-200 text-slate-600 text-sm font-semibold rounded-md flex items-center justify-center gap-2 cursor-not-allowed touch-target"
+            >
+              <span>Ir a pagar</span>
+              <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
+            </button>
+            <p id="cart-blocked-hint" class="text-xs text-[#BE123C] text-center mt-2">Revisa los productos marcados en tu bolsa para poder pagar.</p>
+            ` : items.length === 0 ? `
             <button
               type="button"
               disabled

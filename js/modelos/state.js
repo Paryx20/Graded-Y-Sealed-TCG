@@ -317,6 +317,7 @@ const Store = {
         product.precios = { ...product.precios, ...row.precios };
         if (row.precios.sealed) product.precioUnitario = row.precios.sealed;
         product.stock = row.stock || {};
+        product.enCamino = row.en_camino || {};
         const isCard = product.tipo_discriminador === 'CARTA_INDIVIDUAL';
         if (isCard) {
           if (/^https:\/\//.test(row.imagen_url || '')) product.imagenLocal = row.imagen_url;
@@ -366,6 +367,65 @@ const Store = {
     const product = this.getProduct(productId);
     if (!product || !product.stock || product.stock[grade] === undefined) return null;
     return product.stock[grade];
+  },
+
+  getEnCamino(productId, grade) {
+    const product = this.getProduct(productId);
+    return Number((product && product.enCamino && product.enCamino[grade]) || 0);
+  },
+
+  estadoItemBolsa(item) {
+    const { sku, grade } = this.parseCartItemId(item.id);
+    const stock = this.getStock(sku, grade);
+    if (!this.getProduct(sku) || stock === 0) return 'agotado';
+    if (stock !== null && item.quantity > stock) return 'ajustar';
+    return 'ok';
+  },
+
+  itemsAgotados() {
+    return (this.data.cart || []).filter(item => this.estadoItemBolsa(item) === 'agotado');
+  },
+
+  itemsParaVerificar() {
+    return (this.data.cart || []).map(item => {
+      const { sku, grade } = this.parseCartItemId(item.id);
+      return { sku, grado: grade };
+    });
+  },
+
+  aplicarVerificacion(filas) {
+    const cambios = { agotados: [], ajustados: [], precios: [] };
+    (filas || []).forEach(fila => {
+      const product = this.getProduct(fila.sku);
+      if (product) {
+        product.stock = { ...(product.stock || {}), [fila.grado]: fila.disponible ? Number(fila.stock) : 0 };
+        product.enCamino = { ...(product.enCamino || {}), [fila.grado]: Number(fila.en_camino) || 0 };
+        if (fila.disponible && Number(fila.precio) > 0) product.precios = { ...(product.precios || {}), [fila.grado]: Number(fila.precio) };
+      }
+      const item = (this.data.cart || []).find(c => c.id === `${fila.sku}-${fila.grado}`);
+      if (!item) return;
+      const stock = fila.disponible ? Number(fila.stock) : 0;
+      if (stock === 0) {
+        cambios.agotados.push(item.name);
+        return;
+      }
+      if (item.quantity > stock) {
+        item.quantity = stock;
+        cambios.ajustados.push(item.name);
+      }
+      if (Number(fila.precio) > 0 && Math.abs(Number(fila.precio) - Number(item.price)) > 0.009) {
+        item.price = Number(fila.precio);
+        cambios.precios.push(item.name);
+      }
+    });
+    if (cambios.ajustados.length || cambios.precios.length) this.saveCart();
+    return cambios;
+  },
+
+  async verificarBolsa() {
+    if (!(this.data.cart || []).length || typeof SupabaseAPI === 'undefined' || !SupabaseAPI.isOnline()) return null;
+    const filas = await SupabaseAPI.verificarBolsa(this.itemsParaVerificar());
+    return this.aplicarVerificacion(filas);
   },
 
   parseCartItemId(itemId) {

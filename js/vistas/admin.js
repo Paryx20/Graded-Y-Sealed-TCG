@@ -10,8 +10,13 @@ const AdminView = {
     { id: 'productos', titulo: 'Productos', icono: 'Package' },
     { id: 'nuevo', titulo: 'Nuevo producto', icono: 'PackagePlus' },
     { id: 'movimientos', titulo: 'Movimientos de stock', icono: 'ArrowLeftRight' },
-    { id: 'reposiciones', titulo: 'Reposiciones', icono: 'Truck' }
+    { id: 'reposiciones', titulo: 'Reposiciones', icono: 'Truck' },
+    { id: 'reportes', titulo: 'Reportes', icono: 'TrendingUp' },
+    { id: 'usuarios', titulo: 'Usuarios', icono: 'Users', soloPrincipal: true }
   ],
+  ROL_LABELS: { ADMIN_PRINCIPAL: 'Administrador principal', ADMIN: 'Administrador', CLIENTE_REGISTRADO: 'Cliente' },
+  CATEGORIA_REPORTE: { psa: 'Slabs PSA', raw: 'Cartas raw', sealed: 'Sellados', Total: 'Total' },
+  ENTREGA_LABELS: { pickup: 'Retiro en tienda', quito: 'Envío en Quito', courier: 'Courier nacional', Todas: 'Todas' },
   LOW_STOCK: 1,
   PAGE_SIZE: 20,
 
@@ -21,6 +26,12 @@ const AdminView = {
   movimientos: [],
   reposiciones: [],
   filtroMovimientos: '',
+  reportes: null,
+  estadoBd: null,
+  cargandoReportes: false,
+  midiendo: false,
+  usuarios: [],
+  busquedaUsuarios: '',
   filters: { search: '', category: 'all', lowStock: false, estado: 'all' },
   pagina: 1,
   pestana: 'resumen',
@@ -120,6 +131,54 @@ const AdminView = {
   paginaActual(lista = this.filterProducts()) {
     const pagina = Math.min(Math.max(1, this.pagina), this.totalPaginas(lista));
     return lista.slice((pagina - 1) * this.PAGE_SIZE, pagina * this.PAGE_SIZE);
+  },
+
+  esAdminPrincipal() {
+    const usuario = typeof Store !== 'undefined' && Store.data ? Store.data.currentUser : null;
+    return !!(usuario && usuario.rol === 'ADMIN_PRINCIPAL');
+  },
+
+  pestanasVisibles() {
+    return this.PESTANAS.filter(pestana => !pestana.soloPrincipal || this.esAdminPrincipal());
+  },
+
+  nombreMes(fecha) {
+    const [anio, mes] = String(fecha || '').split('-');
+    const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    return mes ? `${meses[Number(mes) - 1]} ${anio}` : '';
+  },
+
+  barrasDeVentas(ventas = (this.reportes && this.reportes.ventas_mes) || []) {
+    const maximo = Math.max(0, ...ventas.map(venta => Number(venta.ingresos) || 0));
+    return ventas.map(venta => ({
+      ...venta,
+      etiqueta: this.nombreMes(venta.mes),
+      porcentaje: maximo ? Math.max(2, Math.round((Number(venta.ingresos) / maximo) * 100)) : 0
+    }));
+  },
+
+  aceleracion(pruebas = (this.estadoBd && this.estadoBd.paralelismo && this.estadoBd.paralelismo.pruebas) || []) {
+    const porConsulta = {};
+    pruebas.forEach(prueba => {
+      porConsulta[prueba.consulta] = porConsulta[prueba.consulta] || { consulta: prueba.consulta };
+      porConsulta[prueba.consulta][Number(prueba.workers_pedidos) === 0 ? 'serial' : 'paralelo'] = prueba;
+    });
+    return Object.values(porConsulta).map(fila => ({
+      ...fila,
+      veces: fila.serial && fila.paralelo && Number(fila.paralelo.milisegundos) > 0
+        ? Math.round((Number(fila.serial.milisegundos) / Number(fila.paralelo.milisegundos)) * 10) / 10
+        : null
+    }));
+  },
+
+  formatoNumero(valor) {
+    return Number(valor || 0).toLocaleString('en-US');
+  },
+
+  filtrarUsuarios(usuarios = this.usuarios, texto = this.busquedaUsuarios) {
+    const buscado = String(texto || '').toLowerCase().trim();
+    if (!buscado) return usuarios;
+    return usuarios.filter(usuario => `${usuario.nombre} ${usuario.email}`.toLowerCase().includes(buscado));
   },
 
   inputId(sku, grade, field) {

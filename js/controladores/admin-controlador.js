@@ -76,6 +76,66 @@ const AdminControlador = {
     AdminView.notificar();
     if (pestana === 'movimientos') AdminControlador.cargarMovimientos();
     if (pestana === 'reposiciones') AdminControlador.cargarReposiciones();
+    if (pestana === 'reportes') AdminControlador.cargarReportes();
+    if (pestana === 'usuarios') AdminControlador.cargarUsuarios();
+  },
+
+  cargarReportes: async () => {
+    AdminView.cargandoReportes = true;
+    AdminView.notificar();
+    await AdminControlador.conManejoDeErrores(async () => {
+      const [reportes, estado] = await Promise.all([
+        SupabaseAPI.adminReporteDw(AdminView.token),
+        SupabaseAPI.adminEstadoBd(AdminView.token)
+      ]);
+      AdminView.reportes = reportes;
+      AdminView.estadoBd = estado;
+    }, 'No se pudieron cargar los reportes.');
+    AdminView.cargandoReportes = false;
+    AdminView.notificar();
+  },
+
+  actualizarDw: async () => {
+    const carga = await AdminControlador.conManejoDeErrores(
+      () => SupabaseAPI.adminActualizarDw(AdminView.token), 'No se pudo actualizar el Data Warehouse.');
+    if (!carga) return;
+    await AdminControlador.cargarReportes();
+    AdminView.setStatus(`Data Warehouse actualizado: ${carga.ventas_reales} ventas reales y ${carga.movimientos} movimientos nuevos.`);
+  },
+
+  medirParalelismo: async () => {
+    AdminView.midiendo = true;
+    AdminView.notificar();
+    const pruebas = await AdminControlador.conManejoDeErrores(
+      () => SupabaseAPI.adminMedirParalelismo(AdminView.token), 'No se pudo medir el paralelismo.');
+    AdminView.midiendo = false;
+    if (!pruebas) {
+      AdminView.notificar();
+      return;
+    }
+    await AdminControlador.cargarReportes();
+    AdminView.setStatus('Medición terminada: cada consulta se ejecutó sin workers y con 2 workers en paralelo.');
+  },
+
+  cargarUsuarios: async () => {
+    await AdminControlador.conManejoDeErrores(async () => {
+      AdminView.usuarios = await SupabaseAPI.adminListarUsuarios(AdminView.token);
+      AdminView.notificar();
+    }, 'No se pudo cargar la lista de usuarios.');
+  },
+
+  buscarUsuarios: texto => {
+    AdminView.busquedaUsuarios = texto;
+    AdminView.notificar();
+  },
+
+  cambiarRol: async (email, rol) => {
+    const cambiado = await AdminControlador.conManejoDeErrores(
+      () => SupabaseAPI.adminCambiarRol(AdminView.token, email, rol), 'No se pudo cambiar el rol.');
+    if (!cambiado) return false;
+    await AdminControlador.cargarUsuarios();
+    AdminView.setStatus(`${cambiado.nombre} ahora es ${AdminView.ROL_LABELS[cambiado.rol] || cambiado.rol}.`);
+    return true;
   },
 
   cambiarFiltro: (campo, valor) => {

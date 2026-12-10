@@ -27,7 +27,15 @@ const SupabaseAPI = {
     SET_INVALIDO: 'La expansión elegida no es válida.',
     CANTIDAD_INVALIDA: 'La cantidad recibida debe ser un número entero mayor que 0.',
     STOCK_MINIMO_INVALIDO: 'El stock mínimo debe ser un número entero mayor o igual a 0.',
-    PRODUCTO_CON_VENTAS: 'Este producto ya tiene ventas registradas: ocúltalo en lugar de eliminarlo.'
+    PRODUCTO_CON_VENTAS: 'Este producto ya tiene ventas registradas: ocúltalo en lugar de eliminarlo.',
+    SOLO_ADMIN_PRINCIPAL: 'Solo el administrador principal puede ver y cambiar los roles.',
+    ROL_NO_VALIDO: 'Ese rol no se puede asignar desde el panel.',
+    NO_PUEDES_CAMBIAR_TU_ROL: 'No puedes cambiar tu propio rol.',
+    USUARIO_PROTEGIDO: 'El rol del administrador principal no se puede cambiar.',
+    USUARIO_NO_EXISTE: 'No existe ninguna cuenta con ese correo.',
+    BOLSA_NO_VALIDA: 'No pudimos revisar tu bolsa. Vuelve a cargar la página.',
+    BOLSA_MUY_GRANDE: 'Tu bolsa tiene demasiados productos distintos (máximo 50).',
+    SOLO_SUPABASE: 'Esta función usa el Data Warehouse de Supabase: no está disponible con la base SQLite local.'
   },
 
   client() {
@@ -119,6 +127,10 @@ const SupabaseAPI = {
     return this.rpc('guardar_orden', { p_token: token, p_orden: order, p_items: items, p_tarjeta: card || null });
   },
 
+  async verificarBolsa(items) {
+    return (await this.rpc('verificar_bolsa', { p_items: items })) || [];
+  },
+
   async loadCatalog() {
     const sb = this.client();
     if (!sb) throw new Error('Sin conexión con la base de datos (Supabase).');
@@ -191,6 +203,30 @@ const SupabaseAPI = {
 
   async adminSetActive(token, sku, active) {
     return this.rpc('admin_cambiar_activo', { p_token: token, p_sku: sku, p_activo: active });
+  },
+
+  async adminReporteDw(token) {
+    return this.rpc('admin_reporte_dw', { p_token: token });
+  },
+
+  async adminEstadoBd(token) {
+    return this.rpc('admin_estado_bd', { p_token: token });
+  },
+
+  async adminActualizarDw(token) {
+    return this.rpc('admin_actualizar_dw', { p_token: token });
+  },
+
+  async adminMedirParalelismo(token) {
+    return (await this.rpc('admin_medir_paralelismo', { p_token: token })) || [];
+  },
+
+  async adminListarUsuarios(token) {
+    return (await this.rpc('admin_listar_usuarios', { p_token: token })) || [];
+  },
+
+  async adminCambiarRol(token, email, rol) {
+    return this.rpc('admin_cambiar_rol', { p_token: token, p_email: email, p_rol: rol });
   }
 };
 

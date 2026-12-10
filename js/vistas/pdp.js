@@ -233,6 +233,141 @@ const PDPView = {
     `;
   },
 
+  SIGNIFICADO_GRADOS: {
+    raw: { titulo: 'Raw · Near Mint', texto: 'Carta suelta sin calificar, en muy buen estado. Es la opción más económica para jugar o empezar la colección.' },
+    psa8: { titulo: 'PSA 8 · NM-MT', texto: 'Casi perfecta: puede tener un detalle leve en una esquina o en el centrado.' },
+    psa9: { titulo: 'PSA 9 · Mint', texto: 'Excelente: solo un defecto muy pequeño que cuesta ver a simple vista.' },
+    psa10: { titulo: 'PSA 10 · Gem Mint', texto: 'Perfecta: centrado, esquinas, bordes y superficie sin fallos. Es la nota más buscada.' }
+  },
+
+  formatoDolares(valor) {
+    return `$${Number(valor || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  },
+
+  comparacionDeGrados(product) {
+    const precios = this.getConditionPrices(product);
+    const raw = Number(precios.raw) || 0;
+    return ['raw', 'psa8', 'psa9', 'psa10']
+      .filter(grado => Number(precios[grado]) > 0)
+      .map(grado => {
+        const precio = Number(precios[grado]);
+        const stock = Store.getStock(product.id, grado);
+        return {
+          grado,
+          ...this.SIGNIFICADO_GRADOS[grado],
+          precio,
+          veces: grado === 'raw' || !raw ? null : Math.round((precio / raw) * 10) / 10,
+          diferencia: grado === 'raw' || !raw ? null : Math.round((precio - raw) * 100) / 100,
+          stock,
+          enCamino: Store.getEnCamino(product.id, grado),
+          agotado: stock === 0
+        };
+      });
+  },
+
+  textoDisponibilidad(fila) {
+    if (fila.agotado) return fila.enCamino ? `Agotado · llegan ${fila.enCamino} pronto` : 'Agotado';
+    if (fila.stock === null) return 'Disponible';
+    if (typeof CatalogView !== 'undefined' && fila.stock <= CatalogView.POCAS_UNIDADES) return CatalogView.textoPocasUnidades(fila.stock);
+    return `${fila.stock} disponibles`;
+  },
+
+  renderComparadorGrados(product, condition) {
+    const filas = this.comparacionDeGrados(product);
+    if (filas.length < 2) return '';
+    return `
+      <section id="pdp-comparador-grados" aria-labelledby="pdp-comparador-titulo" class="mt-8 bg-white border border-slate-200 rounded-lg p-4 sm:p-6 shadow-sm">
+        <h2 id="pdp-comparador-titulo" tabindex="-1" class="text-xl font-bold text-[#0F172A] tracking-tight">Compara los grados</h2>
+        <p class="text-sm text-slate-600 mt-1">Es la misma carta en distinto estado. Una nota PSA alta cuesta más porque pocas copias la consiguen.</p>
+        <div class="overflow-x-auto mt-4">
+          <table class="w-full text-sm">
+            <caption class="sr-only">Precio, diferencia frente a Raw y disponibilidad de cada grado de ${product.nombre}</caption>
+            <thead class="text-left text-slate-700 border-b border-slate-200">
+              <tr>
+                <th scope="col" class="py-2 pr-3">Grado</th>
+                <th scope="col" class="py-2 px-3 text-right">Precio</th>
+                <th scope="col" class="py-2 px-3 text-right whitespace-nowrap">Frente a Raw</th>
+                <th scope="col" class="py-2 px-3">Disponibilidad</th>
+                <th scope="col" class="py-2 pl-3"><span class="sr-only">Acción</span></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${filas.map(fila => {
+                const elegido = fila.grado === condition;
+                return `
+                <tr class="${elegido ? 'bg-slate-50' : ''}" data-grado="${fila.grado}">
+                  <th scope="row" class="py-3 pr-3 text-left align-top">
+                    <span class="font-semibold text-[#0F172A]">${fila.titulo}</span>
+                    <span class="block text-xs font-normal text-slate-600 mt-0.5 max-w-sm">${fila.texto}</span>
+                  </th>
+                  <td class="py-3 px-3 text-right align-top font-semibold tabular-nums">${this.formatoDolares(fila.precio)}</td>
+                  <td class="py-3 px-3 text-right align-top tabular-nums text-slate-700 whitespace-nowrap">${fila.veces === null ? '—' : `×${fila.veces} · +${this.formatoDolares(fila.diferencia)}`}</td>
+                  <td class="py-3 px-3 align-top text-xs font-semibold ${fila.agotado ? 'text-[#BE123C]' : (fila.stock !== null && fila.stock <= 3) ? 'text-[#B45309]' : 'text-[#047857]'}">${this.textoDisponibilidad(fila)}</td>
+                  <td class="py-3 pl-3 align-top text-right">
+                    ${elegido
+                      ? '<span class="inline-flex items-center gap-1 text-xs font-semibold text-[#0F172A]"><i data-lucide="check" class="w-3.5 h-3.5" aria-hidden="true"></i>Elegido</span>'
+                      : fila.agotado
+                        ? ''
+                        : `<button type="button" onclick="ProductoControlador.selectCondition('${fila.grado}')" class="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-[#0F172A] touch-target" aria-label="Elegir ${fila.titulo}">Elegir</button>`}
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    `;
+  },
+
+  esPrimeraEdicion(product) {
+    return /1st edition/i.test(product.nombre || '');
+  },
+
+  sobreSueltoDe(product) {
+    if (typeof PRODUCTS === 'undefined' || !product.expansion) return null;
+    return PRODUCTS.find(p => p.esSobre && p.id !== product.id && p.expansion === product.expansion
+      && this.esPrimeraEdicion(p) === this.esPrimeraEdicion(product)) || null;
+  },
+
+  analisisDeSellado(product) {
+    const detalles = product.detalles_sellados || DETALLES_CAJA_WOTC;
+    const sobres = Number(detalles.cantidad_sobres_interior) || 0;
+    if (product.esSobre || sobres < 2) return null;
+    const precio = Number(product.precioUnitario || (product.precios && product.precios.sealed) || 0);
+    if (!(precio > 0)) return null;
+    const analisis = { sobres, precio, porSobre: Math.round((precio / sobres) * 100) / 100, sobre: null, conExtras: /\+/.test(detalles.packs || '') };
+    const sobre = this.sobreSueltoDe(product);
+    const precioSobre = sobre ? Number(sobre.precioUnitario || (sobre.precios && sobre.precios.sealed) || 0) : 0;
+    if (precioSobre > 0) {
+      const totalSueltos = Math.round(precioSobre * sobres * 100) / 100;
+      analisis.sobre = { id: sobre.id, nombre: sobre.nombre, precio: precioSobre };
+      analisis.totalSueltos = totalSueltos;
+      analisis.diferenciaPct = Math.round(((totalSueltos - precio) / totalSueltos) * 100);
+    }
+    return analisis;
+  },
+
+  renderPrecioPorSobre(product) {
+    const analisis = this.analisisDeSellado(product);
+    if (!analisis) return '';
+    let comparacion = '';
+    if (analisis.sobre) {
+      const enlace = `<a href="pages/producto.html?id=${encodeURIComponent(analisis.sobre.id)}" class="font-semibold text-[#1D4ED8] hover:underline underline-offset-2">${analisis.sobre.nombre}</a>`;
+      comparacion = analisis.diferenciaPct > 0
+        ? `<p class="text-xs text-[#047857] font-semibold mt-1">Ahorras ${analisis.diferenciaPct}% frente a comprar ${analisis.sobres} sobres sueltos (${this.formatoDolares(analisis.sobre.precio)} c/u, ${this.formatoDolares(analisis.totalSueltos)} en total) de ${enlace}.</p>`
+        : `<p class="text-xs text-slate-600 mt-1">La caja cuesta más que sus ${analisis.sobres} sobres sueltos (${this.formatoDolares(analisis.totalSueltos)} en ${enlace}): ${analisis.conExtras ? 'incluye cartas promo y accesorios además de los sobres' : 'se paga el valor de tenerla completa y sellada de fábrica'}.</p>`;
+    }
+    return `
+          <div id="pdp-precio-por-sobre" class="p-2.5 rounded-lg bg-white border border-slate-200 sm:col-span-2">
+            <div class="text-xs font-bold text-slate-500">Precio por sobre</div>
+            <div class="font-semibold text-[#0F172A] mt-0.5 flex items-center gap-1">
+              <i data-lucide="calculator" class="w-3.5 h-3.5 text-[#B45309]" aria-hidden="true"></i>
+              <span>${this.formatoDolares(analisis.porSobre)} por sobre · ${analisis.sobres} sobres en la caja</span>
+            </div>
+            ${comparacion}
+          </div>`;
+  },
+
   renderFactorySpecs(product) {
     const specs = product.detalles_sellados || DETALLES_CAJA_WOTC;
 
@@ -266,6 +401,8 @@ const PDPView = {
             </div>
             <div class="text-xs text-slate-500 mt-0.5">${specs.cantidad_sobres_interior} Sobres sellados</div>
           </div>
+
+          ${this.renderPrecioPorSobre(product)}
 
           <div class="p-2.5 rounded-lg bg-white border border-slate-200 sm:col-span-2">
             <div class="text-xs font-bold text-slate-500">Sello de Fábrica y Celofán</div>
@@ -466,10 +603,11 @@ const PDPView = {
                             <span>${item.title}</span>
                             ${isActive ? '<i data-lucide="check" class="w-3.5 h-3.5 text-[#047857]"></i>' : ''}
                           </div>
-                          <div class="text-sm font-bold mt-0.5 ${isActive ? 'text-[#FEF3C7]' : 'text-slate-600'}">
+                          <div class="grado-precio text-sm font-bold mt-0.5 ${isActive ? 'text-[#FEF3C7]' : 'text-slate-600'}">
                             $${Number(item.price || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                           </div>
-                          ${soldOut ? `<div class="text-xs font-semibold mt-0.5 ${isActive ? 'text-rose-300' : 'text-[#BE123C]'}">Agotado</div>` : ''}
+                          ${soldOut ? `<div class="text-xs font-semibold mt-0.5 ${isActive ? 'text-rose-300' : 'text-[#BE123C]'}">${Store.getEnCamino(product.id, item.key) ? `Agotado · llegan ${Store.getEnCamino(product.id, item.key)}` : 'Agotado'}</div>` : ''}
+                          ${!soldOut && typeof CatalogView !== 'undefined' && CatalogView.pocasUnidades(product, item.key) ? `<div class="grado-aviso text-xs font-semibold mt-0.5 ${isActive ? 'text-[#FEF3C7]' : 'text-[#B45309]'}">${CatalogView.textoPocasUnidades(CatalogView.pocasUnidades(product, item.key))}</div>` : ''}
                         </button>
                       `;
                     }).join('');
@@ -540,6 +678,7 @@ const PDPView = {
             </div>
           </div>
         </div>
+        ${isSealed ? '' : this.renderComparadorGrados(product, condition)}
         ${this.renderRelated(product, isSealed)}
       </div>
     `;
@@ -587,14 +726,16 @@ const PDPView = {
 
   renderStockBadge(product, grade) {
     const stock = Store.getStock(product.id, grade);
+    const llegan = Store.getEnCamino(product.id, grade);
     let text = 'Disponible bajo pedido';
     let tone = 'text-slate-600 bg-slate-100';
     if (stock === 0) {
-      text = 'Agotado en este grado';
+      text = llegan ? `Agotado · llegan ${llegan} ${llegan === 1 ? 'unidad' : 'unidades'} pronto` : 'Agotado en este grado';
       tone = 'text-[#BE123C] bg-rose-100';
     } else if (stock !== null) {
-      text = stock === 1 ? 'Última unidad disponible' : `${stock} unidades disponibles`;
-      tone = stock <= 2 ? 'text-[#92400E] bg-[#FEF3C7]' : 'text-[#047857] bg-[#D1FAE5]';
+      const pocas = stock <= (typeof CatalogView !== 'undefined' ? CatalogView.POCAS_UNIDADES : 3);
+      text = stock === 1 ? 'Última unidad: queda 1' : pocas ? `Quedan ${stock} unidades` : `${stock} unidades disponibles`;
+      tone = pocas ? 'text-[#92400E] bg-[#FEF3C7]' : 'text-[#047857] bg-[#D1FAE5]';
     }
     return `<span id="pdp-stock-badge" aria-live="polite" class="text-xs font-bold px-2.5 py-1 rounded-md ${tone}">${text}</span>`;
   },

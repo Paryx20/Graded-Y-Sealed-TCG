@@ -6,6 +6,9 @@ const ahora = () => new Date().toISOString();
 const texto = v => (v === null || v === undefined ? '' : String(v).trim());
 const EMAIL_VALIDO = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i;
 const SESION_ADMIN_MS = 8 * 60 * 60 * 1000;
+const ROLES_DE_ADMIN = ['ADMIN', 'ADMIN_PRINCIPAL'];
+const ROLES_ASIGNABLES = ['CLIENTE_REGISTRADO', 'ADMIN'];
+const ORDEN_DE_ROLES = ['ADMIN_PRINCIPAL', 'ADMIN', 'CLIENTE_REGISTRADO'];
 
 const cedulaValida = valor => {
   const p = texto(valor);
@@ -114,21 +117,56 @@ const crearUsuarioModelo = db => {
     return true;
   };
 
-  const exigirAdmin = token => {
+  const sesionDeAdmin = (token, roles) => {
     const u = porToken(token);
     const vigente = u && u.ultimo_acceso && Date.now() - Date.parse(u.ultimo_acceso) < SESION_ADMIN_MS;
-    if (!u || u.rol !== 'ADMIN' || !vigente) fallo('NO_AUTORIZADO');
+    return u && vigente && roles.includes(u.rol) ? u : null;
+  };
+
+  const exigirAdmin = token => {
+    const u = sesionDeAdmin(token, ROLES_DE_ADMIN);
+    if (!u) fallo('NO_AUTORIZADO');
     return u.cedula_ruc;
   };
 
-  const asignarAdmin = email => {
-    const r = db.prepare("update usuarios set rol = 'ADMIN' where lower(email) = lower(?)").run(texto(email));
+  const exigirAdminPrincipal = token => {
+    const u = sesionDeAdmin(token, ['ADMIN_PRINCIPAL']);
+    if (!u) fallo('SOLO_ADMIN_PRINCIPAL');
+    return u.cedula_ruc;
+  };
+
+  const listarUsuarios = token => {
+    const yo = exigirAdminPrincipal(token);
+    return db.prepare(`
+      select u.cedula_ruc, u.nombre, u.email, u.rol, u.creado_en, u.ultimo_acceso,
+             (select count(*) from ordenes_compra o where o.usuario_cedula = u.cedula_ruc) as pedidos
+        from usuarios u`).all()
+      .map(({ cedula_ruc, ...fila }) => ({ ...fila, es_yo: cedula_ruc === yo }))
+      .sort((a, b) => ORDEN_DE_ROLES.indexOf(a.rol) - ORDEN_DE_ROLES.indexOf(b.rol) || a.nombre.localeCompare(b.nombre));
+  };
+
+  const cambiarRol = (token, email, rol) => {
+    const yo = exigirAdminPrincipal(token);
+    if (!ROLES_ASIGNABLES.includes(rol)) fallo('ROL_NO_VALIDO');
+    const u = porEmail(email);
+    if (!u) fallo('USUARIO_NO_EXISTE');
+    if (u.cedula_ruc === yo) fallo('NO_PUEDES_CAMBIAR_TU_ROL');
+    if (u.rol === 'ADMIN_PRINCIPAL') fallo('USUARIO_PROTEGIDO');
+    const pierdeElPanel = u.rol === 'ADMIN' && rol === 'CLIENTE_REGISTRADO';
+    db.prepare('update usuarios set rol = ?, token_sesion = ?, actualizado_en = ? where cedula_ruc = ?')
+      .run(rol, pierdeElPanel ? null : u.token_sesion, ahora(), u.cedula_ruc);
+    return { nombre: u.nombre, email: u.email, rol, rol_anterior: u.rol };
+  };
+
+  const asignarAdmin = (email, rol = 'ADMIN') => {
+    const r = db.prepare('update usuarios set rol = ? where lower(email) = lower(?)').run(rol, texto(email));
     return r.changes > 0;
   };
 
   return {
     cedulaDeSesion, guardarDireccion, registrar, iniciarSesion, actualizarPerfil,
-    cambiarPassword, restablecerPassword, exigirAdmin, asignarAdmin
+    cambiarPassword, restablecerPassword, exigirAdmin, exigirAdminPrincipal,
+    listarUsuarios, cambiarRol, asignarAdmin
   };
 };
 

@@ -1,6 +1,6 @@
 alter table public.usuarios drop constraint if exists usuarios_rol_check;
 alter table public.usuarios
-  add constraint usuarios_rol_check check (rol in ('CLIENTE_REGISTRADO', 'ADMIN'));
+  add constraint usuarios_rol_check check (rol in ('CLIENTE_REGISTRADO', 'ADMIN', 'ADMIN_PRINCIPAL'));
 
 create or replace function public._exigir_admin(p_token uuid)
 returns text language plpgsql stable set search_path = '' as $$
@@ -8,9 +8,21 @@ declare v_cedula text;
 begin
   select cedula_ruc into v_cedula from public.usuarios
    where token_sesion = p_token
-     and rol = 'ADMIN'
+     and (rol = 'ADMIN' or rol = 'ADMIN_PRINCIPAL')
      and ultimo_acceso > now() - interval '8 hours';
   if v_cedula is null then raise exception 'NO_AUTORIZADO'; end if;
+  return v_cedula;
+end $$;
+
+create or replace function public._exigir_admin_principal(p_token uuid)
+returns text language plpgsql stable set search_path = '' as $$
+declare v_cedula text;
+begin
+  select cedula_ruc into v_cedula from public.usuarios
+   where token_sesion = p_token
+     and rol = 'ADMIN_PRINCIPAL'
+     and ultimo_acceso > now() - interval '8 hours';
+  if v_cedula is null then raise exception 'SOLO_ADMIN_PRINCIPAL'; end if;
   return v_cedula;
 end $$;
 
@@ -301,6 +313,148 @@ begin
              limit 60) t);
 end $$;
 
+create or replace function public.admin_listar_usuarios(p_token uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_yo text;
+begin
+  v_yo := public._exigir_admin_principal(p_token);
+  return (select coalesce(jsonb_agg(jsonb_build_object(
+                   'nombre', u.nombre,
+                   'email', u.email,
+                   'rol', u.rol,
+                   'creado_en', u.creado_en,
+                   'ultimo_acceso', u.ultimo_acceso,
+                   'pedidos', (select count(*) from public.ordenes_compra o where o.usuario_cedula = u.cedula_ruc),
+                   'es_yo', u.cedula_ruc = v_yo)
+                 order by array_position(array['ADMIN_PRINCIPAL','ADMIN','CLIENTE_REGISTRADO']::text[], u.rol::text), u.nombre), '[]'::jsonb)
+            from public.usuarios u);
+end $$;
+
+create or replace function public.admin_cambiar_rol(p_token uuid, p_email text, p_rol text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_yo text;
+  v_usuario public.usuarios%rowtype;
+begin
+  v_yo := public._exigir_admin_principal(p_token);
+  if p_rol not in ('CLIENTE_REGISTRADO', 'ADMIN') then raise exception 'ROL_NO_VALIDO'; end if;
+  select * into v_usuario from public.usuarios where lower(email) = lower(trim(p_email));
+  if not found then raise exception 'USUARIO_NO_EXISTE'; end if;
+  if v_usuario.cedula_ruc = v_yo then raise exception 'NO_PUEDES_CAMBIAR_TU_ROL'; end if;
+  if v_usuario.rol = 'ADMIN_PRINCIPAL' then raise exception 'USUARIO_PROTEGIDO'; end if;
+  update public.usuarios
+     set rol = p_rol,
+         token_sesion = case when v_usuario.rol = 'ADMIN' and p_rol = 'CLIENTE_REGISTRADO' then null else token_sesion end,
+         actualizado_en = now()
+   where cedula_ruc = v_usuario.cedula_ruc;
+  return jsonb_build_object('nombre', v_usuario.nombre, 'email', v_usuario.email, 'rol', p_rol, 'rol_anterior', v_usuario.rol);
+end $$;
+
+create or replace function public.admin_reporte_dw(p_token uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  perform public._exigir_admin(p_token);
+  return dw.reporte_dw();
+end $$;
+
+create or replace function public.admin_actualizar_dw(p_token uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  perform public._exigir_admin(p_token);
+  return dw.cargar_dw();
+end $$;
+
+create or replace function public.admin_medir_paralelismo(p_token uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  perform public._exigir_admin(p_token);
+  return dw.medir_paralelismo();
+end $$;
+
+create or replace function public._filas_remotas()
+returns bigint language plpgsql set search_path = '' as $$
+declare v_filas bigint;
+begin
+  if to_regclass('dw.fact_ventas_historico') is null then return null; end if;
+  perform set_config('statement_timeout', '8s', true);
+  execute 'select count(*) from dw.fact_ventas_historico' into v_filas;
+  return v_filas;
+exception when others then
+  return -1;
+end $$;
+
+create or replace function public._sincronizaciones_remotas()
+returns jsonb language plpgsql set search_path = '' as $$
+declare v_resultado jsonb;
+begin
+  if to_regclass('dw.sincronizaciones_replica') is null then return null; end if;
+  perform set_config('statement_timeout', '8s', true);
+  execute $q$
+    select jsonb_build_object(
+      'conectada', true,
+      'cada', '1 minuto',
+      'total', (select count(*) from dw.sincronizaciones_replica),
+      'ultimas', coalesce(jsonb_agg(jsonb_build_object(
+                   'id', s.sincronizacion_id, 'terminada_en', s.terminada_en, 'estado', s.estado,
+                   'filas', s.filas_cambiadas, 'detalle', s.detalle,
+                   'milisegundos', round(extract(epoch from (s.terminada_en - s.iniciada_en)) * 1000),
+                   'hace_segundos', round(extract(epoch from (now() - s.terminada_en))))
+                 order by s.sincronizacion_id desc), '[]'::jsonb))
+      from (select * from dw.sincronizaciones_replica order by sincronizacion_id desc limit 5) s
+  $q$ into v_resultado;
+  return v_resultado;
+exception when others then
+  return jsonb_build_object('conectada', false);
+end $$;
+
+create or replace function public.admin_estado_bd(p_token uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  perform public._exigir_admin(p_token);
+  return jsonb_build_object(
+    'motor', current_setting('server_version'),
+    'ultima_carga', (select to_jsonb(c) from dw.cargas c order by c.carga_id desc limit 1),
+    'cargas_programadas', (select coalesce(jsonb_agg(jsonb_build_object('nombre', j.jobname, 'horario', j.schedule, 'activa', j.active)), '[]'::jsonb) from cron.job j),
+    'fragmentos', (select coalesce(jsonb_agg(jsonb_build_object(
+                            'tabla', t.relid::text,
+                            'nivel', t.level,
+                            'tipo', case c.relkind when 'f' then 'REMOTO (réplica)' when 'p' then 'PARTICIONADA' else 'LOCAL' end,
+                            'rango', pg_catalog.pg_get_expr(c.relpartbound, c.oid),
+                            'filas', case c.relkind
+                                       when 'f' then public._filas_remotas()
+                                       when 'p' then null
+                                       else greatest(c.reltuples, 0)::bigint end)
+                          order by t.level, t.relid::text), '[]'::jsonb)
+                     from pg_catalog.pg_partition_tree('dw.fact_ventas') t
+                     join pg_catalog.pg_class c on c.oid = t.relid
+                    where t.level > 0),
+    'replicacion', jsonb_build_object(
+      'extraccion', public._sincronizaciones_remotas(),
+      'publicacion', (select jsonb_build_object('nombre', p.pubname,
+                                                'tablas', (select count(*) from pg_catalog.pg_publication_tables pt where pt.pubname = p.pubname))
+                        from pg_catalog.pg_publication p where p.pubname = 'pub_tienda'),
+      'suscriptores', (select coalesce(jsonb_agg(jsonb_build_object(
+                                'nombre', r.application_name, 'estado', r.state,
+                                'retraso_escritura', r.write_lag, 'retraso_aplicacion', r.replay_lag,
+                                'ultima_respuesta', r.reply_time)), '[]'::jsonb)
+                         from pg_catalog.pg_stat_replication r),
+      'slots', (select coalesce(jsonb_agg(jsonb_build_object(
+                         'nombre', s.slot_name, 'activo', s.active,
+                         'wal_retenido', pg_catalog.pg_size_pretty(pg_catalog.pg_wal_lsn_diff(pg_catalog.pg_current_wal_lsn(), s.restart_lsn)))), '[]'::jsonb)
+                  from pg_catalog.pg_replication_slots s where s.slot_type = 'logical')),
+    'paralelismo', jsonb_build_object(
+      'workers_maximos', current_setting('max_parallel_workers')::integer,
+      'pruebas', (select coalesce(jsonb_agg(jsonb_build_object(
+                           'consulta', x.consulta, 'workers_pedidos', x.workers_pedidos,
+                           'workers_usados', x.workers_usados, 'milisegundos', x.milisegundos,
+                           'nodo_raiz', x.nodo_raiz, 'ejecutada_en', x.ejecutada_en)
+                         order by x.consulta, x.workers_pedidos), '[]'::jsonb)
+                    from (select distinct on (consulta, workers_pedidos) *
+                            from dw.pruebas_paralelismo
+                           order by consulta, workers_pedidos, prueba_id desc) x))
+  );
+end $$;
+
 drop function if exists public.admin_actualizar_grado(uuid, text, text, numeric, integer);
 
 revoke all on function public._exigir_admin(uuid) from public, anon, authenticated;
@@ -320,3 +474,12 @@ grant execute on function public.admin_eliminar_producto(uuid, text) to anon, au
 grant execute on function public.admin_cambiar_activo(uuid, text, boolean) to anon, authenticated;
 grant execute on function public.admin_listar_movimientos(uuid, text) to anon, authenticated;
 grant execute on function public.admin_listar_reposiciones(uuid) to anon, authenticated;
+revoke all on function public._exigir_admin_principal(uuid) from public, anon, authenticated;
+revoke all on function public._filas_remotas() from public, anon, authenticated;
+revoke all on function public._sincronizaciones_remotas() from public, anon, authenticated;
+grant execute on function public.admin_listar_usuarios(uuid) to anon, authenticated;
+grant execute on function public.admin_cambiar_rol(uuid, text, text) to anon, authenticated;
+grant execute on function public.admin_reporte_dw(uuid) to anon, authenticated;
+grant execute on function public.admin_actualizar_dw(uuid) to anon, authenticated;
+grant execute on function public.admin_medir_paralelismo(uuid) to anon, authenticated;
+grant execute on function public.admin_estado_bd(uuid) to anon, authenticated;
