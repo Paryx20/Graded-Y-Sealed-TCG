@@ -43,6 +43,10 @@ Archivos: `base-datos/supabase/dw-esquema.sql`, `dw-etl.sql`, `dw-olap.sql`.
 4. Refresca las vistas materializadas y registra la ejecución en `dw.cargas`.
 
 `pg_cron` lo ejecuta cada hora (`cargar_dw_cada_hora`, minuto 5). Desde el panel: Reportes → "Ejecutar ETL ahora".
+El botón carga las ventas y los movimientos al instante (`dw.cargar_datos_dw()`), pero recalcular las vistas materializadas lee
+también las filas de la réplica y tarda unos 25 s. Por eso ese paso queda en `dw.solicitudes_olap` y lo atiende en menos de un minuto
+la tarea `atender_olap_cada_minuto`: Supabase corta a los 3 s las llamadas que hace el navegador. Las vistas se refrescan con
+`refresh materialized view concurrently` (cada una tiene un índice único), así el panel puede leerlas mientras se recalculan.
 
 Como la tienda tiene pocas ventas reales (16 líneas), `dw.generar_ventas()` crea historial **sintético** marcado con
 `origen = 'SINTETICO'`. Hoy el DW tiene 269 983 líneas de venta.
@@ -115,7 +119,9 @@ Se implementó **replicación por extracción**, que cumple lo mismo: principal 
    la dirección, el token de la tarjeta ni el detalle del comprador.
 
 El retraso máximo es de un minuto más unos 9 segundos, que es lo que tarda en ir y volver entre Estados Unidos y Brasil.
-El panel (Reportes → Replicación) lee ese historial desde el principal con la tabla foránea `dw.sincronizaciones_replica`.
+El principal lee ese historial con la tabla foránea `dw.sincronizaciones_replica`. Como abrir la conexión con São Paulo tarda unos 3 s,
+el panel no la consulta directamente: la tarea `estado_remoto_cada_minuto` guarda cada minuto en `dw.estado_remoto` las últimas
+sincronizaciones y las filas del fragmento remoto, y Reportes → Replicación muestra esa copia.
 
 ## 6. Paralelismo
 

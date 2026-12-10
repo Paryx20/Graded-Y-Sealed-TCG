@@ -58,12 +58,23 @@ begin
   return v_filas;
 end $$;
 
+create or replace function dw.refrescar_vista(p_vista regclass)
+returns void language plpgsql set search_path = '' as $$
+begin
+  if exists (select 1 from pg_catalog.pg_matviews m
+              where format('%I.%I', m.schemaname, m.matviewname)::regclass = p_vista and m.ispopulated) then
+    execute format('refresh materialized view concurrently %s', p_vista);
+  else
+    execute format('refresh materialized view %s', p_vista);
+  end if;
+end $$;
+
 create or replace function dw.refrescar_olap()
 returns text language plpgsql set search_path = '' as $$
 begin
-  refresh materialized view dw.mv_ventas_mes_categoria;
-  refresh materialized view dw.mv_top_productos;
-  refresh materialized view dw.mv_ventas_region;
+  perform dw.refrescar_vista('dw.mv_ventas_mes_categoria');
+  perform dw.refrescar_vista('dw.mv_top_productos');
+  perform dw.refrescar_vista('dw.mv_ventas_region');
   return 'OK';
 exception when others then
   return 'Vistas OLAP sin refrescar: ' || sqlerrm;
@@ -89,6 +100,59 @@ begin
    where carga_id = v_carga;
   return jsonb_build_object('carga', v_carga, 'productos', v_productos, 'ventas_reales', v_ventas,
                             'movimientos', v_movimientos, 'olap', v_olap);
+end $$;
+
+create or replace function dw.cargar_datos_dw()
+returns jsonb language plpgsql set search_path = '' as $$
+declare
+  v_carga bigint;
+  v_productos integer;
+  v_ventas integer;
+  v_movimientos integer;
+begin
+  insert into dw.cargas default values returning carga_id into v_carga;
+  v_productos := dw.cargar_dimensiones();
+  v_ventas := dw.cargar_ventas_reales();
+  v_movimientos := dw.cargar_movimientos();
+  update dw.cargas
+     set terminada_en = clock_timestamp(), ventas_reales = v_ventas, movimientos = v_movimientos,
+         estado = 'OLAP_EN_COLA', detalle = 'Datos cargados; las vistas OLAP se recalculan en segundo plano.'
+   where carga_id = v_carga;
+  insert into dw.solicitudes_olap (carga_id) values (v_carga);
+  return jsonb_build_object('carga', v_carga, 'productos', v_productos, 'ventas_reales', v_ventas,
+                            'movimientos', v_movimientos, 'olap', 'EN_COLA');
+end $$;
+
+create or replace function dw.atender_solicitudes_olap()
+returns integer language plpgsql set search_path = '' as $$
+declare
+  v_cargas bigint[];
+  v_olap text;
+begin
+  select array_agg(carga_id) into v_cargas from dw.solicitudes_olap where atendida_en is null;
+  if v_cargas is null then return 0; end if;
+  v_olap := dw.refrescar_olap();
+  update dw.solicitudes_olap set atendida_en = clock_timestamp() where carga_id = any (v_cargas);
+  update dw.cargas
+     set terminada_en = clock_timestamp(),
+         estado = case when v_olap = 'OK' then 'OK' else 'PARCIAL' end, detalle = v_olap
+   where carga_id = any (v_cargas);
+  return array_length(v_cargas, 1);
+end $$;
+
+create or replace function dw.refrescar_estado_remoto()
+returns jsonb language plpgsql set search_path = '' as $$
+declare
+  v_filas bigint := public._filas_remotas();
+  v_sincronizaciones jsonb := public._sincronizaciones_remotas();
+begin
+  insert into dw.estado_remoto (id, filas_historico, sincronizaciones, actualizado_en)
+  values (true, v_filas, v_sincronizaciones, now())
+  on conflict (id) do update
+     set filas_historico = excluded.filas_historico,
+         sincronizaciones = excluded.sincronizaciones,
+         actualizado_en = excluded.actualizado_en;
+  return jsonb_build_object('filas_historico', v_filas, 'conectada', v_sincronizaciones -> 'conectada');
 end $$;
 
 create or replace function dw.generar_ventas(p_tabla regclass, p_desde date, p_hasta date, p_ordenes integer, p_prefijo text)
@@ -146,3 +210,6 @@ revoke all on all functions in schema dw from public, anon, authenticated;
 create extension if not exists pg_cron;
 select cron.unschedule(jobid) from cron.job where jobname = 'cargar_dw_cada_hora';
 select cron.schedule('cargar_dw_cada_hora', '5 * * * *', 'select dw.cargar_dw()');
+select cron.unschedule(jobid) from cron.job where jobname in ('atender_olap_cada_minuto', 'estado_remoto_cada_minuto');
+select cron.schedule('atender_olap_cada_minuto', '* * * * *', 'select dw.atender_solicitudes_olap()');
+select cron.schedule('estado_remoto_cada_minuto', '* * * * *', 'select dw.refrescar_estado_remoto()');

@@ -1005,7 +1005,7 @@ const EstadoBaseDeDatos = () => {
         </button>}>
         <dl className="grid grid-cols-2 gap-3 text-sm">
           <div><dt className="text-slate-600">Última carga</dt><dd className="font-semibold">{carga ? AdminView.formatoFecha(carga.terminada_en || carga.iniciada_en) : 'Sin cargas'}</dd></div>
-          <div><dt className="text-slate-600">Estado</dt><dd className="font-semibold">{carga ? carga.estado : (estado.solo_supabase ? 'Reportes calculados en SQLite' : '—')}</dd></div>
+          <div><dt className="text-slate-600">Estado</dt><dd className="font-semibold">{carga ? (carga.estado === 'OLAP_EN_COLA' ? 'Recalculando los reportes…' : carga.estado) : (estado.solo_supabase ? 'Reportes calculados en SQLite' : '—')}</dd></div>
           <div className="col-span-2"><dt className="text-slate-600">Carga programada</dt>
             <dd className="font-semibold">{(estado.cargas_programadas || []).length ? estado.cargas_programadas.map(tarea => `${tarea.nombre} (${tarea.horario})`).join(', ') : 'Ninguna'}</dd>
           </div>
@@ -1020,8 +1020,18 @@ const EstadoBaseDeDatos = () => {
 
 const ReportesDw = () => {
   const reportes = AdminView.reportes;
-  if (!reportes) {
+  if (!reportes && AdminView.cargandoReportes) {
     return <p role="status" className="text-sm text-slate-600 flex items-center gap-2"><Icono nombre="Loader2" clase="w-4 h-4 animate-spin" />Cargando los reportes…</p>;
+  }
+  if (!reportes) {
+    return (
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="text-sm text-slate-600">Los reportes no están disponibles en este momento.</p>
+        <button type="button" id="btn-reintentar-reportes" className={CLASE_BOTON_SECUNDARIO} onClick={AdminControlador.cargarReportes}>
+          <Icono nombre="RefreshCw" />Reintentar
+        </button>
+      </div>
+    );
   }
   const k = reportes.kpis || {};
   return (

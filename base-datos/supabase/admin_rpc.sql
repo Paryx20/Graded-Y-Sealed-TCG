@@ -361,7 +361,7 @@ create or replace function public.admin_actualizar_dw(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
   perform public._exigir_admin(p_token);
-  return dw.cargar_dw();
+  return dw.cargar_datos_dw();
 end $$;
 
 create or replace function public.admin_medir_paralelismo(p_token uuid)
@@ -407,6 +407,24 @@ exception when others then
   return jsonb_build_object('conectada', false);
 end $$;
 
+create or replace function public._sincronizaciones_guardadas()
+returns jsonb language plpgsql stable set search_path = '' as $$
+declare v_resultado jsonb;
+begin
+  if to_regclass('dw.estado_remoto') is null then return null; end if;
+  execute $q$
+    select e.sincronizaciones
+           || jsonb_build_object(
+                'leido_hace_segundos', round(extract(epoch from (now() - e.actualizado_en))),
+                'ultimas', coalesce((select jsonb_agg(u.fila || jsonb_build_object(
+                                            'hace_segundos', round(extract(epoch from (now() - (u.fila ->> 'terminada_en')::timestamptz))))
+                                            order by u.orden)
+                                       from jsonb_array_elements(e.sincronizaciones -> 'ultimas') with ordinality u(fila, orden)), '[]'::jsonb))
+      from dw.estado_remoto e
+  $q$ into v_resultado;
+  return v_resultado;
+end $$;
+
 create or replace function public.admin_estado_bd(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
@@ -421,7 +439,7 @@ begin
                             'tipo', case c.relkind when 'f' then 'REMOTO (réplica)' when 'p' then 'PARTICIONADA' else 'LOCAL' end,
                             'rango', pg_catalog.pg_get_expr(c.relpartbound, c.oid),
                             'filas', case c.relkind
-                                       when 'f' then public._filas_remotas()
+                                       when 'f' then (select e.filas_historico from dw.estado_remoto e)
                                        when 'p' then null
                                        else greatest(c.reltuples, 0)::bigint end)
                           order by t.level, t.relid::text), '[]'::jsonb)
@@ -429,7 +447,7 @@ begin
                      join pg_catalog.pg_class c on c.oid = t.relid
                     where t.level > 0),
     'replicacion', jsonb_build_object(
-      'extraccion', public._sincronizaciones_remotas(),
+      'extraccion', public._sincronizaciones_guardadas(),
       'publicacion', (select jsonb_build_object('nombre', p.pubname,
                                                 'tablas', (select count(*) from pg_catalog.pg_publication_tables pt where pt.pubname = p.pubname))
                         from pg_catalog.pg_publication p where p.pubname = 'pub_tienda'),
@@ -477,6 +495,7 @@ grant execute on function public.admin_listar_reposiciones(uuid) to anon, authen
 revoke all on function public._exigir_admin_principal(uuid) from public, anon, authenticated;
 revoke all on function public._filas_remotas() from public, anon, authenticated;
 revoke all on function public._sincronizaciones_remotas() from public, anon, authenticated;
+revoke all on function public._sincronizaciones_guardadas() from public, anon, authenticated;
 grant execute on function public.admin_listar_usuarios(uuid) to anon, authenticated;
 grant execute on function public.admin_cambiar_rol(uuid, text, text) to anon, authenticated;
 grant execute on function public.admin_reporte_dw(uuid) to anon, authenticated;

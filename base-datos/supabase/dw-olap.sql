@@ -10,7 +10,7 @@ select date_trunc('month', f.fecha)::date as mes,
  where not f.cancelada
  group by 1, 2
 with no data;
-create unique index if not exists mv_ventas_mes_categoria_idx on dw.mv_ventas_mes_categoria (mes, categoria);
+create unique index if not exists mv_ventas_mes_categoria_idx on dw.mv_ventas_mes_categoria (mes, categoria) nulls not distinct;
 
 drop materialized view if exists dw.mv_top_productos;
 create materialized view dw.mv_top_productos as
@@ -25,6 +25,7 @@ select ranking.*
          group by f.producto_sku, p.nombre, p.categoria, p.expansion) ranking
  where ranking.puesto <= 50
 with no data;
+create unique index if not exists mv_top_productos_idx on dw.mv_top_productos (producto_sku, nombre, categoria, expansion) nulls not distinct;
 
 drop materialized view if exists dw.mv_ventas_region;
 create materialized view dw.mv_ventas_region as
@@ -40,6 +41,7 @@ select extract(year from f.fecha)::smallint as anio,
  where not f.cancelada
  group by 1, 2, 3, 4
 with no data;
+create unique index if not exists mv_ventas_region_idx on dw.mv_ventas_region (anio, region, provincia, metodo_entrega) nulls not distinct;
 
 create or replace function dw.reporte_dw()
 returns jsonb language sql stable set search_path = '' as $$

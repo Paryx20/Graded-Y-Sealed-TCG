@@ -83,16 +83,21 @@ const AdminControlador = {
   cargarReportes: async () => {
     AdminView.cargandoReportes = true;
     AdminView.notificar();
-    await AdminControlador.conManejoDeErrores(async () => {
-      const [reportes, estado] = await Promise.all([
-        SupabaseAPI.adminReporteDw(AdminView.token),
-        SupabaseAPI.adminEstadoBd(AdminView.token)
-      ]);
-      AdminView.reportes = reportes;
-      AdminView.estadoBd = estado;
-    }, 'No se pudieron cargar los reportes.');
+    const [reportes, estado] = await Promise.all([
+      AdminControlador.conManejoDeErrores(() => SupabaseAPI.adminReporteDw(AdminView.token), 'No se pudieron cargar los reportes.'),
+      AdminControlador.conManejoDeErrores(() => SupabaseAPI.adminEstadoBd(AdminView.token), 'No se pudo leer el estado de la base de datos.')
+    ]);
+    if (reportes) AdminView.reportes = reportes;
+    if (estado) AdminView.estadoBd = estado;
     AdminView.cargandoReportes = false;
     AdminView.notificar();
+  },
+
+  mensajeDeCarga: carga => {
+    const datos = `${carga.ventas_reales} ventas reales y ${carga.movimientos} movimientos nuevos`;
+    return carga.olap === 'EN_COLA'
+      ? `Datos cargados: ${datos}. Los reportes se recalculan en segundo plano en menos de un minuto.`
+      : `Data Warehouse actualizado: ${datos}.`;
   },
 
   actualizarDw: async () => {
@@ -100,7 +105,7 @@ const AdminControlador = {
       () => SupabaseAPI.adminActualizarDw(AdminView.token), 'No se pudo actualizar el Data Warehouse.');
     if (!carga) return;
     await AdminControlador.cargarReportes();
-    AdminView.setStatus(`Data Warehouse actualizado: ${carga.ventas_reales} ventas reales y ${carga.movimientos} movimientos nuevos.`);
+    AdminView.setStatus(AdminControlador.mensajeDeCarga(carga));
   },
 
   medirParalelismo: async () => {

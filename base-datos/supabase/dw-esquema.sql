@@ -97,6 +97,20 @@ create table if not exists dw.cargas (
   detalle text
 );
 
+create table if not exists dw.solicitudes_olap (
+  solicitud_id bigserial primary key,
+  carga_id bigint not null references dw.cargas (carga_id) on delete cascade,
+  solicitada_en timestamptz not null default now(),
+  atendida_en timestamptz
+);
+
+create table if not exists dw.estado_remoto (
+  id boolean primary key default true check (id),
+  filas_historico bigint,
+  sincronizaciones jsonb,
+  actualizado_en timestamptz not null default now()
+);
+
 create table if not exists dw.pruebas_paralelismo (
   prueba_id bigserial primary key,
   ejecutada_en timestamptz not null default now(),
@@ -157,4 +171,6 @@ alter table dw.dim_pago enable row level security;
 alter table dw.fact_ventas enable row level security;
 alter table dw.fact_movimientos_stock enable row level security;
 alter table dw.cargas enable row level security;
+alter table dw.solicitudes_olap enable row level security;
+alter table dw.estado_remoto enable row level security;
 alter table dw.pruebas_paralelismo enable row level security;

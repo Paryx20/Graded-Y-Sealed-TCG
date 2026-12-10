@@ -40,6 +40,8 @@ RPC necesitan su propia migración y la confirmación del usuario).
 `base-datos/supabase/migracion-v29.sql` (Data Warehouse, paralelismo, roles, Reportes, publicación y `logica-tcg.sql`) se
 genera concatenando `dw-esquema.sql`, `dw-etl.sql`, `dw-olap.sql`, `paralelismo.sql`, `admin_rpc.sql`, `logica-tcg.sql` y la
 publicación de `replicacion-principal.sql`; se aplicó el 2026-12-09. Ver "Versión 29" más abajo y `docs/guia-base-datos.md`.
+`base-datos/supabase/migracion-v30.sql` (aplicada el 2026-12-09) quita del panel las consultas a la réplica: `anon` corta a los 3 s
+y abrir la conexión a São Paulo ya tarda ~3 s. Ver "Reportes sin esperar a la réplica" en la sección de la versión 29.
 
 ## Estado de los tests
 
@@ -234,6 +236,12 @@ usuario en el SQL Editor (user mappings); nunca van en el repositorio.
 - Panel: pestaña "Reportes" (`admin_reporte_dw`, `admin_estado_bd`, `admin_actualizar_dw`, `admin_medir_paralelismo`) y pestaña
   "Usuarios" solo para `ADMIN_PRINCIPAL` (`admin_listar_usuarios`, `admin_cambiar_rol`). SQLite calcula los reportes en
   `servidor/modelos/reporte-modelo.js` y responde `SOLO_SUPABASE` para réplica y paralelismo; `npm run crear-admin -- correo --principal`.
+- Reportes sin esperar a la réplica (v30): ninguna RPC del panel consulta tablas foráneas. pg_cron `estado_remoto_cada_minuto`
+  (`dw.refrescar_estado_remoto`) guarda en `dw.estado_remoto` las filas del fragmento remoto y las últimas sincronizaciones, y
+  `admin_estado_bd` las lee de ahí. "Ejecutar ETL ahora" (`dw.cargar_datos_dw`) carga los datos al instante y deja el refresco de las
+  vistas OLAP (~25 s, leen las filas remotas) en `dw.solicitudes_olap`, que atiende `atender_olap_cada_minuto`. Las vistas se
+  refrescan con `refresh materialized view concurrently` (`dw.refrescar_vista`, cada una tiene índice único) para que Reportes
+  pueda leerlas mientras se recalculan.
 
 **Lógica TCG (v29).** `logica-tcg.sql`: `v_catalogo.en_camino` (unidades de reposición por grado, `_en_camino_por_grado`) y la RPC
 `verificar_bolsa(p_items)` (stock, precio y reposición vigentes por ítem; en SQLite `productos.verificarBolsa`). `Store.verificarBolsa()`

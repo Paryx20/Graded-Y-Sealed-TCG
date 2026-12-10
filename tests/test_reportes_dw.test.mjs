@@ -205,3 +205,39 @@ test('El SQL del Data Warehouse define el modelo estrella, las particiones y la 
     assert.ok(cuerpo.slice(0, 300).includes('_exigir_admin(p_token)'), `${fn} exige el rol`);
   });
 });
+
+test('Si una consulta falla, el panel no se queda cargando y ofrece reintentar', async () => {
+  const { AdminView, AdminControlador, PanelInventario, dibujar } = cargarPanel(async fn => {
+    if (fn === 'admin_estado_bd') throw new Error('canceling statement due to statement timeout');
+    return REPORTE;
+  });
+  AdminView.token = 'tok-admin';
+  AdminView.panelVisible = true;
+  AdminView.pestana = 'reportes';
+  await AdminControlador.cargarReportes();
+  assert.equal(AdminView.cargandoReportes, false);
+  assert.equal(AdminView.reportes.kpis.ordenes, 4, 'los reportes llegan aunque el estado falle');
+  AdminView.reportes = null;
+  const pantalla = dibujar(PanelInventario);
+  assert.ok(!pantalla.includes('Cargando los reportes'));
+  assert.ok(pantalla.includes('id="btn-reintentar-reportes"'));
+});
+
+test('El ETL del panel carga los datos al instante y deja las vistas OLAP en cola', () => {
+  const { AdminControlador } = cargarPanel(async () => null);
+  const enCola = AdminControlador.mensajeDeCarga({ ventas_reales: 16, movimientos: 2, olap: 'EN_COLA' });
+  assert.ok(enCola.includes('16 ventas reales') && enCola.includes('menos de un minuto'));
+  assert.ok(AdminControlador.mensajeDeCarga({ ventas_reales: 1, movimientos: 0, olap: 'OK' }).startsWith('Data Warehouse actualizado'));
+  const rpc = read('base-datos/supabase/admin_rpc.sql');
+  const estado = rpc.slice(rpc.indexOf('function public.admin_estado_bd'), rpc.indexOf('drop function if exists public.admin_actualizar_grado'));
+  assert.ok(!estado.includes('_filas_remotas()') && !estado.includes('_sincronizaciones_remotas()'), 'el panel no espera a la réplica');
+  assert.ok(rpc.includes('return dw.cargar_datos_dw();'));
+  const etl = read('base-datos/supabase/dw-etl.sql');
+  assert.match(etl, /cron\.schedule\('atender_olap_cada_minuto'/);
+  assert.match(etl, /cron\.schedule\('estado_remoto_cada_minuto'/);
+  assert.match(etl, /refresh materialized view concurrently/, 'las vistas se pueden leer mientras se recalculan');
+  const olap = read('base-datos/supabase/dw-olap.sql');
+  ['mv_ventas_mes_categoria', 'mv_top_productos', 'mv_ventas_region'].forEach(vista => {
+    assert.match(olap, new RegExp(`create unique index if not exists ${vista}_idx on dw\\.${vista}`), `${vista} tiene índice único`);
+  });
+});
