@@ -158,7 +158,7 @@ begin
      set seq = v_punto, revisado_en = now(), aplicado_en = case when v_total > 0 then now() else aplicado_en end;
   update origen.confirmaciones set seq = v_punto, confirmado_en = now() where nodo = 'replica_sao_paulo';
 
-  if v_total > 0 then
+  if v_total > 0 or (select s.estado from replica.sincronizaciones s order by s.iniciada_en desc limit 1) = 'ERROR' then
     insert into replica.sincronizaciones (iniciada_en, terminada_en, filas_cambiadas, estado, modo, detalle, seq_hasta, retraso_segundos,
                                           ultima_venta_origen)
     values (v_inicio, clock_timestamp(), v_total, 'OK', 'INCREMENTAL', v_detalle || jsonb_build_object('desde_seq', v_desde), v_punto,
