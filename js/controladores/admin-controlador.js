@@ -21,7 +21,7 @@ const AdminControlador = {
   cargarDatosSecundarios: async () => {
     const [sets, reposiciones] = await Promise.all([
       SupabaseAPI.adminListSets(AdminView.token).catch(() => []),
-      SupabaseAPI.adminListRestocks(AdminView.token).catch(() => [])
+      AdminView.puede('STOCK_INGRESAR') ? SupabaseAPI.adminListRestocks(AdminView.token).catch(() => []) : []
     ]);
     AdminView.sets = sets;
     AdminView.reposiciones = reposiciones;
@@ -50,6 +50,7 @@ const AdminControlador = {
       const usuario = await SupabaseAPI.login(email, password);
       if (typeof app !== 'undefined' && typeof app.startSession === 'function') await app.startSession(usuario);
       AdminView.saveToken(usuario && usuario.token);
+      AdminView.pestana = AdminView.pestanaInicial();
       await AdminControlador.loadProducts();
       AdminControlador.cargarDatosSecundarios();
       return true;
@@ -78,6 +79,58 @@ const AdminControlador = {
     if (pestana === 'reposiciones') AdminControlador.cargarReposiciones();
     if (pestana === 'reportes') AdminControlador.cargarReportes();
     if (pestana === 'usuarios') AdminControlador.cargarUsuarios();
+    if (pestana === 'pedidos') AdminControlador.cargarPedidos();
+    if (pestana === 'auditoria') AdminControlador.cargarAuditoria();
+  },
+
+  cargarPedidos: async () => {
+    await AdminControlador.conManejoDeErrores(async () => {
+      AdminView.pedidos = await SupabaseAPI.adminListarPedidos(AdminView.token);
+      AdminView.notificar();
+    }, 'No se pudieron cargar los pedidos.');
+  },
+
+  filtrarPedidos: filtro => {
+    AdminView.filtroPedidos = filtro;
+    AdminView.notificar();
+  },
+
+  verEntrega: async numero => {
+    const datos = await AdminControlador.conManejoDeErrores(
+      () => SupabaseAPI.adminVerEntrega(AdminView.token, numero), 'No se pudieron abrir los datos de entrega.');
+    if (!datos) return;
+    AdminView.entrega = datos;
+    AdminView.dialogo = { tipo: 'entrega', numero };
+    AdminView.notificar();
+  },
+
+  avanzarPedido: async numero => {
+    const avance = await AdminControlador.conManejoDeErrores(
+      () => SupabaseAPI.adminAvanzarPedido(AdminView.token, numero), 'No se pudo avanzar el pedido.');
+    if (!avance) return;
+    await AdminControlador.cargarPedidos();
+    AdminView.setStatus(`${avance.numero}: ${avance.estado}.`);
+  },
+
+  cancelarPedido: async numero => {
+    const cancelado = await AdminControlador.conManejoDeErrores(
+      () => SupabaseAPI.adminCancelarPedido(AdminView.token, numero), 'No se pudo cancelar el pedido.');
+    AdminView.dialogo = null;
+    if (!cancelado) {
+      AdminView.notificar();
+      return false;
+    }
+    await AdminControlador.cargarPedidos();
+    await AdminControlador.conManejoDeErrores(() => AdminControlador.loadProducts(), 'No se pudo actualizar el inventario.');
+    AdminView.setStatus(`${cancelado.numero}: cancelado y stock devuelto.`);
+    return true;
+  },
+
+  cargarAuditoria: async () => {
+    await AdminControlador.conManejoDeErrores(async () => {
+      AdminView.auditoria = await SupabaseAPI.adminListarAuditoria(AdminView.token);
+      AdminView.notificar();
+    }, 'No se pudo cargar el registro de auditoría.');
   },
 
   cargarReportes: async () => {
@@ -181,13 +234,14 @@ const AdminControlador = {
     AdminView.setStatus('Llegó una reposición: el stock se actualizó solo.');
   },
 
-  abrirDialogo: (tipo, sku) => {
-    AdminView.dialogo = { tipo, sku };
+  abrirDialogo: (tipo, sku, numero) => {
+    AdminView.dialogo = { tipo, sku, numero };
     AdminView.notificar();
   },
 
   cerrarDialogo: () => {
     AdminView.dialogo = null;
+    AdminView.entrega = null;
     AdminView.notificar();
   },
 
@@ -335,6 +389,7 @@ const AdminControlador = {
     const token = AdminControlador.tokenDeLaTienda();
     if (!token) return;
     AdminView.saveToken(token);
+    AdminView.pestana = AdminView.pestanaInicial();
     AdminControlador.cargarTodo();
   }
 };

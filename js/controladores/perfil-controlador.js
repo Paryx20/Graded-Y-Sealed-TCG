@@ -83,6 +83,62 @@ const PerfilControlador = {
     } finally {
       if (btn) btn.disabled = false;
     }
+  },
+
+  descargarJson: (nombre, datos) => {
+    if (typeof Blob === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) return false;
+    const enlace = document.createElement('a');
+    enlace.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' }));
+    enlace.download = nombre;
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+    setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
+    return true;
+  },
+
+  exportarDatos: async () => {
+    const user = Store.data.currentUser;
+    if (!user) return null;
+    try {
+      const datos = await SupabaseAPI.exportarMisDatos(user.token);
+      PerfilControlador.descargarJson(`mis-datos-graded-sealed-${new Date().toISOString().slice(0, 10)}.json`, datos);
+      app.showToast('Descargamos una copia de tus datos.', 'success');
+      return datos;
+    } catch (err) {
+      app.showToast(err.message, 'error');
+      return null;
+    }
+  },
+
+  eliminarCuenta: async () => {
+    const user = Store.data.currentUser;
+    if (!user) return false;
+    const password = document.getElementById('eliminar-password');
+    const confirmo = document.getElementById('eliminar-confirmo');
+    const status = document.getElementById('eliminar-cuenta-status');
+    const mostrar = texto => { if (status) status.textContent = texto; };
+    if (!password || !password.value) {
+      if (password) Validators.showError(password, 'Escribe tu contraseña para confirmar.');
+      return false;
+    }
+    if (!confirmo || !confirmo.checked) {
+      mostrar('Marca la casilla para confirmar que quieres borrar tus datos.');
+      if (confirmo) confirmo.focus();
+      return false;
+    }
+    try {
+      await SupabaseAPI.eliminarMiCuenta(user.token, password.value);
+      app.logoutUser();
+      app.showToast('Tu cuenta y tus datos personales fueron eliminados.', 'success');
+      app.go('home');
+      return true;
+    } catch (err) {
+      if (err.code === 'PASSWORD_ACTUAL_INCORRECTA') Validators.showError(password, err.message);
+      mostrar(err.message);
+      app.showToast(err.message, 'error');
+      return false;
+    }
   }
 };
 

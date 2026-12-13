@@ -141,7 +141,7 @@ const FilaProducto = ({ producto }) => {
   const grados = producto.grados || [];
   const textoVisible = producto.activo ? "Visible" : "Oculto";
   const claseVisible = producto.activo ? "border-[#047857] text-[#047857]" : "border-slate-400 text-slate-600";
-  return React.createElement("tr", { "data-sku": producto.sku, className: producto.activo ? "" : "bg-slate-50 text-slate-600" }, React.createElement("td", { className: "px-3 py-3 align-top" }, React.createElement("div", { className: "flex items-start gap-3 min-w-[15rem]" }, React.createElement(MiniaturaProducto, { imagen: producto.imagen }), React.createElement("div", null, React.createElement("p", { className: "font-medium text-[#0F172A]" }, producto.nombre), React.createElement("p", { className: "text-xs text-slate-600" }, AdminView.CATEGORY_LABELS[producto.categoria] || producto.categoria, producto.set ? ` · ${producto.set}` : ""), React.createElement("p", { className: "text-xs text-slate-500 font-mono" }, producto.sku)))), React.createElement("td", { className: "px-3 py-3 align-top" }, grados.length ? React.createElement("ul", { className: "space-y-1 min-w-[17rem]" }, grados.map((grado) => React.createElement(CeldaGrado, { key: grado.grado, grado }))) : React.createElement("span", { className: "text-xs text-slate-600" }, "Sin grados")), React.createElement("td", { className: "px-3 py-3 align-top" }, React.createElement("div", { className: "flex flex-col items-start gap-1.5" }, React.createElement(
+  return React.createElement("tr", { "data-sku": producto.sku, className: producto.activo ? "" : "bg-slate-50 text-slate-600" }, React.createElement("td", { className: "px-3 py-3 align-top" }, React.createElement("div", { className: "flex items-start gap-3 min-w-[15rem]" }, React.createElement(MiniaturaProducto, { imagen: producto.imagen }), React.createElement("div", null, React.createElement("p", { className: "font-medium text-[#0F172A]" }, producto.nombre), React.createElement("p", { className: "text-xs text-slate-600" }, AdminView.CATEGORY_LABELS[producto.categoria] || producto.categoria, producto.set ? ` · ${producto.set}` : ""), React.createElement("p", { className: "text-xs text-slate-500 font-mono" }, producto.sku)))), React.createElement("td", { className: "px-3 py-3 align-top" }, grados.length ? React.createElement("ul", { className: "space-y-1 min-w-[17rem]" }, grados.map((grado) => React.createElement(CeldaGrado, { key: grado.grado, grado }))) : React.createElement("span", { className: "text-xs text-slate-600" }, "Sin grados")), React.createElement("td", { className: "px-3 py-3 align-top" }, React.createElement("div", { className: "flex flex-col items-start gap-1.5" }, AdminView.puede("INVENTARIO_EDITAR") ? React.createElement(
     "button",
     {
       type: "button",
@@ -153,7 +153,7 @@ const FilaProducto = ({ producto }) => {
     },
     React.createElement(Icono, { nombre: producto.activo ? "Eye" : "EyeOff", clase: "w-3.5 h-3.5" }),
     textoVisible
-  ), AdminView.estaAgotado(producto) && React.createElement(Insignia, { tono: "rojo", icono: "XCircle" }, "Agotado"), !AdminView.estaAgotado(producto) && AdminView.isLowStock(producto) && React.createElement(Insignia, { tono: "ambar", icono: "AlertTriangle" }, "Stock bajo"))), React.createElement("td", { className: "px-3 py-3 align-top" }, React.createElement("div", { className: "flex flex-col items-stretch gap-2 min-w-[10rem]" }, React.createElement(
+  ) : React.createElement(Insignia, { tono: producto.activo ? "verde" : "gris", icono: producto.activo ? "Eye" : "EyeOff" }, textoVisible), AdminView.estaAgotado(producto) && React.createElement(Insignia, { tono: "rojo", icono: "XCircle" }, "Agotado"), !AdminView.estaAgotado(producto) && AdminView.isLowStock(producto) && React.createElement(Insignia, { tono: "ambar", icono: "AlertTriangle" }, "Stock bajo"))), React.createElement("td", { className: "px-3 py-3 align-top" }, React.createElement("div", { className: "flex flex-col items-stretch gap-2 min-w-[10rem]" }, AdminView.puede("INVENTARIO_EDITAR") && React.createElement(
     "button",
     {
       type: "button",
@@ -164,7 +164,7 @@ const FilaProducto = ({ producto }) => {
     },
     React.createElement(Icono, { nombre: "Pencil", clase: "w-3.5 h-3.5" }),
     "Editar"
-  ), React.createElement(
+  ), AdminView.puede("STOCK_INGRESAR") && React.createElement(
     "button",
     {
       type: "button",
@@ -175,7 +175,7 @@ const FilaProducto = ({ producto }) => {
     },
     React.createElement(Icono, { nombre: "PackagePlus", clase: "w-3.5 h-3.5" }),
     "Registrar ingreso"
-  ), React.createElement(
+  ), AdminView.puede("INVENTARIO_EDITAR") && React.createElement(
     "button",
     {
       type: "button",
@@ -186,7 +186,7 @@ const FilaProducto = ({ producto }) => {
     },
     React.createElement(Icono, { nombre: "Trash2", clase: "w-3.5 h-3.5" }),
     "Eliminar"
-  ))));
+  ), !AdminView.puede("INVENTARIO_EDITAR") && !AdminView.puede("STOCK_INGRESAR") && React.createElement("span", { className: "text-xs text-slate-600" }, "Solo lectura para tu rol"))));
 };
 const Paginacion = ({ total }) => {
   const paginas = AdminView.totalPaginas();
@@ -465,17 +465,43 @@ const EstadoFragmentos = ({ estado }) => React.createElement(
   {
     titulo: "Distribución de la tabla de hechos",
     idTitulo: "estado-fragmentos",
-    descripcion: "dw.fact_ventas está fragmentada por fecha (rango) y por región (lista). El fragmento histórico vive en el servidor réplica."
+    descripcion: "dw.fact_ventas está fragmentada por fecha (rango) y el año en curso por región (lista). Cada año cerrado es un fragmento propio en el servidor réplica."
   },
-  (estado.fragmentos || []).length ? React.createElement("ul", { id: "estado-fragmentos-lista", className: "divide-y divide-slate-100 text-sm" }, estado.fragmentos.map((fragmento) => React.createElement("li", { key: fragmento.tabla, className: `py-2 flex flex-wrap items-center gap-2 ${fragmento.nivel > 1 ? "pl-5" : ""}` }, React.createElement("span", { className: "font-mono text-xs" }, fragmento.tabla), React.createElement(Insignia, { tono: fragmento.tipo.startsWith("REMOTO") ? "azul" : fragmento.tipo === "PARTICIONADA" ? "gris" : "verde", icono: fragmento.tipo.startsWith("REMOTO") ? "Network" : "Database" }, fragmento.tipo), React.createElement("span", { className: "text-xs text-slate-600 flex-1" }, fragmento.rango), React.createElement("span", { className: "tabular-nums text-xs" }, fragmento.filas === null ? "" : fragmento.filas < 0 ? "Sin conexión con la réplica" : `${AdminView.formatoNumero(fragmento.filas)} filas`)))) : React.createElement("p", { className: "text-sm text-slate-600" }, "La base SQLite local no tiene fragmentos.")
+  (estado.fragmentos || []).length ? React.createElement("ul", { id: "estado-fragmentos-lista", className: "divide-y divide-slate-100 text-sm" }, estado.fragmentos.map((fragmento) => React.createElement("li", { key: fragmento.tabla, className: `py-2 flex flex-wrap items-center gap-2 ${fragmento.nivel > 1 ? "pl-5" : ""}` }, React.createElement("span", { className: "font-mono text-xs" }, fragmento.tabla), React.createElement(Insignia, { tono: fragmento.tipo.startsWith("REMOTO") ? "azul" : fragmento.tipo === "PARTICIONADA" ? "gris" : "verde", icono: fragmento.tipo.startsWith("REMOTO") ? "Network" : "Database" }, fragmento.tipo), React.createElement("span", { className: "text-xs text-slate-600 flex-1" }, fragmento.rango), React.createElement("span", { className: "tabular-nums text-xs" }, fragmento.filas === null || fragmento.filas === void 0 ? "" : fragmento.filas < 0 ? "Sin conexión con la réplica" : `${AdminView.formatoNumero(fragmento.filas)} filas`)))) : React.createElement("p", { className: "text-sm text-slate-600" }, "La base SQLite local no tiene fragmentos.")
 );
+const TONO_DE_DISTRIBUCION = { SOLO_PRINCIPAL: "gris", REPLICADA: "verde", FRAGMENTO_VERTICAL: "ambar", FRAGMENTO_HORIZONTAL: "azul" };
+const NOMBRE_DE_DISTRIBUCION = { SOLO_PRINCIPAL: "Solo principal", REPLICADA: "Replicada", FRAGMENTO_VERTICAL: "Fragmento vertical", FRAGMENTO_HORIZONTAL: "Fragmento horizontal" };
+const MapaDistribucion = ({ estado }) => {
+  const filas = estado.distribucion || [];
+  if (!filas.length) return null;
+  return React.createElement("div", { className: "lg:col-span-2" }, React.createElement(
+    TarjetaSeccion,
+    {
+      titulo: "Mapa de distribución",
+      idTitulo: "estado-distribucion",
+      descripcion: "Cada dato vive donde se usa. Los datos personales nunca salen del nodo principal."
+    },
+    React.createElement("div", { className: "overflow-x-auto" }, React.createElement("table", { id: "estado-distribucion-tabla", className: "w-full text-sm" }, React.createElement("caption", { className: "sr-only" }, "En qué servidor vive cada grupo de datos y por qué"), React.createElement("thead", { className: "text-left text-slate-700 border-b border-slate-200" }, React.createElement("tr", null, React.createElement("th", { scope: "col", className: "py-1.5 pr-3" }, "Datos"), React.createElement("th", { scope: "col", className: "py-1.5 pr-3" }, "Dónde"), React.createElement("th", { scope: "col", className: "py-1.5 pr-3" }, "Tipo"), React.createElement("th", { scope: "col", className: "py-1.5" }, "Por qué"))), React.createElement("tbody", { className: "divide-y divide-slate-100 align-top" }, filas.map((fila) => React.createElement("tr", { key: fila.datos }, React.createElement("td", { className: "py-2 pr-3 font-mono text-xs" }, fila.datos), React.createElement("td", { className: "py-2 pr-3" }, fila.nodo), React.createElement("td", { className: "py-2 pr-3" }, React.createElement(Insignia, { tono: TONO_DE_DISTRIBUCION[fila.tipo] || "gris" }, NOMBRE_DE_DISTRIBUCION[fila.tipo] || fila.tipo), React.createElement("p", { className: "text-xs text-slate-600 mt-1" }, fila.criterio)), React.createElement("td", { className: "py-2 text-slate-700" }, fila.motivo))))))
+  ));
+};
 const UltimaSincronizacion = ({ extraccion }) => {
   if (!extraccion) return null;
   if (!extraccion.conectada) {
     return React.createElement("div", { className: "col-span-2" }, React.createElement(Insignia, { tono: "ambar", icono: "AlertTriangle" }, "Sin conexión con la réplica"));
   }
   const ultima = (extraccion.ultimas || [])[0];
-  return React.createElement(React.Fragment, null, React.createElement("div", null, React.createElement("dt", { className: "text-slate-600" }, "Sincronización"), React.createElement("dd", { className: "font-semibold" }, "Cada ", extraccion.cada)), React.createElement("div", null, React.createElement("dt", { className: "text-slate-600" }, "Ejecuciones"), React.createElement("dd", { className: "font-semibold" }, AdminView.formatoNumero(extraccion.total))), ultima && React.createElement("div", { id: "estado-replicacion-ultima", className: "col-span-2 flex flex-wrap items-center gap-2" }, React.createElement(Insignia, { tono: ultima.estado === "OK" ? "verde" : "ambar", icono: "Server" }, "Última: ", ultima.estado), React.createElement("span", { className: "text-xs text-slate-600" }, "Hace ", ultima.hace_segundos, " s · ", ultima.filas === 1 ? "1 fila cambiada" : `${AdminView.formatoNumero(ultima.filas)} filas cambiadas`, " · tardó ", AdminView.formatoNumero(ultima.milisegundos), " ms")));
+  return React.createElement(React.Fragment, null, React.createElement("div", null, React.createElement("dt", { className: "text-slate-600" }, "Sincronización"), React.createElement("dd", { className: "font-semibold" }, "Cada ", extraccion.cada)), React.createElement("div", null, React.createElement("dt", { className: "text-slate-600" }, "Ejecuciones con cambios"), React.createElement("dd", { className: "font-semibold" }, AdminView.formatoNumero(extraccion.total))), ultima && React.createElement("div", { id: "estado-replicacion-ultima", className: "col-span-2 flex flex-wrap items-center gap-2" }, React.createElement(Insignia, { tono: ultima.estado === "OK" ? "verde" : "ambar", icono: "Server" }, "Última: ", ultima.estado), ultima.modo && React.createElement(Insignia, { tono: "gris" }, ultima.modo === "INCREMENTAL" ? "Incremental" : ultima.modo === "REPARACION" ? "Reparación" : "Completa"), React.createElement("span", { className: "text-xs text-slate-600" }, "Hace ", ultima.hace_segundos, " s · ", ultima.filas === 1 ? "1 fila cambiada" : `${AdminView.formatoNumero(ultima.filas)} filas cambiadas`, " · tardó ", AdminView.formatoNumero(ultima.milisegundos), " ms", ultima.retraso_segundos != null && ` · llegó ${ultima.retraso_segundos} s después del cambio`)));
+};
+const CambiosPendientes = ({ cambios }) => {
+  if (!cambios) return null;
+  const alDia = !cambios.pendientes;
+  return React.createElement("div", { id: "estado-replicacion-cambios", className: "col-span-2 rounded-md border border-slate-200 p-3" }, React.createElement("div", { className: "flex flex-wrap items-center gap-2" }, React.createElement(Insignia, { tono: alDia ? "verde" : "ambar", icono: alDia ? "CheckCircle" : "Clock" }, alDia ? "Réplica al día" : `${AdminView.formatoNumero(cambios.pendientes)} cambios por aplicar`), React.createElement("span", { className: "text-xs text-slate-600" }, "Último cambio #", cambios.ultimo_cambio || 0, " · confirmado hasta #", cambios.confirmado || 0)), React.createElement("p", { className: "text-xs text-slate-600 mt-2" }, AdminView.formatoNumero(cambios.cambios_24h || 0), " cambios capturados en 24 h", cambios.confirmado_hace_segundos != null && ` · la réplica confirmó hace ${cambios.confirmado_hace_segundos} s`));
+};
+const UltimaVerificacion = ({ extraccion }) => {
+  const verificacion = (extraccion && extraccion.verificaciones || [])[0];
+  if (!verificacion) return null;
+  const iguales = verificacion.tablas - verificacion.diferencias;
+  return React.createElement("div", { id: "estado-replicacion-verificacion", className: "col-span-2 flex flex-wrap items-center gap-2" }, React.createElement(Insignia, { tono: verificacion.diferencias ? "ambar" : "verde", icono: "ShieldCheck" }, iguales, " de ", verificacion.tablas, " tablas idénticas"), React.createElement("span", { className: "text-xs text-slate-600" }, "Verificada hace ", verificacion.hace_segundos, " s por huella (conteo + md5)", (verificacion.reparadas || []).length ? ` · reparadas: ${verificacion.reparadas.join(", ")}` : ""));
 };
 const EstadoReplicacion = ({ estado }) => {
   const replicacion = estado.replicacion || {};
@@ -485,9 +511,9 @@ const EstadoReplicacion = ({ estado }) => {
     {
       titulo: "Replicación",
       idTitulo: "estado-replicacion",
-      descripcion: "El servidor réplica copia cada minuto el catálogo, el stock y los pedidos (sin datos personales) desde la tienda con postgres_fdw y MERGE."
+      descripcion: "Un trigger anota cada cambio de la tienda (sin datos personales); la réplica los aplica cada minuto en orden, confirma hasta dónde llegó y cada 10 minutos compara las huellas de las 12 tablas."
     },
-    React.createElement("dl", { className: "grid grid-cols-2 gap-3 text-sm" }, React.createElement(UltimaSincronizacion, { extraccion: replicacion.extraccion }), React.createElement("div", null, React.createElement("dt", { className: "text-slate-600" }, "Publicación"), React.createElement("dd", { className: "font-semibold" }, replicacion.publicacion ? `${replicacion.publicacion.nombre} (${replicacion.publicacion.tablas} tablas)` : "No configurada")), React.createElement("div", null, React.createElement("dt", { className: "text-slate-600" }, "Suscripciones nativas"), React.createElement("dd", { className: "font-semibold" }, suscriptores.length)), suscriptores.map((suscriptor) => React.createElement("div", { key: suscriptor.nombre, className: "col-span-2 flex flex-wrap items-center gap-2" }, React.createElement(Insignia, { tono: suscriptor.estado === "streaming" ? "verde" : "ambar", icono: "Server" }, suscriptor.nombre, ": ", suscriptor.estado), React.createElement("span", { className: "text-xs text-slate-600" }, "Retraso de aplicación: ", suscriptor.retraso_aplicacion || "0 s"))), (replicacion.slots || []).map((slot) => React.createElement("div", { key: slot.nombre, className: "col-span-2 text-xs text-slate-600" }, "Slot ", slot.nombre, ": ", slot.activo ? "activo" : "inactivo", " · WAL retenido ", slot.wal_retenido)))
+    React.createElement("dl", { className: "grid grid-cols-2 gap-3 text-sm" }, React.createElement(CambiosPendientes, { cambios: replicacion.cambios }), React.createElement(UltimaSincronizacion, { extraccion: replicacion.extraccion }), React.createElement(UltimaVerificacion, { extraccion: replicacion.extraccion }), React.createElement("div", null, React.createElement("dt", { className: "text-slate-600" }, "Publicación"), React.createElement("dd", { className: "font-semibold" }, replicacion.publicacion ? `${replicacion.publicacion.nombre} (${replicacion.publicacion.tablas} tablas)` : "No configurada")), React.createElement("div", null, React.createElement("dt", { className: "text-slate-600" }, "Suscripciones nativas"), React.createElement("dd", { className: "font-semibold" }, suscriptores.length)), suscriptores.map((suscriptor) => React.createElement("div", { key: suscriptor.nombre, className: "col-span-2 flex flex-wrap items-center gap-2" }, React.createElement(Insignia, { tono: suscriptor.estado === "streaming" ? "verde" : "ambar", icono: "Server" }, suscriptor.nombre, ": ", suscriptor.estado), React.createElement("span", { className: "text-xs text-slate-600" }, "Retraso de aplicación: ", suscriptor.retraso_aplicacion || "0 s"))), (replicacion.slots || []).map((slot) => React.createElement("div", { key: slot.nombre, className: "col-span-2 text-xs text-slate-600" }, "Slot ", slot.nombre, ": ", slot.activo ? "activo" : "inactivo", " · WAL retenido ", slot.wal_retenido)))
   );
 };
 const EstadoParalelismo = ({ estado }) => {
@@ -517,7 +543,7 @@ const EstadoBaseDeDatos = () => {
       acciones: !estado.solo_supabase && React.createElement("button", { type: "button", id: "btn-actualizar-dw", className: CLASE_BOTON_AVANZAR, onClick: AdminControlador.actualizarDw }, React.createElement(Icono, { nombre: "RefreshCw" }), "Ejecutar ETL ahora")
     },
     React.createElement("dl", { className: "grid grid-cols-2 gap-3 text-sm" }, React.createElement("div", null, React.createElement("dt", { className: "text-slate-600" }, "Última carga"), React.createElement("dd", { className: "font-semibold" }, carga ? AdminView.formatoFecha(carga.terminada_en || carga.iniciada_en) : "Sin cargas")), React.createElement("div", null, React.createElement("dt", { className: "text-slate-600" }, "Estado"), React.createElement("dd", { className: "font-semibold" }, carga ? carga.estado === "OLAP_EN_COLA" ? "Recalculando los reportes…" : carga.estado : estado.solo_supabase ? "Reportes calculados en SQLite" : "—")), React.createElement("div", { className: "col-span-2" }, React.createElement("dt", { className: "text-slate-600" }, "Carga programada"), React.createElement("dd", { className: "font-semibold" }, (estado.cargas_programadas || []).length ? estado.cargas_programadas.map((tarea) => `${tarea.nombre} (${tarea.horario})`).join(", ") : "Ninguna")))
-  ), React.createElement(EstadoReplicacion, { estado }), React.createElement(EstadoFragmentos, { estado }), React.createElement(EstadoParalelismo, { estado }));
+  ), React.createElement(EstadoReplicacion, { estado }), React.createElement(EstadoFragmentos, { estado }), React.createElement(EstadoParalelismo, { estado }), React.createElement(MapaDistribucion, { estado }));
 };
 const ReportesDw = () => {
   const reportes = AdminView.reportes;
@@ -530,6 +556,7 @@ const ReportesDw = () => {
   const k = reportes.kpis || {};
   return React.createElement("section", { "aria-labelledby": "admin-reportes-title", className: "space-y-6" }, React.createElement("div", null, React.createElement("h2", { id: "admin-reportes-title", className: "text-lg font-semibold" }, "Reportes del Data Warehouse"), React.createElement("p", { className: "text-sm text-slate-600" }, k.desde ? `Ventas desde ${AdminView.nombreMes(k.desde)} hasta ${AdminView.nombreMes(k.hasta)}.` : "Sin ventas registradas.", " ", AdminView.estadoBd && AdminView.estadoBd.solo_supabase ? "Con la base SQLite local, los reportes se calculan directamente desde los pedidos." : "Los datos salen del modelo estrella (dw.fact_ventas y sus dimensiones), no de las tablas de la tienda.")), React.createElement("div", { className: "grid gap-4 sm:grid-cols-2 xl:grid-cols-4" }, React.createElement(TarjetaMetrica, { titulo: "Ingresos", valor: AdminView.formatoPrecio(k.ingresos), detalle: "Sin pedidos cancelados", icono: "TrendingUp", tono: "verde" }), React.createElement(TarjetaMetrica, { titulo: "Pedidos", valor: AdminView.formatoNumero(k.ordenes), icono: "ShoppingBag", tono: "navy" }), React.createElement(TarjetaMetrica, { titulo: "Unidades vendidas", valor: AdminView.formatoNumero(k.unidades), icono: "Boxes", tono: "azul" }), React.createElement(TarjetaMetrica, { titulo: "Ticket promedio", valor: AdminView.formatoPrecio(k.ticket_promedio), detalle: "Ingresos ÷ pedidos", icono: "Receipt", tono: "ambar" })), React.createElement(GraficoVentasMes, null), React.createElement("div", { className: "grid gap-6 lg:grid-cols-2" }, React.createElement(TablaCategoriasRollup, null), React.createElement(TablaTopProductos, null), React.createElement(TablaRegiones, null), React.createElement(TablaEntregaCube, null)), React.createElement("h2", { className: "text-lg font-semibold pt-2" }, "Estado de la base de datos"), React.createElement(EstadoBaseDeDatos, null));
 };
+const TONO_DE_ROL = { ADMIN_PRINCIPAL: "verde", ADMIN: "azul", VENTAS: "ambar", BODEGA: "ambar", CLIENTE_REGISTRADO: "gris" };
 const FilaUsuario = ({ usuario }) => {
   const [rol, setRol] = React.useState(usuario.rol);
   const [guardando, setGuardando] = React.useState(false);
@@ -541,14 +568,37 @@ const FilaUsuario = ({ usuario }) => {
     setGuardando(false);
     if (!ok) setRol(usuario.rol);
   };
-  return React.createElement("tr", null, React.createElement("td", { className: "px-3 py-2.5" }, React.createElement("span", { className: "block font-medium" }, usuario.nombre, usuario.es_yo && React.createElement("span", { className: "text-slate-600 font-normal" }, " (tú)")), React.createElement("span", { className: "block text-xs text-slate-600" }, usuario.email)), React.createElement("td", { className: "px-3 py-2.5" }, React.createElement(Insignia, { tono: usuario.rol === "CLIENTE_REGISTRADO" ? "gris" : usuario.rol === "ADMIN" ? "azul" : "verde", icono: usuario.rol === "CLIENTE_REGISTRADO" ? "User" : "ShieldCheck" }, AdminView.ROL_LABELS[usuario.rol] || usuario.rol)), React.createElement("td", { className: "px-3 py-2.5 text-right tabular-nums" }, usuario.pedidos), React.createElement("td", { className: "px-3 py-2.5 whitespace-nowrap text-slate-600" }, usuario.ultimo_acceso ? AdminView.formatoFecha(usuario.ultimo_acceso) : "Nunca"), React.createElement("td", { className: "px-3 py-2.5" }, editable ? React.createElement("span", { className: "flex flex-wrap items-center gap-2" }, React.createElement("label", { htmlFor: idSelector, className: "sr-only" }, "Rol de ", usuario.nombre), React.createElement("select", { id: idSelector, className: "rounded-md border border-slate-300 px-2 py-1.5 text-sm bg-white", value: rol, onChange: (evento) => setRol(evento.target.value) }, React.createElement("option", { value: "CLIENTE_REGISTRADO" }, "Cliente"), React.createElement("option", { value: "ADMIN" }, "Administrador")), React.createElement("button", { type: "button", className: CLASE_BOTON_SECUNDARIO, disabled: guardando || rol === usuario.rol, onClick: guardar }, React.createElement(Icono, { nombre: "Save" }), "Guardar rol")) : React.createElement("span", { className: "text-xs text-slate-600" }, usuario.es_yo ? "No puedes cambiar tu propio rol" : "Protegido")));
+  return React.createElement("tr", null, React.createElement("td", { className: "px-3 py-2.5" }, React.createElement("span", { className: "block font-medium" }, usuario.nombre, usuario.es_yo && React.createElement("span", { className: "text-slate-600 font-normal" }, " (tú)")), React.createElement("span", { className: "block text-xs text-slate-600" }, usuario.email), usuario.cedula && React.createElement("span", { className: "block text-xs text-slate-500 font-mono" }, "Cédula ", usuario.cedula)), React.createElement("td", { className: "px-3 py-2.5" }, React.createElement(Insignia, { tono: TONO_DE_ROL[usuario.rol] || "gris", icono: usuario.rol === "CLIENTE_REGISTRADO" ? "User" : "ShieldCheck" }, AdminView.ROL_LABELS[usuario.rol] || usuario.rol)), React.createElement("td", { className: "px-3 py-2.5 text-right tabular-nums" }, usuario.pedidos), React.createElement("td", { className: "px-3 py-2.5 whitespace-nowrap text-slate-600" }, usuario.ultimo_acceso ? AdminView.formatoFecha(usuario.ultimo_acceso) : "Nunca"), React.createElement("td", { className: "px-3 py-2.5" }, editable ? React.createElement("span", { className: "flex flex-wrap items-center gap-2" }, React.createElement("label", { htmlFor: idSelector, className: "sr-only" }, "Rol de ", usuario.nombre), React.createElement("select", { id: idSelector, className: "rounded-md border border-slate-300 px-2 py-1.5 text-sm bg-white", value: rol, onChange: (evento) => setRol(evento.target.value) }, AdminView.ROLES_ASIGNABLES.map((codigo) => React.createElement("option", { key: codigo, value: codigo }, AdminView.ROL_LABELS[codigo]))), React.createElement("button", { type: "button", className: CLASE_BOTON_SECUNDARIO, disabled: guardando || rol === usuario.rol, onClick: guardar }, React.createElement(Icono, { nombre: "Save" }), "Guardar rol")) : React.createElement("span", { className: "text-xs text-slate-600" }, usuario.es_yo ? "No puedes cambiar tu propio rol" : "Protegido")));
 };
+const NOMBRES_DE_PERMISO = {
+  INVENTARIO_VER: "Ver inventario",
+  INVENTARIO_EDITAR: "Crear, editar y precios",
+  STOCK_INGRESAR: "Ingresos y reposiciones",
+  PEDIDOS_GESTIONAR: "Gestionar pedidos",
+  DATOS_CLIENTE_VER: "Ver datos de entrega",
+  REPORTES_VER: "Reportes",
+  USUARIOS_ADMINISTRAR: "Usuarios y roles",
+  AUDITORIA_VER: "Auditoría"
+};
+const MatrizDeRoles = () => React.createElement(
+  TarjetaSeccion,
+  {
+    titulo: "Qué puede hacer cada rol",
+    idTitulo: "matriz-roles",
+    descripcion: "Cada función de la base revisa el permiso antes de actuar: ocultar un botón no basta para dar acceso."
+  },
+  React.createElement("div", { className: "overflow-x-auto" }, React.createElement("table", { id: "admin-matriz-roles", className: "w-full text-sm" }, React.createElement("caption", { className: "sr-only" }, "Permisos de cada rol del personal"), React.createElement("thead", { className: "text-left text-slate-700 border-b border-slate-200" }, React.createElement("tr", null, React.createElement("th", { scope: "col", className: "px-2 py-2" }, "Permiso"), AdminView.ROLES_DE_EMPLEADO.map((rol) => React.createElement("th", { key: rol, scope: "col", className: "px-2 py-2 text-center" }, AdminView.ROL_LABELS[rol])))), React.createElement("tbody", { className: "divide-y divide-slate-100" }, Object.entries(NOMBRES_DE_PERMISO).map(([permiso, nombre]) => React.createElement("tr", { key: permiso }, React.createElement("th", { scope: "row", className: "px-2 py-2 font-normal text-left" }, nombre), AdminView.ROLES_DE_EMPLEADO.map((rol) => {
+    const tiene = AdminView.PERMISOS_POR_ROL[rol].includes(permiso);
+    return React.createElement("td", { key: rol, className: "px-2 py-2 text-center" }, tiene ? React.createElement(Icono, { nombre: "Check", clase: "w-4 h-4 inline text-[#047857]" }) : React.createElement("span", { className: "text-slate-400", "aria-hidden": "true" }, "–"), React.createElement("span", { className: "sr-only" }, tiene ? "Sí" : "No"));
+  })))))),
+  React.createElement("ul", { className: "mt-3 space-y-1 text-xs text-slate-600" }, AdminView.ROLES_DE_EMPLEADO.map((rol) => React.createElement("li", { key: rol }, React.createElement("strong", { className: "text-[#0F172A]" }, AdminView.ROL_LABELS[rol], ":"), " ", AdminView.ROL_DESCRIPCIONES[rol])))
+);
 const TablaUsuarios = () => {
-  if (!AdminView.esAdminPrincipal()) {
-    return React.createElement("p", { className: "text-sm text-slate-600" }, "Solo el administrador principal puede ver los usuarios.");
+  if (!AdminView.puede("USUARIOS_ADMINISTRAR")) {
+    return React.createElement("p", { className: "text-sm text-slate-600" }, "Solo el dueño de la tienda puede ver los usuarios.");
   }
   const usuarios = AdminView.filtrarUsuarios();
-  return React.createElement("section", { "aria-labelledby": "admin-usuarios-title" }, React.createElement("div", { className: "flex flex-wrap items-end justify-between gap-4 mb-4" }, React.createElement("div", null, React.createElement("h2", { id: "admin-usuarios-title", className: "text-lg font-semibold" }, "Usuarios y roles"), React.createElement("p", { className: "text-sm text-slate-600" }, "Un administrador entra al panel de inventario. Al quitarle el rol, su sesión se cierra.")), React.createElement("div", null, React.createElement("label", { htmlFor: "admin-buscar-usuario", className: "block text-sm font-medium text-slate-700 mb-1" }, "Buscar por nombre o correo"), React.createElement(
+  return React.createElement("section", { "aria-labelledby": "admin-usuarios-title", className: "space-y-5" }, React.createElement("div", { className: "flex flex-wrap items-end justify-between gap-4" }, React.createElement("div", null, React.createElement("h2", { id: "admin-usuarios-title", className: "text-lg font-semibold" }, "Usuarios y roles"), React.createElement("p", { className: "text-sm text-slate-600" }, "Cada cambio de rol queda en la auditoría. Al cambiar el rol de alguien, su sesión se cierra.")), React.createElement("div", null, React.createElement("label", { htmlFor: "admin-buscar-usuario", className: "block text-sm font-medium text-slate-700 mb-1" }, "Buscar por nombre o correo"), React.createElement(
     "input",
     {
       id: "admin-buscar-usuario",
@@ -557,7 +607,75 @@ const TablaUsuarios = () => {
       value: AdminView.busquedaUsuarios,
       onChange: (evento) => AdminControlador.buscarUsuarios(evento.target.value)
     }
-  ))), React.createElement("div", { className: "bg-white border border-slate-200 rounded-lg overflow-x-auto" }, React.createElement("table", { id: "admin-usuarios", className: "w-full text-sm" }, React.createElement("caption", { className: "sr-only" }, "Cuentas registradas y su rol"), React.createElement("thead", { className: "bg-slate-50 text-left font-semibold text-slate-700 border-b border-slate-200" }, React.createElement("tr", null, React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Usuario"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Rol actual"), React.createElement("th", { scope: "col", className: "px-3 py-2.5 text-right" }, "Pedidos"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Último acceso"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Cambiar rol"))), React.createElement("tbody", { className: "divide-y divide-slate-100" }, usuarios.length ? usuarios.map((usuario) => React.createElement(FilaUsuario, { key: `${usuario.email}-${usuario.rol}`, usuario })) : React.createElement("tr", null, React.createElement("td", { colSpan: "5", className: "px-3 py-8 text-center text-slate-600" }, "No hay usuarios que coincidan con la búsqueda."))))));
+  ))), React.createElement("div", { className: "bg-white border border-slate-200 rounded-lg overflow-x-auto" }, React.createElement("table", { id: "admin-usuarios", className: "w-full text-sm" }, React.createElement("caption", { className: "sr-only" }, "Cuentas registradas y su rol"), React.createElement("thead", { className: "bg-slate-50 text-left font-semibold text-slate-700 border-b border-slate-200" }, React.createElement("tr", null, React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Usuario"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Rol actual"), React.createElement("th", { scope: "col", className: "px-3 py-2.5 text-right" }, "Pedidos"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Último acceso"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Cambiar rol"))), React.createElement("tbody", { className: "divide-y divide-slate-100" }, usuarios.length ? usuarios.map((usuario) => React.createElement(FilaUsuario, { key: `${usuario.email}-${usuario.rol}`, usuario })) : React.createElement("tr", null, React.createElement("td", { colSpan: "5", className: "px-3 py-8 text-center text-slate-600" }, "No hay usuarios que coincidan con la búsqueda."))))), React.createElement(MatrizDeRoles, null));
+};
+const tonoDePedido = (paso) => Number(paso) === 4 ? "verde" : Number(paso) <= 0 ? "rojo" : "ambar";
+const FilaPedido = ({ pedido }) => {
+  const siguiente = AdminView.siguientePaso(pedido);
+  return React.createElement("tr", { "data-pedido": pedido.numero }, React.createElement("td", { className: "px-3 py-3 align-top" }, React.createElement("span", { className: "block font-mono text-xs font-semibold" }, pedido.numero), React.createElement("span", { className: "block text-xs text-slate-600" }, AdminView.formatoFecha(pedido.fecha))), React.createElement("td", { className: "px-3 py-3 align-top" }, React.createElement("span", { className: "block" }, pedido.cliente), React.createElement("span", { className: "block text-xs text-slate-600" }, pedido.ciudad)), React.createElement("td", { className: "px-3 py-3 align-top text-xs" }, React.createElement("ul", { className: "space-y-0.5 min-w-[12rem]" }, (pedido.productos || []).map((item) => React.createElement("li", { key: `${item.sku}-${item.grado}` }, item.cantidad, " × ", item.nombre, " ", React.createElement("span", { className: "text-slate-500" }, "(", AdminView.GRADE_LABELS[item.grado] || item.grado, ")"))))), React.createElement("td", { className: "px-3 py-3 align-top text-right tabular-nums" }, AdminView.formatoPrecio(pedido.total)), React.createElement("td", { className: "px-3 py-3 align-top" }, React.createElement(Insignia, { tono: tonoDePedido(pedido.paso), icono: Number(pedido.paso) === 4 ? "CheckCircle" : Number(pedido.paso) <= 0 ? "XCircle" : "Clock" }, pedido.estado), React.createElement("span", { className: "block text-xs text-slate-600 mt-1" }, pedido.metodo_pago === "EFECTIVO" ? "Efectivo" : "Tarjeta", " · ", AdminView.ENTREGA_LABELS[pedido.metodo_entrega] || pedido.metodo_entrega)), React.createElement("td", { className: "px-3 py-3 align-top" }, React.createElement("div", { className: "flex flex-col items-stretch gap-2 min-w-[11rem]" }, siguiente && React.createElement(
+    "button",
+    {
+      type: "button",
+      "data-action": "avanzar",
+      className: "inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-[#047857] hover:bg-[#065F46] rounded-md px-3 py-2",
+      onClick: () => AdminControlador.avanzarPedido(pedido.numero)
+    },
+    React.createElement(Icono, { nombre: "ArrowRight", clase: "w-3.5 h-3.5" }),
+    siguiente
+  ), pedido.puede_ver_datos && React.createElement(
+    "button",
+    {
+      type: "button",
+      "data-action": "entrega",
+      className: "inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F172A] border border-slate-300 hover:border-[#0F172A] rounded-md px-3 py-2",
+      onClick: () => AdminControlador.verEntrega(pedido.numero),
+      "aria-label": `Ver datos de entrega del pedido ${pedido.numero}`
+    },
+    React.createElement(Icono, { nombre: "MapPin", clase: "w-3.5 h-3.5" }),
+    "Datos de entrega"
+  ), AdminView.sePuedeCancelar(pedido) && React.createElement(
+    "button",
+    {
+      type: "button",
+      "data-action": "cancelar",
+      className: "inline-flex items-center gap-1.5 text-xs font-semibold text-[#BE123C] border border-[#BE123C] hover:bg-rose-50 rounded-md px-3 py-2",
+      onClick: () => AdminControlador.abrirDialogo("cancelar-pedido", null, pedido.numero),
+      "aria-label": `Cancelar el pedido ${pedido.numero}`
+    },
+    React.createElement(Icono, { nombre: "XCircle", clase: "w-3.5 h-3.5" }),
+    "Cancelar pedido"
+  ))));
+};
+const TablaPedidos = () => {
+  const pedidos = AdminView.filtrarPedidos();
+  const filtros = [["activos", "En curso"], ["cerrados", "Entregados y cancelados"], ["todos", "Todos"]];
+  return React.createElement("section", { "aria-labelledby": "admin-pedidos-title", className: "space-y-4" }, React.createElement("div", { className: "flex flex-wrap items-end justify-between gap-4" }, React.createElement("div", null, React.createElement("h2", { id: "admin-pedidos-title", className: "text-lg font-semibold" }, "Pedidos"), React.createElement("p", { className: "text-sm text-slate-600" }, "El nombre del cliente aparece enmascarado. Los datos de entrega se abren solo cuando hacen falta y cada consulta queda registrada.")), React.createElement("div", { role: "group", "aria-label": "Filtrar pedidos", className: "flex flex-wrap gap-2" }, filtros.map(([valor, texto]) => React.createElement(
+    "button",
+    {
+      key: valor,
+      type: "button",
+      "aria-pressed": AdminView.filtroPedidos === valor ? "true" : "false",
+      className: `text-sm font-semibold rounded-md border px-3 py-1.5 ${AdminView.filtroPedidos === valor ? "bg-[#0F172A] text-white border-[#0F172A]" : "bg-white text-[#0F172A] border-slate-300"}`,
+      onClick: () => AdminControlador.filtrarPedidos(valor)
+    },
+    texto
+  )))), React.createElement("div", { className: "bg-white border border-slate-200 rounded-lg overflow-x-auto" }, React.createElement("table", { id: "admin-pedidos", className: "w-full text-sm" }, React.createElement("caption", { className: "sr-only" }, "Pedidos de la tienda"), React.createElement("thead", { className: "bg-slate-50 text-left font-semibold text-slate-700 border-b border-slate-200" }, React.createElement("tr", null, React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Pedido"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Cliente"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Productos"), React.createElement("th", { scope: "col", className: "px-3 py-2.5 text-right" }, "Total"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Estado"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Acciones"))), React.createElement("tbody", { className: "divide-y divide-slate-100" }, pedidos.length ? pedidos.map((pedido) => React.createElement(FilaPedido, { key: `${pedido.numero}-${pedido.paso}`, pedido })) : React.createElement("tr", null, React.createElement("td", { colSpan: "6", className: "px-3 py-8 text-center text-slate-600" }, "No hay pedidos en esta lista."))))));
+};
+const RegistroAuditoria = () => {
+  if (!AdminView.puede("AUDITORIA_VER")) {
+    return React.createElement("p", { className: "text-sm text-slate-600" }, "Solo el dueño de la tienda puede ver la auditoría.");
+  }
+  const registros = AdminView.auditoria || [];
+  return React.createElement("section", { "aria-labelledby": "admin-auditoria-title", className: "space-y-4" }, React.createElement("div", { className: "flex flex-wrap items-end justify-between gap-4" }, React.createElement("div", null, React.createElement("h2", { id: "admin-auditoria-title", className: "text-lg font-semibold" }, "Auditoría"), React.createElement("p", { className: "text-sm text-slate-600" }, "Registro de solo lectura: nadie puede editarlo ni borrarlo, ni siquiera el dueño. Muestra los últimos 200 eventos.")), React.createElement("button", { type: "button", className: CLASE_BOTON_SECUNDARIO, onClick: AdminControlador.cargarAuditoria }, React.createElement(Icono, { nombre: "RefreshCw" }), "Actualizar")), React.createElement("div", { className: "bg-white border border-slate-200 rounded-lg overflow-x-auto" }, React.createElement("table", { id: "admin-auditoria", className: "w-full text-sm" }, React.createElement("caption", { className: "sr-only" }, "Eventos de seguridad registrados"), React.createElement("thead", { className: "bg-slate-50 text-left font-semibold text-slate-700 border-b border-slate-200" }, React.createElement("tr", null, React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Fecha"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Acción"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Quién"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Sobre"), React.createElement("th", { scope: "col", className: "px-3 py-2.5" }, "Detalle"))), React.createElement("tbody", { className: "divide-y divide-slate-100" }, registros.length ? registros.map((registro) => React.createElement("tr", { key: registro.id }, React.createElement("td", { className: "px-3 py-2.5 whitespace-nowrap text-slate-600" }, AdminView.formatoFecha(registro.fecha)), React.createElement("td", { className: "px-3 py-2.5" }, AdminView.ACCION_LABELS[registro.accion] || registro.accion), React.createElement("td", { className: "px-3 py-2.5" }, registro.actor, React.createElement("span", { className: "block text-xs text-slate-600" }, AdminView.ROL_LABELS[registro.rol] || registro.rol)), React.createElement("td", { className: "px-3 py-2.5 font-mono text-xs" }, registro.objetivo), React.createElement("td", { className: "px-3 py-2.5 text-xs text-slate-600" }, AdminView.detalleDeAuditoria(registro)))) : React.createElement("tr", null, React.createElement("td", { colSpan: "5", className: "px-3 py-8 text-center text-slate-600" }, "Todavía no hay eventos registrados."))))));
+};
+const DialogoEntrega = ({ entrega }) => React.createElement(VentanaDialogo, { titulo: `Datos de entrega · ${entrega.numero}`, idTitulo: "dialogo-entrega-titulo" }, React.createElement("p", { className: "text-sm text-[#92400E] bg-[#FEF3C7] rounded-md px-3 py-2 mb-4 flex items-start gap-2" }, React.createElement(Icono, { nombre: "ShieldCheck", clase: "w-4 h-4 mt-0.5" }), "Esta consulta quedó registrada en la auditoría. Usa estos datos solo para entregar el pedido."), React.createElement("dl", { id: "dialogo-entrega-datos", className: "grid grid-cols-[8rem_1fr] gap-x-3 gap-y-2 text-sm" }, React.createElement("dt", { className: "text-slate-600" }, "Nombre"), React.createElement("dd", { className: "font-medium" }, entrega.nombre), React.createElement("dt", { className: "text-slate-600" }, "Teléfono"), React.createElement("dd", null, entrega.telefono || "No registrado"), React.createElement("dt", { className: "text-slate-600" }, "Correo"), React.createElement("dd", null, entrega.email), React.createElement("dt", { className: "text-slate-600" }, "Entrega"), React.createElement("dd", null, AdminView.ENTREGA_LABELS[entrega.metodo_entrega] || entrega.metodo_entrega), React.createElement("dt", { className: "text-slate-600" }, "Dirección"), React.createElement("dd", null, entrega.direccion), React.createElement("dt", { className: "text-slate-600" }, "Cédula"), React.createElement("dd", { className: "font-mono" }, entrega.cedula)), React.createElement("div", { className: "flex justify-end mt-5" }, React.createElement("button", { type: "button", className: CLASE_BOTON_SECUNDARIO, onClick: AdminControlador.cerrarDialogo }, "Cerrar")));
+const DialogoCancelarPedido = ({ numero }) => {
+  const [cancelando, setCancelando] = React.useState(false);
+  const cancelar = async () => {
+    setCancelando(true);
+    await AdminControlador.cancelarPedido(numero);
+  };
+  return React.createElement(VentanaDialogo, { titulo: `¿Cancelar el pedido ${numero}?`, idTitulo: "dialogo-cancelar-pedido-titulo" }, React.createElement("p", { className: "text-sm text-slate-700" }, "El stock de cada producto vuelve al inventario y el cliente verá el pedido como cancelado. Esta acción no se puede deshacer."), React.createElement("div", { className: "flex flex-wrap justify-end gap-2 mt-5" }, React.createElement("button", { type: "button", className: CLASE_BOTON_SECUNDARIO, onClick: AdminControlador.cerrarDialogo }, "Volver"), React.createElement("button", { type: "button", disabled: cancelando, className: CLASE_BOTON_PELIGRO, onClick: cancelar }, React.createElement(Icono, { nombre: "XCircle" }), "Cancelar pedido")));
 };
 const VentanaDialogo = ({ titulo, idTitulo, children }) => {
   const referencia = React.useRef(null);
@@ -694,6 +812,8 @@ const DialogoEliminar = ({ producto }) => {
 };
 const DialogoActual = () => {
   const dialogo = AdminView.dialogo;
+  if (dialogo && dialogo.tipo === "entrega" && AdminView.entrega) return React.createElement(DialogoEntrega, { entrega: AdminView.entrega });
+  if (dialogo && dialogo.tipo === "cancelar-pedido") return React.createElement(DialogoCancelarPedido, { numero: dialogo.numero });
   const producto = dialogo ? AdminView.producto(dialogo.sku) : null;
   if (!producto) return null;
   const componentes = { editar: DialogoEditar, ingreso: DialogoIngreso, eliminar: DialogoEliminar };
@@ -725,13 +845,16 @@ const ContenidoPestana = () => {
     nuevo: FormularioNuevoProducto,
     movimientos: HistorialMovimientos,
     reposiciones: ListaReposiciones,
+    pedidos: TablaPedidos,
     reportes: ReportesDw,
-    usuarios: TablaUsuarios
+    usuarios: TablaUsuarios,
+    auditoria: RegistroAuditoria
   };
-  const Componente = contenidos[AdminView.pestana] || ResumenInventario;
+  const permitida = AdminView.pestanasVisibles().some((pestana) => pestana.id === AdminView.pestana);
+  const Componente = permitida && contenidos[AdminView.pestana] || contenidos[AdminView.pestanaInicial()] || ResumenInventario;
   return React.createElement("div", { id: "admin-contenido", role: "tabpanel", "aria-labelledby": `tab-${AdminView.pestana}` }, React.createElement(Componente, null));
 };
-const Inventario = () => React.createElement("section", { id: "admin-panel", "aria-labelledby": "admin-panel-title" }, React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-4 mb-4" }, React.createElement("div", null, React.createElement("p", { className: "text-sm font-semibold text-[#1D4ED8]" }, "Administración"), React.createElement("h1", { id: "admin-panel-title", tabIndex: "-1", className: "text-2xl font-semibold" }, "Panel de administración"), AdminView.pestana !== "productos" && React.createElement("p", { className: "text-sm text-slate-600" }, AdminView.products.length, " productos en el inventario")), React.createElement("div", { className: "flex flex-wrap gap-2" }, React.createElement("button", { type: "button", className: CLASE_BOTON_AVANZAR, onClick: () => AdminControlador.cambiarPestana("nuevo") }, React.createElement(Icono, { nombre: "PackagePlus" }), "Nuevo producto"), React.createElement("button", { type: "button", id: "admin-logout", onClick: AdminControlador.logout, className: CLASE_BOTON_SECUNDARIO }, React.createElement(Icono, { nombre: "LogOut" }), "Cerrar sesión"))), React.createElement(PestanasAdmin, null), React.createElement(MensajeEstado, null), React.createElement(ContenidoPestana, null), React.createElement(DialogoActual, null));
+const Inventario = () => React.createElement("section", { id: "admin-panel", "aria-labelledby": "admin-panel-title" }, React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-4 mb-4" }, React.createElement("div", null, React.createElement("p", { className: "text-sm font-semibold text-[#1D4ED8]" }, "Administración"), React.createElement("h1", { id: "admin-panel-title", tabIndex: "-1", className: "text-2xl font-semibold" }, "Panel de administración"), AdminView.pestana !== "productos" && React.createElement("p", { className: "text-sm text-slate-600" }, AdminView.products.length, " productos en el inventario"), React.createElement("p", { id: "admin-rol-actual", className: "text-sm text-slate-600 mt-1" }, "Entraste como ", React.createElement("strong", { className: "text-[#0F172A]" }, AdminView.ROL_LABELS[(AdminView.usuarioActual() || {}).rol] || "Personal"))), React.createElement("div", { className: "flex flex-wrap gap-2" }, AdminView.puede("INVENTARIO_EDITAR") && React.createElement("button", { type: "button", className: CLASE_BOTON_AVANZAR, onClick: () => AdminControlador.cambiarPestana("nuevo") }, React.createElement(Icono, { nombre: "PackagePlus" }), "Nuevo producto"), React.createElement("button", { type: "button", id: "admin-logout", onClick: AdminControlador.logout, className: CLASE_BOTON_SECUNDARIO }, React.createElement(Icono, { nombre: "LogOut" }), "Cerrar sesión"))), React.createElement(PestanasAdmin, null), React.createElement(MensajeEstado, null), React.createElement(ContenidoPestana, null), React.createElement(DialogoActual, null));
 const PanelInventario = () => {
   usarVista(AdminView);
   const primeraVez = React.useRef(true);

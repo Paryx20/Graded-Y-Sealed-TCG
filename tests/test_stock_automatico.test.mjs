@@ -149,12 +149,13 @@ test('Las RPC nuevas de Supabase exigen el rol y la venta pasa por los movimient
   for (const fn of ['admin_crear_producto', 'admin_editar_producto', 'admin_actualizar_precio', 'admin_registrar_ingreso',
     'admin_eliminar_producto', 'admin_listar_movimientos', 'admin_listar_reposiciones', 'admin_listar_sets']) {
     const cuerpo = admin.slice(admin.indexOf(`function public.${fn}(`));
-    assert.ok(cuerpo.slice(0, 900).includes('_exigir_admin(p_token)'), `${fn} valida el rol`);
+    assert.match(cuerpo.slice(0, 900), /_exigir_permiso\(p_token, '(INVENTARIO_VER|INVENTARIO_EDITAR|STOCK_INGRESAR)'\)/, `${fn} valida el permiso`);
   }
   const rpc = fs.readFileSync('base-datos/supabase/funciones_rpc.sql', 'utf8');
   const guardar = rpc.slice(rpc.indexOf('function public.guardar_orden('));
   assert.match(guardar, /_mover_stock\(v_item->>'sku', v_item->>'grado', 'VENTA'/);
   assert.match(rpc, /'rol', u\.rol/);
+  assert.match(rpc, /'permisos', public\._permisos_de\(u\.rol\)/);
 });
 
 test('Los archivos SQL de Supabase cierran bien cada función ($$ … $$;)', () => {

@@ -62,6 +62,7 @@ const cargarPanel = rpcImpl => {
   const llamadas = [];
   const sandbox = {
     console,
+    Store: { data: { currentUser: { rol: 'ADMIN_PRINCIPAL', token: 'tok' } } },
     sessionStorage: { _m: new Map(), getItem(k) { return this._m.get(k) ?? null; }, setItem(k, v) { this._m.set(k, v); }, removeItem(k) { this._m.delete(k); } },
     SupabaseConfig: {
       getClient: () => ({
@@ -202,7 +203,7 @@ test('El SQL del Data Warehouse define el modelo estrella, las particiones y la 
   const rpc = read('base-datos/supabase/admin_rpc.sql');
   ['admin_reporte_dw', 'admin_estado_bd', 'admin_actualizar_dw', 'admin_medir_paralelismo'].forEach(fn => {
     const cuerpo = rpc.slice(rpc.indexOf(`function public.${fn}`));
-    assert.ok(cuerpo.slice(0, 300).includes('_exigir_admin(p_token)'), `${fn} exige el rol`);
+    assert.ok(cuerpo.slice(0, 400).includes("_exigir_permiso(p_token, 'REPORTES_VER')"), `${fn} exige el permiso de reportes`);
   });
 });
 
@@ -240,4 +241,58 @@ test('El ETL del panel carga los datos al instante y deja las vistas OLAP en col
   ['mv_ventas_mes_categoria', 'mv_top_productos', 'mv_ventas_region'].forEach(vista => {
     assert.match(olap, new RegExp(`create unique index if not exists ${vista}_idx on dw\\.${vista}`), `${vista} tiene índice único`);
   });
+});
+
+test('Reportes muestra la replicación incremental, la última verificación y el mapa de distribución', () => {
+  const { AdminView, PanelInventario, dibujar } = cargarPanel(async () => null);
+  AdminView.panelVisible = true;
+  AdminView.pestana = 'reportes';
+  AdminView.reportes = REPORTE;
+  AdminView.estadoBd = {
+    ...ESTADO,
+    distribucion: [
+      { datos: 'usuarios, direcciones_envio', nodo: 'Principal (Oregón)', tipo: 'SOLO_PRINCIPAL', criterio: 'Datos personales cifrados', motivo: 'No salen del principal.' },
+      { datos: 'dw.fact_ventas_2024, dw.fact_ventas_2025', nodo: 'Réplica (São Paulo)', tipo: 'FRAGMENTO_HORIZONTAL', criterio: 'Años cerrados', motivo: 'Datos fríos.' }
+    ],
+    replicacion: {
+      ...ESTADO.replicacion,
+      cambios: { ultimo_cambio: 42, confirmado: 40, pendientes: 2, cambios_24h: 17, confirmado_hace_segundos: 12 },
+      extraccion: {
+        ...ESTADO.replicacion.extraccion,
+        verificaciones: [{ id: 3, tablas: 12, diferencias: 1, reparadas: ['certificaciones_psa'], hace_segundos: 30 }]
+      }
+    }
+  };
+  const pantalla = dibujar(PanelInventario);
+  assert.ok(pantalla.includes('id="estado-replicacion-cambios"') && pantalla.includes('2 cambios por aplicar'));
+  assert.ok(pantalla.includes('confirmado hasta #40'));
+  assert.ok(pantalla.includes('11 de 12 tablas idénticas') && pantalla.includes('reparadas: certificaciones_psa'));
+  assert.ok(pantalla.includes('id="estado-distribucion-tabla"') && pantalla.includes('Solo principal') && pantalla.includes('Fragmento horizontal'));
+});
+
+test('La replicación por cambios no copia datos personales y la réplica es de solo lectura', () => {
+  const cambios = read('base-datos/supabase/replicacion-cambios.sql');
+  const columnas = [...cambios.matchAll(/\('(\w+)', '\{[^}]*\}', '\{([^}]*)\}', \d+\)/g)].map(m => [m[1], m[2].split(',')]);
+  assert.equal(columnas.length, 12, 'se replican 12 tablas');
+  const personales = ['usuario_id', 'cedula', 'email', 'telefono', 'detalle', 'datos_comprador_cifrados', 'token_tarjeta', 'direccion_envio_id'];
+  columnas.forEach(([tabla, lista]) => personales.forEach(c => assert.ok(!lista.includes(c), `${tabla} no replica ${c}`)));
+  assert.match(cambios, /create trigger capturar_cambios after insert or update or delete/);
+  assert.match(cambios, /replicacion\.cliente_ref\(/, 'el comprador viaja como seudónimo');
+  assert.match(cambios, /create role replicador nologin/);
+  const aplicar = read('base-datos/supabase/replicacion-aplicar.sql');
+  assert.match(aplicar, /raise exception 'REPLICA_SOLO_LECTURA'/);
+  assert.match(aplicar, /order by c\.seq/, 'los cambios se aplican en orden');
+  assert.match(aplicar, /update origen\.confirmaciones set seq = v_punto/, 'la réplica confirma hasta dónde llegó');
+  assert.match(aplicar, /perform replica\.resincronizar\(v_tabla\)/, 'la verificación repara las tablas distintas');
+  assert.match(aplicar, /cron\.schedule\('verificar_replica_cada_10_minutos'/);
+});
+
+test('La distribución guarda un fragmento remoto por cada año cerrado', () => {
+  const distribucion = read('base-datos/supabase/distribucion.sql');
+  assert.match(distribucion, /function dw\.archivar_anio\(p_anio integer\)/);
+  assert.match(distribucion, /raise exception 'ANIO_NO_CERRADO'/);
+  assert.match(distribucion, /ARCHIVO_INCOMPLETO/, 'no se borra nada si la copia remota no cuadra');
+  assert.match(distribucion, /select dw\._crear_fragmento_remoto\(2024\);\s*select dw\._crear_fragmento_remoto\(2025\);/);
+  assert.match(read('base-datos/supabase/distribucion-replica.sql'), /create role distribuidor nologin/);
+  assert.match(read('base-datos/supabase/dw-esquema.sql'), /create table if not exists dw\.mapa_distribucion/);
 });

@@ -107,9 +107,45 @@ create table if not exists dw.solicitudes_olap (
 create table if not exists dw.estado_remoto (
   id boolean primary key default true check (id),
   filas_historico bigint,
+  filas_por_fragmento jsonb,
   sincronizaciones jsonb,
   actualizado_en timestamptz not null default now()
 );
+alter table dw.estado_remoto add column if not exists filas_por_fragmento jsonb;
+
+create table if not exists dw.mapa_distribucion (
+  orden    smallint primary key,
+  datos    text not null,
+  nodo     text not null,
+  tipo     varchar(25) not null check (tipo in ('SOLO_PRINCIPAL', 'REPLICADA', 'FRAGMENTO_VERTICAL', 'FRAGMENTO_HORIZONTAL')),
+  criterio text not null,
+  motivo   text not null
+);
+alter table dw.mapa_distribucion enable row level security;
+revoke all on dw.mapa_distribucion from public, anon, authenticated;
+
+insert into dw.mapa_distribucion (orden, datos, nodo, tipo, criterio, motivo) values
+  (1, 'usuarios, direcciones_envio, metodos_pago_tokenizados', 'Principal (Oregón)', 'SOLO_PRINCIPAL',
+   'Datos personales cifrados', 'La cédula, el teléfono, la dirección y el titular están cifrados con la clave del Vault y nunca salen del nodo principal (LOPDP).'),
+  (2, 'seguridad.auditoria, seguridad.intentos, seguridad.roles', 'Principal (Oregón)', 'SOLO_PRINCIPAL',
+   'Seguridad', 'La auditoría y los bloqueos viven junto a los datos que protegen.'),
+  (3, 'productos, certificaciones_psa, sets_expansiones, categorias_producto, detalles_cartas, detalles_sellados, historial_precios',
+   'Principal + réplica (São Paulo)', 'REPLICADA', 'Copia completa',
+   'El catálogo lo lee todo el mundo y cambia poco: la réplica puede responder consultas sin cargar la tienda.'),
+  (4, 'movimientos_stock, reposiciones', 'Principal + réplica (São Paulo)', 'REPLICADA', 'Copia completa',
+   'El historial de bodega queda respaldado fuera del principal.'),
+  (5, 'ordenes_compra, items_orden, eventos_tracking', 'Principal completa + réplica sin datos personales', 'FRAGMENTO_VERTICAL',
+   'Solo importes, estado, entrega y cliente_ref',
+   'La réplica sirve para reportes de ventas: el comprador viaja como seudónimo HMAC (cliente_ref), nunca su nombre ni su cédula.'),
+  (6, 'dw.fact_ventas_2026 (Sierra, Costa, Oriente-Insular)', 'Principal (Oregón)', 'FRAGMENTO_HORIZONTAL',
+   'Año en curso, LIST por región', 'Datos calientes: el ETL escribe cada hora y los reportes los leen al instante.'),
+  (7, 'dw.fact_ventas_2027', 'Principal (Oregón)', 'FRAGMENTO_HORIZONTAL',
+   'Año siguiente, vacío', 'Lista para que el ETL no falle el 1 de enero.'),
+  (8, 'dw.fact_ventas_2024, dw.fact_ventas_2025', 'Réplica (São Paulo)', 'FRAGMENTO_HORIZONTAL',
+   'Años cerrados, RANGE por fecha (un fragmento por año)',
+   'Datos fríos de solo lectura: liberan espacio del plan gratis del principal. dw.archivar_anio() mueve cada año cuando se cierra.')
+on conflict (orden) do update
+  set datos = excluded.datos, nodo = excluded.nodo, tipo = excluded.tipo, criterio = excluded.criterio, motivo = excluded.motivo;
 
 create table if not exists dw.pruebas_paralelismo (
   prueba_id bigserial primary key,

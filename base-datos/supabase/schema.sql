@@ -66,62 +66,67 @@ create table historial_precios (
 );
 
 create table usuarios (
-  cedula_ruc     varchar(13) primary key check (cedula_ruc ~ '^\d{10}(\d{3})?$'),
-  nombre         varchar(80) not null check (length(trim(nombre)) >= 5),
-  email          varchar(150) not null unique check (email ~* '^[^@\s]+@[^@\s]+\.[a-z]{2,}$'),
-  telefono       varchar(20) check (telefono ~ '^\+593 9\d{8}$'),
-  rol            varchar(30) not null default 'CLIENTE_REGISTRADO',
-  password_hash  text not null,
-  token_sesion   uuid unique,
-  ultimo_acceso  timestamptz,
-  creado_en      timestamptz not null default now(),
-  actualizado_en timestamptz not null default now()
+  usuario_id       uuid primary key default gen_random_uuid(),
+  cedula_hash      text not null unique,
+  cedula_cifrada   bytea,
+  nombre           varchar(80) not null check (length(trim(nombre)) >= 5),
+  email            varchar(150) not null unique check (email ~* '^[^@\s]+@[^@\s]+\.[a-z]{2,}$'),
+  telefono_cifrado bytea,
+  rol              varchar(30) not null default 'CLIENTE_REGISTRADO',
+  password_hash    text not null,
+  token_hash       text unique,
+  sesion_expira_en timestamptz,
+  ultimo_acceso    timestamptz,
+  creado_en        timestamptz not null default now(),
+  actualizado_en   timestamptz not null default now(),
+  eliminado_en     timestamptz
 );
 
 create table direcciones_envio (
   direccion_id      serial primary key,
-  usuario_cedula    varchar(13) not null references usuarios (cedula_ruc) on delete cascade,
-  calle_principal   varchar(150) not null check (length(trim(calle_principal)) >= 8),
+  usuario_id        uuid not null references usuarios (usuario_id) on delete cascade,
+  calle_cifrada     bytea not null,
   ciudad            varchar(60) not null,
   es_predeterminada boolean not null default false,
   creado_en         timestamptz not null default now()
 );
-create unique index ux_direccion_predeterminada on direcciones_envio (usuario_cedula) where es_predeterminada;
+create unique index ux_direccion_predeterminada on direcciones_envio (usuario_id) where es_predeterminada;
 
 create table metodos_pago_tokenizados (
   token_tarjeta     varchar(40) primary key,
-  usuario_cedula    varchar(13) not null references usuarios (cedula_ruc) on delete cascade,
+  usuario_id        uuid not null references usuarios (usuario_id) on delete cascade,
   marca_tarjeta     varchar(20) not null check (marca_tarjeta in ('Visa', 'Mastercard')),
   ultimos_4_digitos char(4) not null check (ultimos_4_digitos ~ '^\d{4}$'),
-  titular           varchar(80) not null,
+  titular_cifrado   bytea not null,
   mes_expiracion    smallint not null check (mes_expiracion between 1 and 12),
   anio_expiracion   smallint not null check (anio_expiracion >= 2024),
   creado_en         timestamptz not null default now(),
-  unique (usuario_cedula, marca_tarjeta, ultimos_4_digitos, mes_expiracion, anio_expiracion)
+  unique (usuario_id, marca_tarjeta, ultimos_4_digitos, mes_expiracion, anio_expiracion)
 );
 
 create table ordenes_compra (
-  numero_orden          varchar(30) primary key,
-  usuario_cedula        varchar(13) not null references usuarios (cedula_ruc),
-  fecha_creacion        timestamptz not null default now(),
-  estado                varchar(60) not null default 'En preparación',
-  subtotal              numeric(10, 2) not null check (subtotal >= 0),
-  impuesto_iva          numeric(10, 2) not null check (impuesto_iva >= 0),
-  tarifa_envio          numeric(6, 2) not null check (tarifa_envio >= 0),
-  total                 numeric(10, 2) not null check (total >= 0),
-  metodo_pago           varchar(10) not null check (metodo_pago in ('TARJETA', 'EFECTIVO')),
-  token_tarjeta         varchar(40) references metodos_pago_tokenizados (token_tarjeta),
-  metodo_entrega        varchar(10) not null check (metodo_entrega in ('courier', 'quito', 'pickup')),
-  direccion_envio_id    integer references direcciones_envio (direccion_id),
-  guia_tracking         varchar(30) unique,
-  paso_tracking         smallint not null default 1 check (paso_tracking in (-1, 0, 1, 2, 3, 4)),
-  intentos_verificacion smallint not null default 0 check (intentos_verificacion between 0 and 3),
-  detalle               jsonb not null,
+  numero_orden             varchar(30) primary key,
+  usuario_id               uuid not null references usuarios (usuario_id),
+  fecha_creacion           timestamptz not null default now(),
+  estado                   varchar(60) not null default 'En preparación',
+  subtotal                 numeric(10, 2) not null check (subtotal >= 0),
+  impuesto_iva             numeric(10, 2) not null check (impuesto_iva >= 0),
+  tarifa_envio             numeric(6, 2) not null check (tarifa_envio >= 0),
+  total                    numeric(10, 2) not null check (total >= 0),
+  metodo_pago              varchar(10) not null check (metodo_pago in ('TARJETA', 'EFECTIVO')),
+  token_tarjeta            varchar(40) references metodos_pago_tokenizados (token_tarjeta),
+  metodo_entrega           varchar(10) not null check (metodo_entrega in ('courier', 'quito', 'pickup')),
+  direccion_envio_id       integer references direcciones_envio (direccion_id),
+  guia_tracking            varchar(30) unique,
+  paso_tracking            smallint not null default 1 check (paso_tracking in (-1, 0, 1, 2, 3, 4)),
+  intentos_verificacion    smallint not null default 0 check (intentos_verificacion between 0 and 3),
+  datos_comprador_cifrados bytea,
+  detalle                  jsonb not null,
   check (metodo_pago = 'TARJETA' or token_tarjeta is null),
   check (metodo_pago <> 'EFECTIVO' or metodo_entrega = 'pickup'),
   check (metodo_entrega = 'pickup' or direccion_envio_id is not null)
 );
-create index idx_ordenes_usuario on ordenes_compra (usuario_cedula, fecha_creacion desc);
+create index idx_ordenes_usuario on ordenes_compra (usuario_id, fecha_creacion desc);
 create index idx_ordenes_direccion on ordenes_compra (direccion_envio_id);
 create index idx_ordenes_tarjeta on ordenes_compra (token_tarjeta);
 

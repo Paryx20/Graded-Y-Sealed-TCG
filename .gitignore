@@ -31,3 +31,6 @@ assets/video/_originales/
 # Base local SQLite (se crea sola con npm start)
 base-datos/sqlite/*.sqlite
 base-datos/sqlite/*.sqlite-*
+
+# Clave de cifrado de los datos de clientes en SQLite (se crea sola, nunca se sube)
+base-datos/sqlite/*.key

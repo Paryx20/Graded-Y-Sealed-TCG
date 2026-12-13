@@ -143,16 +143,20 @@ end $$;
 create or replace function dw.refrescar_estado_remoto()
 returns jsonb language plpgsql set search_path = '' as $$
 declare
-  v_filas bigint := public._filas_remotas();
+  v_fragmentos jsonb := public._filas_por_fragmento();
+  v_filas bigint;
   v_sincronizaciones jsonb := public._sincronizaciones_remotas();
 begin
-  insert into dw.estado_remoto (id, filas_historico, sincronizaciones, actualizado_en)
-  values (true, v_filas, v_sincronizaciones, now())
+  select case when bool_or(v::bigint < 0) then -1 else sum(v::bigint) end into v_filas
+    from jsonb_each_text(v_fragmentos) as f(k, v);
+  insert into dw.estado_remoto (id, filas_historico, filas_por_fragmento, sincronizaciones, actualizado_en)
+  values (true, v_filas, v_fragmentos, v_sincronizaciones, now())
   on conflict (id) do update
      set filas_historico = excluded.filas_historico,
+         filas_por_fragmento = excluded.filas_por_fragmento,
          sincronizaciones = excluded.sincronizaciones,
          actualizado_en = excluded.actualizado_en;
-  return jsonb_build_object('filas_historico', v_filas, 'conectada', v_sincronizaciones -> 'conectada');
+  return jsonb_build_object('filas_remotas', v_filas, 'conectada', v_sincronizaciones -> 'conectada');
 end $$;
 
 create or replace function dw.generar_ventas(p_tabla regclass, p_desde date, p_hasta date, p_ordenes integer, p_prefijo text)

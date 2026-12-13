@@ -216,8 +216,13 @@ const crearProductoModelo = (db, stock) => {
     return activo;
   };
 
+  const precioDe = (sku, grado) => {
+    const fila = db.prepare('select precio from certificaciones_psa where producto_sku = ? and grado = ?').get(sku, grado);
+    return fila ? fila.precio : null;
+  };
+
   return {
-    catalogo, verificarBolsa, listarInventario, listarSets, crearProducto, editarProducto,
+    catalogo, verificarBolsa, listarInventario, listarSets, crearProducto, editarProducto, precioDe,
     actualizarPrecio, registrarIngreso, eliminarProducto, cambiarActivo
   };
 };

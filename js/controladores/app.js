@@ -798,9 +798,11 @@ const app = {
     }
   },
 
+  ROLES_DEL_PANEL: ['ADMIN_PRINCIPAL', 'ADMIN', 'VENTAS', 'BODEGA'],
+
   esAdministrador() {
     const usuario = Store.data.currentUser;
-    return !!(usuario && (usuario.rol === 'ADMIN' || usuario.rol === 'ADMIN_PRINCIPAL'));
+    return !!(usuario && this.ROLES_DEL_PANEL.includes(usuario.rol));
   },
 
   mostrarBotonAdmin() {

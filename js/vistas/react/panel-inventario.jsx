@@ -226,31 +226,34 @@ const FilaProducto = ({ producto }) => {
       </td>
       <td className="px-3 py-3 align-top">
         <div className="flex flex-col items-start gap-1.5">
-          <button type="button" data-action="toggle" aria-pressed={producto.activo ? 'true' : 'false'}
-            aria-label={`${producto.activo ? 'Ocultar' : 'Mostrar'} ${producto.nombre} en la tienda`}
-            className={`inline-flex items-center gap-1.5 text-xs font-semibold rounded-md border px-2.5 py-1.5 min-h-[32px] ${claseVisible}`}
-            onClick={() => AdminControlador.toggleActive(producto.sku)}>
-            <Icono nombre={producto.activo ? 'Eye' : 'EyeOff'} clase="w-3.5 h-3.5" />
-            {textoVisible}
-          </button>
+          {AdminView.puede('INVENTARIO_EDITAR')
+            ? <button type="button" data-action="toggle" aria-pressed={producto.activo ? 'true' : 'false'}
+                aria-label={`${producto.activo ? 'Ocultar' : 'Mostrar'} ${producto.nombre} en la tienda`}
+                className={`inline-flex items-center gap-1.5 text-xs font-semibold rounded-md border px-2.5 py-1.5 min-h-[32px] ${claseVisible}`}
+                onClick={() => AdminControlador.toggleActive(producto.sku)}>
+                <Icono nombre={producto.activo ? 'Eye' : 'EyeOff'} clase="w-3.5 h-3.5" />
+                {textoVisible}
+              </button>
+            : <Insignia tono={producto.activo ? 'verde' : 'gris'} icono={producto.activo ? 'Eye' : 'EyeOff'}>{textoVisible}</Insignia>}
           {AdminView.estaAgotado(producto) && <Insignia tono="rojo" icono="XCircle">Agotado</Insignia>}
           {!AdminView.estaAgotado(producto) && AdminView.isLowStock(producto) && <Insignia tono="ambar" icono="AlertTriangle">Stock bajo</Insignia>}
         </div>
       </td>
       <td className="px-3 py-3 align-top">
         <div className="flex flex-col items-stretch gap-2 min-w-[10rem]">
-          <button type="button" data-action="edit" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F172A] border border-slate-300 hover:border-[#0F172A] rounded-md px-3 py-2"
+          {AdminView.puede('INVENTARIO_EDITAR') && <button type="button" data-action="edit" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F172A] border border-slate-300 hover:border-[#0F172A] rounded-md px-3 py-2"
             onClick={() => AdminControlador.abrirDialogo('editar', producto.sku)} aria-label={`Editar ${producto.nombre}`}>
             <Icono nombre="Pencil" clase="w-3.5 h-3.5" />Editar
-          </button>
-          <button type="button" data-action="incoming" className="inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-[#047857] hover:bg-[#065F46] rounded-md px-3 py-2"
+          </button>}
+          {AdminView.puede('STOCK_INGRESAR') && <button type="button" data-action="incoming" className="inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-[#047857] hover:bg-[#065F46] rounded-md px-3 py-2"
             onClick={() => AdminControlador.abrirDialogo('ingreso', producto.sku)} aria-label={`Registrar ingreso de ${producto.nombre}`}>
             <Icono nombre="PackagePlus" clase="w-3.5 h-3.5" />Registrar ingreso
-          </button>
-          <button type="button" data-action="delete" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#BE123C] border border-[#BE123C] hover:bg-rose-50 rounded-md px-3 py-2"
+          </button>}
+          {AdminView.puede('INVENTARIO_EDITAR') && <button type="button" data-action="delete" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#BE123C] border border-[#BE123C] hover:bg-rose-50 rounded-md px-3 py-2"
             onClick={() => AdminControlador.abrirDialogo('eliminar', producto.sku)} aria-label={`Eliminar ${producto.nombre}`}>
             <Icono nombre="Trash2" clase="w-3.5 h-3.5" />Eliminar
-          </button>
+          </button>}
+          {!AdminView.puede('INVENTARIO_EDITAR') && !AdminView.puede('STOCK_INGRESAR') && <span className="text-xs text-slate-600">Solo lectura para tu rol</span>}
         </div>
       </td>
     </tr>
@@ -892,7 +895,7 @@ const TablaEntregaCube = () => {
 
 const EstadoFragmentos = ({ estado }) => (
   <TarjetaSeccion titulo="Distribución de la tabla de hechos" idTitulo="estado-fragmentos"
-    descripcion="dw.fact_ventas está fragmentada por fecha (rango) y por región (lista). El fragmento histórico vive en el servidor réplica.">
+    descripcion="dw.fact_ventas está fragmentada por fecha (rango) y el año en curso por región (lista). Cada año cerrado es un fragmento propio en el servidor réplica.">
     {(estado.fragmentos || []).length
       ? <ul id="estado-fragmentos-lista" className="divide-y divide-slate-100 text-sm">
           {estado.fragmentos.map(fragmento => (
@@ -901,7 +904,7 @@ const EstadoFragmentos = ({ estado }) => (
               <Insignia tono={fragmento.tipo.startsWith('REMOTO') ? 'azul' : fragmento.tipo === 'PARTICIONADA' ? 'gris' : 'verde'} icono={fragmento.tipo.startsWith('REMOTO') ? 'Network' : 'Database'}>{fragmento.tipo}</Insignia>
               <span className="text-xs text-slate-600 flex-1">{fragmento.rango}</span>
               <span className="tabular-nums text-xs">
-                {fragmento.filas === null ? '' : fragmento.filas < 0 ? 'Sin conexión con la réplica' : `${AdminView.formatoNumero(fragmento.filas)} filas`}
+                {fragmento.filas === null || fragmento.filas === undefined ? '' : fragmento.filas < 0 ? 'Sin conexión con la réplica' : `${AdminView.formatoNumero(fragmento.filas)} filas`}
               </span>
             </li>
           ))}
@@ -909,6 +912,44 @@ const EstadoFragmentos = ({ estado }) => (
       : <p className="text-sm text-slate-600">La base SQLite local no tiene fragmentos.</p>}
   </TarjetaSeccion>
 );
+
+const TONO_DE_DISTRIBUCION = { SOLO_PRINCIPAL: 'gris', REPLICADA: 'verde', FRAGMENTO_VERTICAL: 'ambar', FRAGMENTO_HORIZONTAL: 'azul' };
+const NOMBRE_DE_DISTRIBUCION = { SOLO_PRINCIPAL: 'Solo principal', REPLICADA: 'Replicada', FRAGMENTO_VERTICAL: 'Fragmento vertical', FRAGMENTO_HORIZONTAL: 'Fragmento horizontal' };
+
+const MapaDistribucion = ({ estado }) => {
+  const filas = estado.distribucion || [];
+  if (!filas.length) return null;
+  return (
+    <div className="lg:col-span-2">
+      <TarjetaSeccion titulo="Mapa de distribución" idTitulo="estado-distribucion"
+        descripcion="Cada dato vive donde se usa. Los datos personales nunca salen del nodo principal.">
+        <div className="overflow-x-auto">
+          <table id="estado-distribucion-tabla" className="w-full text-sm">
+            <caption className="sr-only">En qué servidor vive cada grupo de datos y por qué</caption>
+            <thead className="text-left text-slate-700 border-b border-slate-200">
+              <tr>
+                <th scope="col" className="py-1.5 pr-3">Datos</th>
+                <th scope="col" className="py-1.5 pr-3">Dónde</th>
+                <th scope="col" className="py-1.5 pr-3">Tipo</th>
+                <th scope="col" className="py-1.5">Por qué</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 align-top">
+              {filas.map(fila => (
+                <tr key={fila.datos}>
+                  <td className="py-2 pr-3 font-mono text-xs">{fila.datos}</td>
+                  <td className="py-2 pr-3">{fila.nodo}</td>
+                  <td className="py-2 pr-3"><Insignia tono={TONO_DE_DISTRIBUCION[fila.tipo] || 'gris'}>{NOMBRE_DE_DISTRIBUCION[fila.tipo] || fila.tipo}</Insignia><p className="text-xs text-slate-600 mt-1">{fila.criterio}</p></td>
+                  <td className="py-2 text-slate-700">{fila.motivo}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </TarjetaSeccion>
+    </div>
+  );
+};
 
 const UltimaSincronizacion = ({ extraccion }) => {
   if (!extraccion) return null;
@@ -919,16 +960,50 @@ const UltimaSincronizacion = ({ extraccion }) => {
   return (
     <>
       <div><dt className="text-slate-600">Sincronización</dt><dd className="font-semibold">Cada {extraccion.cada}</dd></div>
-      <div><dt className="text-slate-600">Ejecuciones</dt><dd className="font-semibold">{AdminView.formatoNumero(extraccion.total)}</dd></div>
+      <div><dt className="text-slate-600">Ejecuciones con cambios</dt><dd className="font-semibold">{AdminView.formatoNumero(extraccion.total)}</dd></div>
       {ultima && (
         <div id="estado-replicacion-ultima" className="col-span-2 flex flex-wrap items-center gap-2">
           <Insignia tono={ultima.estado === 'OK' ? 'verde' : 'ambar'} icono="Server">Última: {ultima.estado}</Insignia>
+          {ultima.modo && <Insignia tono="gris">{ultima.modo === 'INCREMENTAL' ? 'Incremental' : ultima.modo === 'REPARACION' ? 'Reparación' : 'Completa'}</Insignia>}
           <span className="text-xs text-slate-600">
             Hace {ultima.hace_segundos} s · {ultima.filas === 1 ? '1 fila cambiada' : `${AdminView.formatoNumero(ultima.filas)} filas cambiadas`} · tardó {AdminView.formatoNumero(ultima.milisegundos)} ms
+            {ultima.retraso_segundos != null && ` · llegó ${ultima.retraso_segundos} s después del cambio`}
           </span>
         </div>
       )}
     </>
+  );
+};
+
+const CambiosPendientes = ({ cambios }) => {
+  if (!cambios) return null;
+  const alDia = !cambios.pendientes;
+  return (
+    <div id="estado-replicacion-cambios" className="col-span-2 rounded-md border border-slate-200 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Insignia tono={alDia ? 'verde' : 'ambar'} icono={alDia ? 'CheckCircle' : 'Clock'}>{alDia ? 'Réplica al día' : `${AdminView.formatoNumero(cambios.pendientes)} cambios por aplicar`}</Insignia>
+        <span className="text-xs text-slate-600">Último cambio #{cambios.ultimo_cambio || 0} · confirmado hasta #{cambios.confirmado || 0}</span>
+      </div>
+      <p className="text-xs text-slate-600 mt-2">
+        {AdminView.formatoNumero(cambios.cambios_24h || 0)} cambios capturados en 24 h
+        {cambios.confirmado_hace_segundos != null && ` · la réplica confirmó hace ${cambios.confirmado_hace_segundos} s`}
+      </p>
+    </div>
+  );
+};
+
+const UltimaVerificacion = ({ extraccion }) => {
+  const verificacion = ((extraccion && extraccion.verificaciones) || [])[0];
+  if (!verificacion) return null;
+  const iguales = verificacion.tablas - verificacion.diferencias;
+  return (
+    <div id="estado-replicacion-verificacion" className="col-span-2 flex flex-wrap items-center gap-2">
+      <Insignia tono={verificacion.diferencias ? 'ambar' : 'verde'} icono="ShieldCheck">{iguales} de {verificacion.tablas} tablas idénticas</Insignia>
+      <span className="text-xs text-slate-600">
+        Verificada hace {verificacion.hace_segundos} s por huella (conteo + md5)
+        {(verificacion.reparadas || []).length ? ` · reparadas: ${verificacion.reparadas.join(', ')}` : ''}
+      </span>
+    </div>
   );
 };
 
@@ -937,9 +1012,11 @@ const EstadoReplicacion = ({ estado }) => {
   const suscriptores = replicacion.suscriptores || [];
   return (
     <TarjetaSeccion titulo="Replicación" idTitulo="estado-replicacion"
-      descripcion="El servidor réplica copia cada minuto el catálogo, el stock y los pedidos (sin datos personales) desde la tienda con postgres_fdw y MERGE.">
+      descripcion="Un trigger anota cada cambio de la tienda (sin datos personales); la réplica los aplica cada minuto en orden, confirma hasta dónde llegó y cada 10 minutos compara las huellas de las 12 tablas.">
       <dl className="grid grid-cols-2 gap-3 text-sm">
+        <CambiosPendientes cambios={replicacion.cambios} />
         <UltimaSincronizacion extraccion={replicacion.extraccion} />
+        <UltimaVerificacion extraccion={replicacion.extraccion} />
         <div><dt className="text-slate-600">Publicación</dt><dd className="font-semibold">{replicacion.publicacion ? `${replicacion.publicacion.nombre} (${replicacion.publicacion.tablas} tablas)` : 'No configurada'}</dd></div>
         <div><dt className="text-slate-600">Suscripciones nativas</dt><dd className="font-semibold">{suscriptores.length}</dd></div>
         {suscriptores.map(suscriptor => (
@@ -1014,6 +1091,7 @@ const EstadoBaseDeDatos = () => {
       <EstadoReplicacion estado={estado} />
       <EstadoFragmentos estado={estado} />
       <EstadoParalelismo estado={estado} />
+      <MapaDistribucion estado={estado} />
     </div>
   );
 };
@@ -1064,6 +1142,8 @@ const ReportesDw = () => {
   );
 };
 
+const TONO_DE_ROL = { ADMIN_PRINCIPAL: 'verde', ADMIN: 'azul', VENTAS: 'ambar', BODEGA: 'ambar', CLIENTE_REGISTRADO: 'gris' };
+
 const FilaUsuario = ({ usuario }) => {
   const [rol, setRol] = React.useState(usuario.rol);
   const [guardando, setGuardando] = React.useState(false);
@@ -1080,9 +1160,10 @@ const FilaUsuario = ({ usuario }) => {
       <td className="px-3 py-2.5">
         <span className="block font-medium">{usuario.nombre}{usuario.es_yo && <span className="text-slate-600 font-normal"> (tú)</span>}</span>
         <span className="block text-xs text-slate-600">{usuario.email}</span>
+        {usuario.cedula && <span className="block text-xs text-slate-500 font-mono">Cédula {usuario.cedula}</span>}
       </td>
       <td className="px-3 py-2.5">
-        <Insignia tono={usuario.rol === 'CLIENTE_REGISTRADO' ? 'gris' : usuario.rol === 'ADMIN' ? 'azul' : 'verde'} icono={usuario.rol === 'CLIENTE_REGISTRADO' ? 'User' : 'ShieldCheck'}>
+        <Insignia tono={TONO_DE_ROL[usuario.rol] || 'gris'} icono={usuario.rol === 'CLIENTE_REGISTRADO' ? 'User' : 'ShieldCheck'}>
           {AdminView.ROL_LABELS[usuario.rol] || usuario.rol}
         </Insignia>
       </td>
@@ -1093,8 +1174,7 @@ const FilaUsuario = ({ usuario }) => {
           ? <span className="flex flex-wrap items-center gap-2">
               <label htmlFor={idSelector} className="sr-only">Rol de {usuario.nombre}</label>
               <select id={idSelector} className="rounded-md border border-slate-300 px-2 py-1.5 text-sm bg-white" value={rol} onChange={evento => setRol(evento.target.value)}>
-                <option value="CLIENTE_REGISTRADO">Cliente</option>
-                <option value="ADMIN">Administrador</option>
+                {AdminView.ROLES_ASIGNABLES.map(codigo => <option key={codigo} value={codigo}>{AdminView.ROL_LABELS[codigo]}</option>)}
               </select>
               <button type="button" className={CLASE_BOTON_SECUNDARIO} disabled={guardando || rol === usuario.rol} onClick={guardar}>
                 <Icono nombre="Save" />Guardar rol
@@ -1106,17 +1186,66 @@ const FilaUsuario = ({ usuario }) => {
   );
 };
 
+const NOMBRES_DE_PERMISO = {
+  INVENTARIO_VER: 'Ver inventario',
+  INVENTARIO_EDITAR: 'Crear, editar y precios',
+  STOCK_INGRESAR: 'Ingresos y reposiciones',
+  PEDIDOS_GESTIONAR: 'Gestionar pedidos',
+  DATOS_CLIENTE_VER: 'Ver datos de entrega',
+  REPORTES_VER: 'Reportes',
+  USUARIOS_ADMINISTRAR: 'Usuarios y roles',
+  AUDITORIA_VER: 'Auditoría'
+};
+
+const MatrizDeRoles = () => (
+  <TarjetaSeccion titulo="Qué puede hacer cada rol" idTitulo="matriz-roles"
+    descripcion="Cada función de la base revisa el permiso antes de actuar: ocultar un botón no basta para dar acceso.">
+    <div className="overflow-x-auto">
+      <table id="admin-matriz-roles" className="w-full text-sm">
+        <caption className="sr-only">Permisos de cada rol del personal</caption>
+        <thead className="text-left text-slate-700 border-b border-slate-200">
+          <tr>
+            <th scope="col" className="px-2 py-2">Permiso</th>
+            {AdminView.ROLES_DE_EMPLEADO.map(rol => <th key={rol} scope="col" className="px-2 py-2 text-center">{AdminView.ROL_LABELS[rol]}</th>)}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {Object.entries(NOMBRES_DE_PERMISO).map(([permiso, nombre]) => (
+            <tr key={permiso}>
+              <th scope="row" className="px-2 py-2 font-normal text-left">{nombre}</th>
+              {AdminView.ROLES_DE_EMPLEADO.map(rol => {
+                const tiene = AdminView.PERMISOS_POR_ROL[rol].includes(permiso);
+                return (
+                  <td key={rol} className="px-2 py-2 text-center">
+                    {tiene
+                      ? <Icono nombre="Check" clase="w-4 h-4 inline text-[#047857]" />
+                      : <span className="text-slate-400" aria-hidden="true">–</span>}
+                    <span className="sr-only">{tiene ? 'Sí' : 'No'}</span>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <ul className="mt-3 space-y-1 text-xs text-slate-600">
+      {AdminView.ROLES_DE_EMPLEADO.map(rol => <li key={rol}><strong className="text-[#0F172A]">{AdminView.ROL_LABELS[rol]}:</strong> {AdminView.ROL_DESCRIPCIONES[rol]}</li>)}
+    </ul>
+  </TarjetaSeccion>
+);
+
 const TablaUsuarios = () => {
-  if (!AdminView.esAdminPrincipal()) {
-    return <p className="text-sm text-slate-600">Solo el administrador principal puede ver los usuarios.</p>;
+  if (!AdminView.puede('USUARIOS_ADMINISTRAR')) {
+    return <p className="text-sm text-slate-600">Solo el dueño de la tienda puede ver los usuarios.</p>;
   }
   const usuarios = AdminView.filtrarUsuarios();
   return (
-    <section aria-labelledby="admin-usuarios-title">
-      <div className="flex flex-wrap items-end justify-between gap-4 mb-4">
+    <section aria-labelledby="admin-usuarios-title" className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 id="admin-usuarios-title" className="text-lg font-semibold">Usuarios y roles</h2>
-          <p className="text-sm text-slate-600">Un administrador entra al panel de inventario. Al quitarle el rol, su sesión se cierra.</p>
+          <p className="text-sm text-slate-600">Cada cambio de rol queda en la auditoría. Al cambiar el rol de alguien, su sesión se cierra.</p>
         </div>
         <div>
           <label htmlFor="admin-buscar-usuario" className="block text-sm font-medium text-slate-700 mb-1">Buscar por nombre o correo</label>
@@ -1143,7 +1272,185 @@ const TablaUsuarios = () => {
           </tbody>
         </table>
       </div>
+      <MatrizDeRoles />
     </section>
+  );
+};
+
+const tonoDePedido = paso => (Number(paso) === 4 ? 'verde' : Number(paso) <= 0 ? 'rojo' : 'ambar');
+
+const FilaPedido = ({ pedido }) => {
+  const siguiente = AdminView.siguientePaso(pedido);
+  return (
+    <tr data-pedido={pedido.numero}>
+      <td className="px-3 py-3 align-top">
+        <span className="block font-mono text-xs font-semibold">{pedido.numero}</span>
+        <span className="block text-xs text-slate-600">{AdminView.formatoFecha(pedido.fecha)}</span>
+      </td>
+      <td className="px-3 py-3 align-top">
+        <span className="block">{pedido.cliente}</span>
+        <span className="block text-xs text-slate-600">{pedido.ciudad}</span>
+      </td>
+      <td className="px-3 py-3 align-top text-xs">
+        <ul className="space-y-0.5 min-w-[12rem]">
+          {(pedido.productos || []).map(item => (
+            <li key={`${item.sku}-${item.grado}`}>{item.cantidad} × {item.nombre} <span className="text-slate-500">({AdminView.GRADE_LABELS[item.grado] || item.grado})</span></li>
+          ))}
+        </ul>
+      </td>
+      <td className="px-3 py-3 align-top text-right tabular-nums">{AdminView.formatoPrecio(pedido.total)}</td>
+      <td className="px-3 py-3 align-top">
+        <Insignia tono={tonoDePedido(pedido.paso)} icono={Number(pedido.paso) === 4 ? 'CheckCircle' : Number(pedido.paso) <= 0 ? 'XCircle' : 'Clock'}>{pedido.estado}</Insignia>
+        <span className="block text-xs text-slate-600 mt-1">{pedido.metodo_pago === 'EFECTIVO' ? 'Efectivo' : 'Tarjeta'} · {AdminView.ENTREGA_LABELS[pedido.metodo_entrega] || pedido.metodo_entrega}</span>
+      </td>
+      <td className="px-3 py-3 align-top">
+        <div className="flex flex-col items-stretch gap-2 min-w-[11rem]">
+          {siguiente && (
+            <button type="button" data-action="avanzar" className="inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-[#047857] hover:bg-[#065F46] rounded-md px-3 py-2"
+              onClick={() => AdminControlador.avanzarPedido(pedido.numero)}>
+              <Icono nombre="ArrowRight" clase="w-3.5 h-3.5" />{siguiente}
+            </button>
+          )}
+          {pedido.puede_ver_datos && (
+            <button type="button" data-action="entrega" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F172A] border border-slate-300 hover:border-[#0F172A] rounded-md px-3 py-2"
+              onClick={() => AdminControlador.verEntrega(pedido.numero)} aria-label={`Ver datos de entrega del pedido ${pedido.numero}`}>
+              <Icono nombre="MapPin" clase="w-3.5 h-3.5" />Datos de entrega
+            </button>
+          )}
+          {AdminView.sePuedeCancelar(pedido) && (
+            <button type="button" data-action="cancelar" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#BE123C] border border-[#BE123C] hover:bg-rose-50 rounded-md px-3 py-2"
+              onClick={() => AdminControlador.abrirDialogo('cancelar-pedido', null, pedido.numero)} aria-label={`Cancelar el pedido ${pedido.numero}`}>
+              <Icono nombre="XCircle" clase="w-3.5 h-3.5" />Cancelar pedido
+            </button>
+          )}
+        </div>
+      </td>
+    </tr>
+  );
+};
+
+const TablaPedidos = () => {
+  const pedidos = AdminView.filtrarPedidos();
+  const filtros = [['activos', 'En curso'], ['cerrados', 'Entregados y cancelados'], ['todos', 'Todos']];
+  return (
+    <section aria-labelledby="admin-pedidos-title" className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 id="admin-pedidos-title" className="text-lg font-semibold">Pedidos</h2>
+          <p className="text-sm text-slate-600">El nombre del cliente aparece enmascarado. Los datos de entrega se abren solo cuando hacen falta y cada consulta queda registrada.</p>
+        </div>
+        <div role="group" aria-label="Filtrar pedidos" className="flex flex-wrap gap-2">
+          {filtros.map(([valor, texto]) => (
+            <button key={valor} type="button" aria-pressed={AdminView.filtroPedidos === valor ? 'true' : 'false'}
+              className={`text-sm font-semibold rounded-md border px-3 py-1.5 ${AdminView.filtroPedidos === valor ? 'bg-[#0F172A] text-white border-[#0F172A]' : 'bg-white text-[#0F172A] border-slate-300'}`}
+              onClick={() => AdminControlador.filtrarPedidos(valor)}>{texto}</button>
+          ))}
+        </div>
+      </div>
+      <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+        <table id="admin-pedidos" className="w-full text-sm">
+          <caption className="sr-only">Pedidos de la tienda</caption>
+          <thead className="bg-slate-50 text-left font-semibold text-slate-700 border-b border-slate-200">
+            <tr>
+              <th scope="col" className="px-3 py-2.5">Pedido</th>
+              <th scope="col" className="px-3 py-2.5">Cliente</th>
+              <th scope="col" className="px-3 py-2.5">Productos</th>
+              <th scope="col" className="px-3 py-2.5 text-right">Total</th>
+              <th scope="col" className="px-3 py-2.5">Estado</th>
+              <th scope="col" className="px-3 py-2.5">Acciones</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {pedidos.length
+              ? pedidos.map(pedido => <FilaPedido key={`${pedido.numero}-${pedido.paso}`} pedido={pedido} />)
+              : <tr><td colSpan="6" className="px-3 py-8 text-center text-slate-600">No hay pedidos en esta lista.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+};
+
+const RegistroAuditoria = () => {
+  if (!AdminView.puede('AUDITORIA_VER')) {
+    return <p className="text-sm text-slate-600">Solo el dueño de la tienda puede ver la auditoría.</p>;
+  }
+  const registros = AdminView.auditoria || [];
+  return (
+    <section aria-labelledby="admin-auditoria-title" className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 id="admin-auditoria-title" className="text-lg font-semibold">Auditoría</h2>
+          <p className="text-sm text-slate-600">Registro de solo lectura: nadie puede editarlo ni borrarlo, ni siquiera el dueño. Muestra los últimos 200 eventos.</p>
+        </div>
+        <button type="button" className={CLASE_BOTON_SECUNDARIO} onClick={AdminControlador.cargarAuditoria}>
+          <Icono nombre="RefreshCw" />Actualizar
+        </button>
+      </div>
+      <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+        <table id="admin-auditoria" className="w-full text-sm">
+          <caption className="sr-only">Eventos de seguridad registrados</caption>
+          <thead className="bg-slate-50 text-left font-semibold text-slate-700 border-b border-slate-200">
+            <tr>
+              <th scope="col" className="px-3 py-2.5">Fecha</th>
+              <th scope="col" className="px-3 py-2.5">Acción</th>
+              <th scope="col" className="px-3 py-2.5">Quién</th>
+              <th scope="col" className="px-3 py-2.5">Sobre</th>
+              <th scope="col" className="px-3 py-2.5">Detalle</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {registros.length
+              ? registros.map(registro => (
+                  <tr key={registro.id}>
+                    <td className="px-3 py-2.5 whitespace-nowrap text-slate-600">{AdminView.formatoFecha(registro.fecha)}</td>
+                    <td className="px-3 py-2.5">{AdminView.ACCION_LABELS[registro.accion] || registro.accion}</td>
+                    <td className="px-3 py-2.5">{registro.actor}<span className="block text-xs text-slate-600">{AdminView.ROL_LABELS[registro.rol] || registro.rol}</span></td>
+                    <td className="px-3 py-2.5 font-mono text-xs">{registro.objetivo}</td>
+                    <td className="px-3 py-2.5 text-xs text-slate-600">{AdminView.detalleDeAuditoria(registro)}</td>
+                  </tr>
+                ))
+              : <tr><td colSpan="5" className="px-3 py-8 text-center text-slate-600">Todavía no hay eventos registrados.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+};
+
+const DialogoEntrega = ({ entrega }) => (
+  <VentanaDialogo titulo={`Datos de entrega · ${entrega.numero}`} idTitulo="dialogo-entrega-titulo">
+    <p className="text-sm text-[#92400E] bg-[#FEF3C7] rounded-md px-3 py-2 mb-4 flex items-start gap-2">
+      <Icono nombre="ShieldCheck" clase="w-4 h-4 mt-0.5" />Esta consulta quedó registrada en la auditoría. Usa estos datos solo para entregar el pedido.
+    </p>
+    <dl id="dialogo-entrega-datos" className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-2 text-sm">
+      <dt className="text-slate-600">Nombre</dt><dd className="font-medium">{entrega.nombre}</dd>
+      <dt className="text-slate-600">Teléfono</dt><dd>{entrega.telefono || 'No registrado'}</dd>
+      <dt className="text-slate-600">Correo</dt><dd>{entrega.email}</dd>
+      <dt className="text-slate-600">Entrega</dt><dd>{AdminView.ENTREGA_LABELS[entrega.metodo_entrega] || entrega.metodo_entrega}</dd>
+      <dt className="text-slate-600">Dirección</dt><dd>{entrega.direccion}</dd>
+      <dt className="text-slate-600">Cédula</dt><dd className="font-mono">{entrega.cedula}</dd>
+    </dl>
+    <div className="flex justify-end mt-5">
+      <button type="button" className={CLASE_BOTON_SECUNDARIO} onClick={AdminControlador.cerrarDialogo}>Cerrar</button>
+    </div>
+  </VentanaDialogo>
+);
+
+const DialogoCancelarPedido = ({ numero }) => {
+  const [cancelando, setCancelando] = React.useState(false);
+  const cancelar = async () => {
+    setCancelando(true);
+    await AdminControlador.cancelarPedido(numero);
+  };
+  return (
+    <VentanaDialogo titulo={`¿Cancelar el pedido ${numero}?`} idTitulo="dialogo-cancelar-pedido-titulo">
+      <p className="text-sm text-slate-700">El stock de cada producto vuelve al inventario y el cliente verá el pedido como cancelado. Esta acción no se puede deshacer.</p>
+      <div className="flex flex-wrap justify-end gap-2 mt-5">
+        <button type="button" className={CLASE_BOTON_SECUNDARIO} onClick={AdminControlador.cerrarDialogo}>Volver</button>
+        <button type="button" disabled={cancelando} className={CLASE_BOTON_PELIGRO} onClick={cancelar}><Icono nombre="XCircle" />Cancelar pedido</button>
+      </div>
+    </VentanaDialogo>
   );
 };
 
@@ -1384,6 +1691,8 @@ const DialogoEliminar = ({ producto }) => {
 
 const DialogoActual = () => {
   const dialogo = AdminView.dialogo;
+  if (dialogo && dialogo.tipo === 'entrega' && AdminView.entrega) return <DialogoEntrega entrega={AdminView.entrega} />;
+  if (dialogo && dialogo.tipo === 'cancelar-pedido') return <DialogoCancelarPedido numero={dialogo.numero} />;
   const producto = dialogo ? AdminView.producto(dialogo.sku) : null;
   if (!producto) return null;
   const componentes = { editar: DialogoEditar, ingreso: DialogoIngreso, eliminar: DialogoEliminar };
@@ -1413,10 +1722,13 @@ const ContenidoPestana = () => {
     nuevo: FormularioNuevoProducto,
     movimientos: HistorialMovimientos,
     reposiciones: ListaReposiciones,
+    pedidos: TablaPedidos,
     reportes: ReportesDw,
-    usuarios: TablaUsuarios
+    usuarios: TablaUsuarios,
+    auditoria: RegistroAuditoria
   };
-  const Componente = contenidos[AdminView.pestana] || ResumenInventario;
+  const permitida = AdminView.pestanasVisibles().some(pestana => pestana.id === AdminView.pestana);
+  const Componente = (permitida && contenidos[AdminView.pestana]) || contenidos[AdminView.pestanaInicial()] || ResumenInventario;
   return <div id="admin-contenido" role="tabpanel" aria-labelledby={`tab-${AdminView.pestana}`}><Componente /></div>;
 };
 
@@ -1427,11 +1739,14 @@ const Inventario = () => (
         <p className="text-sm font-semibold text-[#1D4ED8]">Administración</p>
         <h1 id="admin-panel-title" tabIndex="-1" className="text-2xl font-semibold">Panel de administración</h1>
         {AdminView.pestana !== 'productos' && <p className="text-sm text-slate-600">{AdminView.products.length} productos en el inventario</p>}
+        <p id="admin-rol-actual" className="text-sm text-slate-600 mt-1">
+          Entraste como <strong className="text-[#0F172A]">{AdminView.ROL_LABELS[(AdminView.usuarioActual() || {}).rol] || 'Personal'}</strong>
+        </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={CLASE_BOTON_AVANZAR} onClick={() => AdminControlador.cambiarPestana('nuevo')}>
+        {AdminView.puede('INVENTARIO_EDITAR') && <button type="button" className={CLASE_BOTON_AVANZAR} onClick={() => AdminControlador.cambiarPestana('nuevo')}>
           <Icono nombre="PackagePlus" />Nuevo producto
-        </button>
+        </button>}
         <button type="button" id="admin-logout" onClick={AdminControlador.logout} className={CLASE_BOTON_SECUNDARIO}>
           <Icono nombre="LogOut" />Cerrar sesión
         </button>

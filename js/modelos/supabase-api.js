@@ -35,7 +35,25 @@ const SupabaseAPI = {
     USUARIO_NO_EXISTE: 'No existe ninguna cuenta con ese correo.',
     BOLSA_NO_VALIDA: 'No pudimos revisar tu bolsa. Vuelve a cargar la página.',
     BOLSA_MUY_GRANDE: 'Tu bolsa tiene demasiados productos distintos (máximo 50).',
-    SOLO_SUPABASE: 'Esta función usa el Data Warehouse de Supabase: no está disponible con la base SQLite local.'
+    SOLO_SUPABASE: 'Esta función usa el Data Warehouse de Supabase: no está disponible con la base SQLite local.',
+    CUENTA_BLOQUEADA: 'Demasiados intentos fallidos. Por seguridad espera 15 minutos antes de volver a intentarlo.',
+    SIN_PERMISO: 'Tu rol no tiene permiso para esta acción.',
+    DIRECCION_INVALIDA: 'La dirección debe tener al menos 8 caracteres.',
+    PEDIDO_NO_AVANZA: 'Este pedido ya fue entregado o cancelado.',
+    CUENTA_DE_EMPLEADO: 'Las cuentas del personal no se eliminan desde aquí: pide al dueño que cambie tu rol primero.',
+    PEDIDOS_EN_CURSO: 'Tienes pedidos en curso. Podrás eliminar tu cuenta cuando se entreguen o los canceles.',
+    REPLICA_SOLO_LECTURA: 'La réplica es de solo lectura: los cambios se hacen en el servidor principal.'
+  },
+
+  errorDeNegocio(codigo, detalle = '') {
+    const texto = this.ERRORS[codigo];
+    const err = new Error(typeof texto === 'function' ? texto(detalle) : (texto || codigo || 'Error de base de datos'));
+    err.code = codigo;
+    return err;
+  },
+
+  esRespuestaDeError(data) {
+    return !!(data && typeof data === 'object' && !Array.isArray(data) && typeof data.error === 'string' && this.ERRORS[data.error]);
   },
 
   client() {
@@ -58,11 +76,13 @@ const SupabaseAPI = {
     if (error) {
       const msg = error.message || '';
       const code = Object.keys(this.ERRORS).find(k => msg.startsWith(k) || msg.includes(k));
-      const text = this.ERRORS[code];
-      const err = new Error(typeof text === 'function' ? text(msg.split(':').slice(1).join(':')) : (text || msg || 'Error de base de datos'));
-      err.code = code;
-      throw err;
+      if (!code) {
+        const err = new Error(msg || 'Error de base de datos');
+        throw err;
+      }
+      throw this.errorDeNegocio(code, msg.split(':').slice(1).join(':'));
     }
+    if (this.esRespuestaDeError(data)) throw this.errorDeNegocio(data.error);
     return data;
   },
 
@@ -76,7 +96,8 @@ const SupabaseAPI = {
       city: row.ciudad || '',
       address: row.direccion_principal || '',
       token: row.token_sesion,
-      rol: row.rol || 'CLIENTE_REGISTRADO'
+      rol: row.rol || 'CLIENTE_REGISTRADO',
+      permisos: Array.isArray(row.permisos) ? row.permisos : []
     };
   },
 
@@ -227,6 +248,34 @@ const SupabaseAPI = {
 
   async adminCambiarRol(token, email, rol) {
     return this.rpc('admin_cambiar_rol', { p_token: token, p_email: email, p_rol: rol });
+  },
+
+  async adminListarPedidos(token) {
+    return (await this.rpc('admin_listar_pedidos', { p_token: token })) || [];
+  },
+
+  async adminVerEntrega(token, numero) {
+    return this.rpc('admin_ver_entrega', { p_token: token, p_numero: numero });
+  },
+
+  async adminAvanzarPedido(token, numero) {
+    return this.rpc('admin_avanzar_pedido', { p_token: token, p_numero: numero });
+  },
+
+  async adminCancelarPedido(token, numero) {
+    return this.rpc('admin_cancelar_pedido', { p_token: token, p_numero: numero });
+  },
+
+  async adminListarAuditoria(token) {
+    return (await this.rpc('admin_listar_auditoria', { p_token: token })) || [];
+  },
+
+  async exportarMisDatos(token) {
+    return this.rpc('exportar_mis_datos', { p_token: token });
+  },
+
+  async eliminarMiCuenta(token, password) {
+    return this.rpc('eliminar_mi_cuenta', { p_token: token, p_password: password });
   }
 };
 

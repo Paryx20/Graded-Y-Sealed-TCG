@@ -28,6 +28,7 @@ function load(rpcImpl) {
   const elements = new Map();
   const sandbox = {
     console,
+    Store: { data: { currentUser: { rol: 'ADMIN_PRINCIPAL', token: 'tok' } } },
     sessionStorage: { _m: new Map(), getItem(k) { return this._m.get(k) ?? null; }, setItem(k, v) { this._m.set(k, v); }, removeItem(k) { this._m.delete(k); } },
     SupabaseConfig: {
       getClient: () => ({
@@ -124,7 +125,8 @@ test('El botón del panel solo se muestra a usuarios con rol ADMIN y la página 
   const pages = ['index.html', ...fs.readdirSync(path.join(ROOT, 'pages')).filter(f => f.endsWith('.html')).map(f => `pages/${f}`)];
   for (const page of pages) assert.match(read(page), /id="btn-nav-admin"[^>]*class="hidden /, `${page} trae el botón oculto`);
   const appJs = read('js/controladores/app.js');
-  assert.match(appJs, /esAdministrador\(\) \{[\s\S]{0,160}rol === 'ADMIN'/);
+  assert.match(appJs, /ROLES_DEL_PANEL: \['ADMIN_PRINCIPAL', 'ADMIN', 'VENTAS', 'BODEGA'\]/);
+  assert.match(appJs, /esAdministrador\(\) \{[\s\S]{0,160}ROLES_DEL_PANEL\.includes\(usuario\.rol\)/);
   assert.match(appJs, /mostrarBotonAdmin/);
 });
 
@@ -132,9 +134,11 @@ test('Las funciones SQL de admin exigen el rol en el servidor', () => {
   const sql = read('base-datos/supabase/admin_rpc.sql');
   for (const fn of ['admin_listar_productos', 'admin_actualizar_precio', 'admin_cambiar_activo', 'admin_crear_producto', 'admin_eliminar_producto']) {
     const body = sql.slice(sql.indexOf(`function public.${fn}`));
-    assert.ok(body.slice(0, 600).includes('_exigir_admin(p_token)'), `${fn} valida el rol`);
+    assert.match(body.slice(0, 600), /_exigir_permiso\(p_token, 'INVENTARIO_(VER|EDITAR)'\)/, `${fn} valida el permiso`);
   }
-  assert.match(sql, /rol = 'ADMIN'/);
-  assert.match(sql, /revoke all on function public\._exigir_admin/);
+  const seguridad = read('base-datos/supabase/seguridad.sql');
+  assert.match(seguridad, /function public\._exigir_permiso/);
+  assert.match(seguridad, /revoke all on function public\._exigir_permiso/);
+  assert.ok(!/_exigir_admin\(/.test(sql), 'ya no queda el chequeo antiguo de un solo rol');
   assert.ok(!/@[a-z0-9-]+\.[a-z]{2,}/i.test(sql.replace(/'<correo>'/, '')), 'no hay correos reales en el SQL');
 });

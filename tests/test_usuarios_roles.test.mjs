@@ -55,17 +55,20 @@ test('Solo el administrador principal ve la lista de usuarios, sin cédula ni to
   } finally { await s.cerrar(); }
 });
 
-test('El principal da y quita el rol ADMIN; al quitarlo se cierra la sesión de esa cuenta', async () => {
+test('El dueño da y quita roles; cada cambio cierra la sesión de esa cuenta y entra con los permisos nuevos', async () => {
   const s = await iniciar();
   try {
     const principal = s.tokens['principal@prueba.test'];
     const ascenso = await s.rpc('admin_cambiar_rol', { p_token: principal, p_email: 'cliente@prueba.test', p_rol: 'ADMIN' });
     assert.equal(ascenso.data.rol, 'ADMIN');
-    assert.ok(Array.isArray((await s.rpc('admin_listar_productos', { p_token: s.tokens['cliente@prueba.test'] })).data), 'ya entra al panel');
+    assert.equal((await s.rpc('admin_listar_productos', { p_token: s.tokens['cliente@prueba.test'] })).error, 'NO_AUTORIZADO', 'la sesión anterior ya no vale');
+    const nuevaSesion = await s.rpc('iniciar_sesion', { p_email: 'cliente@prueba.test', p_password: 'secreto123' });
+    assert.ok(nuevaSesion.data.permisos.includes('INVENTARIO_EDITAR'));
+    assert.ok(Array.isArray((await s.rpc('admin_listar_productos', { p_token: nuevaSesion.data.token_sesion })).data), 'ya entra al panel');
     await s.rpc('admin_cambiar_rol', { p_token: principal, p_email: 'segundo@prueba.test', p_rol: 'CLIENTE_REGISTRADO' });
-    const fila = s.db.prepare("select rol, token_sesion from usuarios where email = 'segundo@prueba.test'").get();
+    const fila = s.db.prepare("select rol, token_hash from usuarios where email = 'segundo@prueba.test'").get();
     assert.equal(fila.rol, 'CLIENTE_REGISTRADO');
-    assert.equal(fila.token_sesion, null);
+    assert.equal(fila.token_hash, null);
   } finally { await s.cerrar(); }
 });
 
@@ -83,24 +86,73 @@ test('Las reglas del cambio de rol devuelven sus códigos de error', async () =>
   } finally { await s.cerrar(); }
 });
 
-test('Una base SQLite anterior acepta el rol ADMIN_PRINCIPAL sin perder cuentas ni direcciones', () => {
+const TABLAS_V30 = `
+create table usuarios (
+  cedula_ruc text primary key, nombre text not null, email text not null unique, telefono text,
+  rol text not null default 'CLIENTE_REGISTRADO' check (rol in ('CLIENTE_REGISTRADO', 'ADMIN', 'ADMIN_PRINCIPAL')),
+  password_hash text not null, token_sesion text unique, ultimo_acceso text,
+  creado_en text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  actualizado_en text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')));
+create table direcciones_envio (
+  direccion_id integer primary key autoincrement, usuario_cedula text not null references usuarios (cedula_ruc),
+  calle_principal text not null, ciudad text not null, es_predeterminada integer not null default 0,
+  creado_en text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')));
+create table metodos_pago_tokenizados (
+  token_tarjeta text primary key, usuario_cedula text not null references usuarios (cedula_ruc), marca_tarjeta text not null,
+  ultimos_4_digitos text not null, titular text not null, mes_expiracion integer not null, anio_expiracion integer not null,
+  creado_en text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')));
+create table ordenes_compra (
+  numero_orden text primary key, usuario_cedula text not null references usuarios (cedula_ruc),
+  fecha_creacion text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')), estado text not null default 'En preparación',
+  subtotal real not null, impuesto_iva real not null, tarifa_envio real not null, total real not null, metodo_pago text not null,
+  token_tarjeta text, metodo_entrega text not null, direccion_envio_id integer, guia_tracking text unique,
+  paso_tracking integer not null default 1, intentos_verificacion integer not null default 0, detalle text not null);`;
+
+const crearBaseV30 = ruta => {
+  const vieja = abrirBase(ruta);
+  vieja.exec('pragma foreign_keys = off');
+  vieja.exec('drop table ordenes_compra; drop table metodos_pago_tokenizados; drop table direcciones_envio; drop table usuarios;');
+  vieja.exec(TABLAS_V30);
+  vieja.prepare("insert into usuarios (cedula_ruc, nombre, email, telefono, password_hash, rol) values ('1710034065', 'Cuenta Anterior', 'anterior@prueba.test', '+593 991234567', ?, 'ADMIN_PRINCIPAL')")
+    .run(require('bcryptjs').hashSync('secreto123', 4));
+  vieja.prepare("insert into direcciones_envio (usuario_cedula, calle_principal, ciudad, es_predeterminada) values ('1710034065', 'Av. Amazonas N24-100', 'Quito', 1)").run();
+  vieja.prepare("insert into metodos_pago_tokenizados values ('tok_1', '1710034065', 'Visa', '4242', 'CUENTA ANTERIOR', 12, 2030, '2026-01-01')").run();
+  vieja.prepare(`insert into ordenes_compra (numero_orden, usuario_cedula, subtotal, impuesto_iva, tarifa_envio, total, metodo_pago, token_tarjeta, metodo_entrega, direccion_envio_id, paso_tracking, detalle)
+                 values ('#PKM-V30', '1710034065', 10, 0, 5, 15, 'TARJETA', 'tok_1', 'courier', 1, 4, ?)`)
+    .run(JSON.stringify({ orderId: '#PKM-V30', buyerName: 'Cuenta Anterior', buyerId: '1710034065', shippingAddress: 'Av. Amazonas N24-100, Quito', shippingCity: 'Quito' }));
+  vieja.close();
+};
+
+test('Una base SQLite v30 pasa a usuario_id y cifra los datos personales sin perder cuentas, direcciones ni pedidos', async () => {
   const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'gstcg-roles-'));
   const ruta = path.join(carpeta, 'tienda.sqlite');
   try {
-    const vieja = abrirBase(ruta);
-    const definicion = vieja.prepare("select sql from sqlite_master where name = 'usuarios'").get().sql;
-    vieja.exec('pragma foreign_keys = off');
-    vieja.exec(definicion.replace(", 'ADMIN_PRINCIPAL'", '').replace(/create table usuarios/i, 'create table usuarios_v28'));
-    vieja.exec('drop table usuarios; alter table usuarios_v28 rename to usuarios;');
-    vieja.prepare("insert into usuarios (cedula_ruc, nombre, email, password_hash) values ('1710034065', 'Cuenta Anterior', 'anterior@prueba.test', 'x')").run();
-    vieja.prepare("insert into direcciones_envio (usuario_cedula, calle_principal, ciudad) values ('1710034065', 'Av. Amazonas N24-100', 'Quito')").run();
-    vieja.close();
+    crearBaseV30(ruta);
     const db = abrirBase(ruta);
-    assert.match(db.prepare("select sql from sqlite_master where name = 'usuarios'").get().sql, /ADMIN_PRINCIPAL/);
-    db.prepare("update usuarios set rol = 'ADMIN_PRINCIPAL' where email = 'anterior@prueba.test'").run();
-    assert.equal(db.prepare('select count(*) n from direcciones_envio').get().n, 1);
+    assert.ok(fs.existsSync(path.join(carpeta, 'clave-datos.key')), 'la clave vive junto a la base, fuera del repositorio');
+    const usuario = db.prepare("select * from usuarios where email = 'anterior@prueba.test'").get();
+    assert.match(usuario.usuario_id, /^[0-9a-f-]{36}$/);
+    assert.equal(usuario.rol, 'ADMIN_PRINCIPAL');
+    assert.ok(!usuario.cedula_cifrada.includes('1710034065') && !usuario.telefono_cifrado.includes('99123'));
+    const direccion = db.prepare('select * from direcciones_envio').get();
+    assert.ok(direccion.calle_cifrada && !direccion.calle_cifrada.includes('Amazonas'));
+    const orden = db.prepare('select * from ordenes_compra').get();
+    assert.ok(!orden.detalle.includes('Cuenta Anterior') && orden.datos_comprador_cifrados);
     assert.equal(db.prepare('pragma foreign_key_check').all().length, 0);
-    db.close();
+    const servidor = crearApp(db).listen(0);
+    await new Promise(r => servidor.once('listening', r));
+    try {
+      const base = `http://127.0.0.1:${servidor.address().port}`;
+      const rpc = async (fn, args) => (await fetch(`${base}/api/rpc/${fn}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args) })).json();
+      const sesion = await rpc('iniciar_sesion', { p_email: 'anterior@prueba.test', p_password: 'secreto123' });
+      assert.equal(sesion.data.cedula_ruc, '1710034065');
+      assert.equal(sesion.data.direccion_principal, 'Av. Amazonas N24-100');
+      const pedidos = await rpc('listar_mis_ordenes', { p_token: sesion.data.token_sesion });
+      assert.equal(pedidos.data[0].buyerName, 'Cuenta Anterior');
+    } finally {
+      await new Promise(r => servidor.close(r));
+      db.close();
+    }
   } finally {
     try { fs.rmSync(carpeta, { recursive: true, force: true, maxRetries: 3 }); } catch (err) { }
   }
@@ -156,8 +208,8 @@ test('Las RPC de usuarios en Supabase exigen el rol principal', () => {
   const sql = read('base-datos/supabase/admin_rpc.sql');
   ['admin_listar_usuarios', 'admin_cambiar_rol'].forEach(fn => {
     const cuerpo = sql.slice(sql.indexOf(`function public.${fn}`));
-    assert.ok(cuerpo.slice(0, 300).includes('_exigir_admin_principal(p_token)'), `${fn} exige al principal`);
+    assert.ok(cuerpo.slice(0, 400).includes("_exigir_permiso(p_token, 'USUARIOS_ADMINISTRAR', 'SOLO_ADMIN_PRINCIPAL')"), `${fn} exige al dueño`);
   });
-  assert.match(sql, /'ADMIN_PRINCIPAL'\)\);/);
-  assert.match(read('js/controladores/app.js'), /usuario\.rol === 'ADMIN_PRINCIPAL'/);
+  assert.match(sql, /p_rol not in \('CLIENTE_REGISTRADO', 'ADMIN', 'BODEGA', 'VENTAS'\)/);
+  assert.match(read('js/vistas/admin.js'), /usuario\.rol === 'ADMIN_PRINCIPAL'/);
 });

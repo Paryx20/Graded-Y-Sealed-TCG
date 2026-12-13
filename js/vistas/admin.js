@@ -6,15 +6,52 @@ const AdminView = {
   ENERGIAS: ['Incoloro', 'Fuego', 'Agua', 'Planta', 'Eléctrico', 'Psíquico', 'Lucha', 'Oscuridad', 'Metal', 'Dragón', 'Hada'],
   RAREZAS: ['Común', 'Poco común', 'Rara', 'Holo Rare', 'Double Rare', 'Ultra Rare', 'Illustration Rare', 'Special Illustration Rare', 'Secret Rare', 'Promo'],
   PESTANAS: [
-    { id: 'resumen', titulo: 'Resumen', icono: 'LayoutDashboard' },
-    { id: 'productos', titulo: 'Productos', icono: 'Package' },
-    { id: 'nuevo', titulo: 'Nuevo producto', icono: 'PackagePlus' },
-    { id: 'movimientos', titulo: 'Movimientos de stock', icono: 'ArrowLeftRight' },
-    { id: 'reposiciones', titulo: 'Reposiciones', icono: 'Truck' },
-    { id: 'reportes', titulo: 'Reportes', icono: 'TrendingUp' },
-    { id: 'usuarios', titulo: 'Usuarios', icono: 'Users', soloPrincipal: true }
+    { id: 'resumen', titulo: 'Resumen', icono: 'LayoutDashboard', permiso: 'INVENTARIO_VER' },
+    { id: 'productos', titulo: 'Productos', icono: 'Package', permiso: 'INVENTARIO_VER' },
+    { id: 'nuevo', titulo: 'Nuevo producto', icono: 'PackagePlus', permiso: 'INVENTARIO_EDITAR' },
+    { id: 'movimientos', titulo: 'Movimientos de stock', icono: 'ArrowLeftRight', permiso: 'INVENTARIO_VER' },
+    { id: 'reposiciones', titulo: 'Reposiciones', icono: 'Truck', permiso: 'STOCK_INGRESAR' },
+    { id: 'pedidos', titulo: 'Pedidos', icono: 'ShoppingBag', permiso: 'PEDIDOS_GESTIONAR' },
+    { id: 'reportes', titulo: 'Reportes', icono: 'TrendingUp', permiso: 'REPORTES_VER' },
+    { id: 'usuarios', titulo: 'Usuarios', icono: 'Users', permiso: 'USUARIOS_ADMINISTRAR' },
+    { id: 'auditoria', titulo: 'Auditoría', icono: 'ShieldCheck', permiso: 'AUDITORIA_VER' }
   ],
-  ROL_LABELS: { ADMIN_PRINCIPAL: 'Administrador principal', ADMIN: 'Administrador', CLIENTE_REGISTRADO: 'Cliente' },
+  PERMISOS_POR_ROL: {
+    ADMIN_PRINCIPAL: ['INVENTARIO_VER', 'INVENTARIO_EDITAR', 'STOCK_INGRESAR', 'PEDIDOS_GESTIONAR', 'DATOS_CLIENTE_VER', 'REPORTES_VER', 'USUARIOS_ADMINISTRAR', 'AUDITORIA_VER'],
+    ADMIN: ['INVENTARIO_VER', 'INVENTARIO_EDITAR', 'STOCK_INGRESAR', 'PEDIDOS_GESTIONAR', 'REPORTES_VER'],
+    VENTAS: ['INVENTARIO_VER', 'PEDIDOS_GESTIONAR', 'DATOS_CLIENTE_VER'],
+    BODEGA: ['INVENTARIO_VER', 'STOCK_INGRESAR'],
+    CLIENTE_REGISTRADO: []
+  },
+  ROLES_DE_EMPLEADO: ['ADMIN_PRINCIPAL', 'ADMIN', 'VENTAS', 'BODEGA'],
+  ROLES_ASIGNABLES: ['CLIENTE_REGISTRADO', 'VENTAS', 'BODEGA', 'ADMIN'],
+  ROL_LABELS: { ADMIN_PRINCIPAL: 'Dueño', ADMIN: 'Gerente', VENTAS: 'Ventas', BODEGA: 'Bodega', CLIENTE_REGISTRADO: 'Cliente' },
+  ROL_DESCRIPCIONES: {
+    ADMIN_PRINCIPAL: 'Todo el panel, los usuarios, los roles y el registro de auditoría.',
+    ADMIN: 'Inventario, precios, pedidos y reportes. Ve los datos del cliente enmascarados.',
+    VENTAS: 'Pedidos y datos de entrega de cada pedido (cada consulta queda registrada).',
+    BODEGA: 'Inventario de solo lectura, ingresos de mercadería y reposiciones.',
+    CLIENTE_REGISTRADO: 'Compra en la tienda; no entra al panel.'
+  },
+  ACCION_LABELS: {
+    ROL_CAMBIADO: 'Cambio de rol',
+    DATOS_CLIENTE_VISTOS: 'Datos de entrega consultados',
+    PRECIO_CAMBIADO: 'Cambio de precio',
+    PRODUCTO_CREADO: 'Producto creado',
+    PRODUCTO_EDITADO: 'Producto editado',
+    PRODUCTO_ELIMINADO: 'Producto eliminado',
+    PRODUCTO_OCULTO: 'Producto ocultado',
+    PRODUCTO_VISIBLE: 'Producto visible',
+    INGRESO_STOCK: 'Ingreso de mercadería',
+    PEDIDO_AVANZADO: 'Pedido avanzado',
+    PEDIDO_CANCELADO: 'Pedido cancelado por la tienda',
+    LOGIN_BLOQUEADO: 'Cuenta bloqueada por intentos fallidos',
+    PASSWORD_RESTABLECIDA: 'Contraseña restablecida',
+    DATOS_EXPORTADOS: 'El cliente descargó sus datos',
+    CUENTA_ELIMINADA: 'El cliente eliminó su cuenta',
+    ETL_EJECUTADO: 'ETL del Data Warehouse'
+  },
+  PASO_LABELS: { '-1': 'Pago rechazado', 0: 'Cancelado', 1: 'En preparación', 2: 'En camino', 3: 'En reparto', 4: 'Entregado' },
   CATEGORIA_REPORTE: { psa: 'Slabs PSA', raw: 'Cartas raw', sealed: 'Sellados', Total: 'Total' },
   ENTREGA_LABELS: { pickup: 'Retiro en tienda', quito: 'Envío en Quito', courier: 'Courier nacional', Todas: 'Todas' },
   LOW_STOCK: 1,
@@ -32,6 +69,10 @@ const AdminView = {
   midiendo: false,
   usuarios: [],
   busquedaUsuarios: '',
+  pedidos: [],
+  filtroPedidos: 'activos',
+  entrega: null,
+  auditoria: [],
   filters: { search: '', category: 'all', lowStock: false, estado: 'all' },
   pagina: 1,
   pestana: 'resumen',
@@ -133,13 +174,65 @@ const AdminView = {
     return lista.slice((pagina - 1) * this.PAGE_SIZE, pagina * this.PAGE_SIZE);
   },
 
+  usuarioActual() {
+    return typeof Store !== 'undefined' && Store.data ? Store.data.currentUser : null;
+  },
+
   esAdminPrincipal() {
-    const usuario = typeof Store !== 'undefined' && Store.data ? Store.data.currentUser : null;
+    const usuario = this.usuarioActual();
     return !!(usuario && usuario.rol === 'ADMIN_PRINCIPAL');
   },
 
+  permisos(usuario = this.usuarioActual()) {
+    if (!usuario) return [];
+    if (Array.isArray(usuario.permisos) && usuario.permisos.length) return usuario.permisos;
+    return this.PERMISOS_POR_ROL[usuario.rol] || [];
+  },
+
+  puede(permiso, usuario = this.usuarioActual()) {
+    return this.permisos(usuario).includes(permiso);
+  },
+
   pestanasVisibles() {
-    return this.PESTANAS.filter(pestana => !pestana.soloPrincipal || this.esAdminPrincipal());
+    return this.PESTANAS.filter(pestana => this.puede(pestana.permiso));
+  },
+
+  pestanaInicial() {
+    const visibles = this.pestanasVisibles();
+    return visibles.length ? visibles[0].id : 'resumen';
+  },
+
+  pedidoActivo(pedido) {
+    return [1, 2, 3].includes(Number(pedido.paso));
+  },
+
+  filtrarPedidos(pedidos = this.pedidos, filtro = this.filtroPedidos) {
+    if (filtro === 'activos') return pedidos.filter(pedido => this.pedidoActivo(pedido));
+    if (filtro === 'cerrados') return pedidos.filter(pedido => !this.pedidoActivo(pedido));
+    return pedidos;
+  },
+
+  siguientePaso(pedido) {
+    const paso = Number(pedido.paso);
+    if (![1, 2, 3].includes(paso)) return null;
+    const retiro = pedido.metodo_entrega === 'pickup';
+    const textos = { 2: retiro ? 'Marcar listo para retiro' : 'Marcar enviado', 3: retiro ? 'Confirmar listo para retiro' : 'Marcar en reparto', 4: retiro ? 'Marcar retirado' : 'Marcar entregado' };
+    return textos[paso + 1];
+  },
+
+  sePuedeCancelar(pedido) {
+    return [1, 2].includes(Number(pedido.paso));
+  },
+
+  detalleDeAuditoria(registro) {
+    const detalle = registro.detalle || {};
+    if (registro.accion === 'ROL_CAMBIADO') return `${this.ROL_LABELS[detalle.antes] || detalle.antes} → ${this.ROL_LABELS[detalle.despues] || detalle.despues}`;
+    if (registro.accion === 'PRECIO_CAMBIADO') return `${this.formatoPrecio(detalle.antes)} → ${this.formatoPrecio(detalle.despues)}`;
+    if (registro.accion === 'INGRESO_STOCK') return `+${detalle.cantidad} unidades (stock ${detalle.stock})`;
+    if (registro.accion === 'PEDIDO_AVANZADO') return detalle.estado || '';
+    if (registro.accion === 'DATOS_CLIENTE_VISTOS') return detalle.motivo || '';
+    if (registro.accion === 'LOGIN_BLOQUEADO') return `Bloqueada ${detalle.minutos || 15} minutos`;
+    return '';
   },
 
   nombreMes(fecha) {

@@ -1,31 +1,3 @@
-alter table public.usuarios drop constraint if exists usuarios_rol_check;
-alter table public.usuarios
-  add constraint usuarios_rol_check check (rol in ('CLIENTE_REGISTRADO', 'ADMIN', 'ADMIN_PRINCIPAL'));
-
-create or replace function public._exigir_admin(p_token uuid)
-returns text language plpgsql stable set search_path = '' as $$
-declare v_cedula text;
-begin
-  select cedula_ruc into v_cedula from public.usuarios
-   where token_sesion = p_token
-     and (rol = 'ADMIN' or rol = 'ADMIN_PRINCIPAL')
-     and ultimo_acceso > now() - interval '8 hours';
-  if v_cedula is null then raise exception 'NO_AUTORIZADO'; end if;
-  return v_cedula;
-end $$;
-
-create or replace function public._exigir_admin_principal(p_token uuid)
-returns text language plpgsql stable set search_path = '' as $$
-declare v_cedula text;
-begin
-  select cedula_ruc into v_cedula from public.usuarios
-   where token_sesion = p_token
-     and rol = 'ADMIN_PRINCIPAL'
-     and ultimo_acceso > now() - interval '8 hours';
-  if v_cedula is null then raise exception 'SOLO_ADMIN_PRINCIPAL'; end if;
-  return v_cedula;
-end $$;
-
 create or replace function public._slug(p_texto text)
 returns text language sql immutable set search_path = '' as $$
   select left(trim(both '-' from regexp_replace(
@@ -54,7 +26,7 @@ $$;
 create or replace function public.admin_listar_productos(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
-  perform public._exigir_admin(p_token);
+  perform public._exigir_permiso(p_token, 'INVENTARIO_VER');
   perform public.procesar_reposiciones();
   return (
     select coalesce(jsonb_agg(jsonb_build_object(
@@ -82,7 +54,7 @@ end $$;
 create or replace function public.admin_listar_sets(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
-  perform public._exigir_admin(p_token);
+  perform public._exigir_permiso(p_token, 'INVENTARIO_VER');
   return (select coalesce(jsonb_agg(jsonb_build_object(
                    'codigo', s.codigo_set, 'nombre', s.nombre_set, 'era', s.era, 'anio', s.anio_lanzamiento)
                  order by s.anio_lanzamiento desc, s.nombre_set), '[]'::jsonb)
@@ -167,8 +139,9 @@ declare
   v_set     text;
   v_raw     numeric;
   v_grado   jsonb;
+  v_actor   public.usuarios;
 begin
-  perform public._exigir_admin(p_token);
+  v_actor := public._exigir_permiso(p_token, 'INVENTARIO_EDITAR');
   if length(v_nombre) < 3 then raise exception 'NOMBRE_INVALIDO'; end if;
   if jsonb_typeof(v_grados) <> 'array' or jsonb_array_length(v_grados) = 0 then raise exception 'SIN_GRADOS'; end if;
 
@@ -195,6 +168,7 @@ begin
   for v_grado in select * from jsonb_array_elements(v_grados) loop
     perform public._crear_grado(v_sku, v_grado, v_sellado, v_raw);
   end loop;
+  perform seguridad.auditar(v_actor.usuario_id, v_actor.rol, 'PRODUCTO_CREADO', v_sku, jsonb_build_object('nombre', v_nombre));
 
   return jsonb_build_object('sku', v_sku, 'nombre', v_nombre);
 end $$;
@@ -204,8 +178,9 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_nombre text := nullif(trim(coalesce(p_datos->>'nombre', '')), '');
   v_set    text;
+  v_actor  public.usuarios;
 begin
-  perform public._exigir_admin(p_token);
+  v_actor := public._exigir_permiso(p_token, 'INVENTARIO_EDITAR');
   if v_nombre is not null and length(v_nombre) < 3 then raise exception 'NOMBRE_INVALIDO'; end if;
   v_set := public._set_para_producto(p_datos);
 
@@ -223,22 +198,29 @@ begin
          tipo_energia = coalesce(nullif(trim(coalesce(p_datos->>'energia', '')), ''), tipo_energia)
    where producto_sku = p_sku;
 
+  perform seguridad.auditar(v_actor.usuario_id, v_actor.rol, 'PRODUCTO_EDITADO', p_sku, p_datos - 'descripcion');
   return jsonb_build_object('sku', p_sku);
 end $$;
 
 create or replace function public.admin_actualizar_precio(
   p_token uuid, p_sku text, p_grado text, p_precio numeric, p_stock_minimo integer)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v_mes date := date_trunc('month', now())::date;
+declare
+  v_mes      date := date_trunc('month', now())::date;
+  v_actor    public.usuarios;
+  v_anterior numeric;
 begin
-  perform public._exigir_admin(p_token);
+  v_actor := public._exigir_permiso(p_token, 'INVENTARIO_EDITAR');
   if p_precio is null or p_precio <= 0 then raise exception 'PRECIO_INVALIDO'; end if;
   if p_stock_minimo is null or p_stock_minimo < 0 then raise exception 'STOCK_MINIMO_INVALIDO'; end if;
 
+  select precio into v_anterior from public.certificaciones_psa where producto_sku = p_sku and grado = p_grado;
   update public.certificaciones_psa
      set precio = round(p_precio, 2), stock_minimo = p_stock_minimo
    where producto_sku = p_sku and grado = p_grado;
   if not found then raise exception 'GRADO_NO_DISPONIBLE:%', p_sku; end if;
+  perform seguridad.auditar(v_actor.usuario_id, v_actor.rol, 'PRECIO_CAMBIADO', p_sku || ' ' || p_grado,
+                            jsonb_build_object('antes', v_anterior, 'despues', round(p_precio, 2), 'stock_minimo', p_stock_minimo));
 
   insert into public.historial_precios (producto_sku, grado, mes, precio_usd)
   values (p_sku, p_grado, v_mes, round(p_precio, 2))
@@ -251,38 +233,46 @@ end $$;
 create or replace function public.admin_registrar_ingreso(
   p_token uuid, p_sku text, p_grado text, p_cantidad integer, p_nota text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v_stock integer;
+declare
+  v_stock integer;
+  v_actor public.usuarios;
 begin
-  perform public._exigir_admin(p_token);
+  v_actor := public._exigir_permiso(p_token, 'STOCK_INGRESAR');
   if p_cantidad is null or p_cantidad <= 0 then raise exception 'CANTIDAD_INVALIDA'; end if;
   v_stock := public._mover_stock(p_sku, p_grado, 'INGRESO', p_cantidad, null,
                                  coalesce(nullif(trim(coalesce(p_nota, '')), ''), 'Ingreso de mercadería'));
+  perform seguridad.auditar(v_actor.usuario_id, v_actor.rol, 'INGRESO_STOCK', p_sku || ' ' || p_grado,
+                            jsonb_build_object('cantidad', p_cantidad, 'stock', v_stock));
   return jsonb_build_object('sku', p_sku, 'grado', p_grado, 'stock', v_stock);
 end $$;
 
 create or replace function public.admin_eliminar_producto(p_token uuid, p_sku text)
 returns boolean language plpgsql security definer set search_path = '' as $$
+declare v_actor public.usuarios;
 begin
-  perform public._exigir_admin(p_token);
+  v_actor := public._exigir_permiso(p_token, 'INVENTARIO_EDITAR');
   if exists (select 1 from public.items_orden where sku = p_sku) then raise exception 'PRODUCTO_CON_VENTAS'; end if;
   delete from public.productos where sku = p_sku and origen = 'BOVEDA';
   if not found then raise exception 'PRODUCTO_NO_DISPONIBLE:%', p_sku; end if;
+  perform seguridad.auditar(v_actor.usuario_id, v_actor.rol, 'PRODUCTO_ELIMINADO', p_sku);
   return true;
 end $$;
 
 create or replace function public.admin_cambiar_activo(p_token uuid, p_sku text, p_activo boolean)
 returns boolean language plpgsql security definer set search_path = '' as $$
+declare v_actor public.usuarios;
 begin
-  perform public._exigir_admin(p_token);
+  v_actor := public._exigir_permiso(p_token, 'INVENTARIO_EDITAR');
   update public.productos set activo = coalesce(p_activo, activo) where sku = p_sku and origen = 'BOVEDA';
   if not found then raise exception 'PRODUCTO_NO_DISPONIBLE:%', p_sku; end if;
+  perform seguridad.auditar(v_actor.usuario_id, v_actor.rol, case when p_activo then 'PRODUCTO_VISIBLE' else 'PRODUCTO_OCULTO' end, p_sku);
   return p_activo;
 end $$;
 
 create or replace function public.admin_listar_movimientos(p_token uuid, p_sku text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
-  perform public._exigir_admin(p_token);
+  perform public._exigir_permiso(p_token, 'INVENTARIO_VER');
   return (select coalesce(jsonb_agg(fila order by (fila->>'fecha') desc), '[]'::jsonb) from (
             select jsonb_build_object(
                      'id', m.movimiento_id, 'sku', m.producto_sku, 'nombre', p.nombre, 'grado', m.grado,
@@ -298,7 +288,7 @@ end $$;
 create or replace function public.admin_listar_reposiciones(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
-  perform public._exigir_admin(p_token);
+  perform public._exigir_permiso(p_token, 'STOCK_INGRESAR');
   perform public.procesar_reposiciones();
   return (select coalesce(jsonb_agg(fila order by (fila->>'estado') desc, (fila->>'fecha_pedido') desc), '[]'::jsonb) from (
             select jsonb_build_object(
@@ -315,73 +305,188 @@ end $$;
 
 create or replace function public.admin_listar_usuarios(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v_yo text;
+declare v_yo public.usuarios;
 begin
-  v_yo := public._exigir_admin_principal(p_token);
+  v_yo := public._exigir_permiso(p_token, 'USUARIOS_ADMINISTRAR', 'SOLO_ADMIN_PRINCIPAL');
   return (select coalesce(jsonb_agg(jsonb_build_object(
                    'nombre', u.nombre,
                    'email', u.email,
+                   'cedula', seguridad.enmascarar_cedula(seguridad.descifrar(u.cedula_cifrada)),
                    'rol', u.rol,
+                   'rol_nombre', r.nombre,
                    'creado_en', u.creado_en,
                    'ultimo_acceso', u.ultimo_acceso,
-                   'pedidos', (select count(*) from public.ordenes_compra o where o.usuario_cedula = u.cedula_ruc),
-                   'es_yo', u.cedula_ruc = v_yo)
-                 order by array_position(array['ADMIN_PRINCIPAL','ADMIN','CLIENTE_REGISTRADO']::text[], u.rol::text), u.nombre), '[]'::jsonb)
-            from public.usuarios u);
+                   'pedidos', (select count(*) from public.ordenes_compra o where o.usuario_id = u.usuario_id),
+                   'es_yo', u.usuario_id = v_yo.usuario_id)
+                 order by r.orden, u.nombre), '[]'::jsonb)
+            from public.usuarios u
+            join seguridad.roles r on r.codigo = u.rol
+           where u.eliminado_en is null);
 end $$;
 
 create or replace function public.admin_cambiar_rol(p_token uuid, p_email text, p_rol text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-  v_yo text;
-  v_usuario public.usuarios%rowtype;
+  v_yo      public.usuarios;
+  v_usuario public.usuarios;
 begin
-  v_yo := public._exigir_admin_principal(p_token);
-  if p_rol not in ('CLIENTE_REGISTRADO', 'ADMIN') then raise exception 'ROL_NO_VALIDO'; end if;
-  select * into v_usuario from public.usuarios where lower(email) = lower(trim(p_email));
-  if not found then raise exception 'USUARIO_NO_EXISTE'; end if;
-  if v_usuario.cedula_ruc = v_yo then raise exception 'NO_PUEDES_CAMBIAR_TU_ROL'; end if;
+  v_yo := public._exigir_permiso(p_token, 'USUARIOS_ADMINISTRAR', 'SOLO_ADMIN_PRINCIPAL');
+  if p_rol not in ('CLIENTE_REGISTRADO', 'ADMIN', 'BODEGA', 'VENTAS') then raise exception 'ROL_NO_VALIDO'; end if;
+  select * into v_usuario from public.usuarios where lower(email) = lower(trim(p_email)) and eliminado_en is null;
+  if v_usuario.usuario_id is null then raise exception 'USUARIO_NO_EXISTE'; end if;
+  if v_usuario.usuario_id = v_yo.usuario_id then raise exception 'NO_PUEDES_CAMBIAR_TU_ROL'; end if;
   if v_usuario.rol = 'ADMIN_PRINCIPAL' then raise exception 'USUARIO_PROTEGIDO'; end if;
   update public.usuarios
      set rol = p_rol,
-         token_sesion = case when v_usuario.rol = 'ADMIN' and p_rol = 'CLIENTE_REGISTRADO' then null else token_sesion end,
+         token_hash = case when rol = p_rol then token_hash end,
+         sesion_expira_en = case when rol = p_rol then sesion_expira_en end,
          actualizado_en = now()
-   where cedula_ruc = v_usuario.cedula_ruc;
+   where usuario_id = v_usuario.usuario_id;
+  perform seguridad.auditar(v_yo.usuario_id, v_yo.rol, 'ROL_CAMBIADO', v_usuario.usuario_id::text,
+                            jsonb_build_object('cuenta', seguridad.enmascarar_email(v_usuario.email),
+                                               'antes', v_usuario.rol, 'despues', p_rol));
   return jsonb_build_object('nombre', v_usuario.nombre, 'email', v_usuario.email, 'rol', p_rol, 'rol_anterior', v_usuario.rol);
+end $$;
+
+create or replace function public.admin_listar_pedidos(p_token uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_actor public.usuarios;
+begin
+  v_actor := public._exigir_permiso(p_token, 'PEDIDOS_GESTIONAR');
+  return (select coalesce(jsonb_agg(fila order by (fila->>'fecha') desc), '[]'::jsonb) from (
+            select jsonb_build_object(
+                     'numero', o.numero_orden,
+                     'fecha', o.fecha_creacion,
+                     'estado', o.estado,
+                     'paso', o.paso_tracking,
+                     'total', o.total,
+                     'metodo_pago', o.metodo_pago,
+                     'metodo_entrega', o.metodo_entrega,
+                     'ciudad', case when o.metodo_entrega = 'pickup' then 'Retiro en tienda'
+                                    else coalesce(nullif(o.detalle->>'shippingCity', ''), 'Sin ciudad') end,
+                     'cliente', case when u.eliminado_en is null then seguridad.enmascarar_nombre(u.nombre) else 'Cliente eliminado' end,
+                     'unidades', (select coalesce(sum(i.cantidad), 0) from public.items_orden i where i.numero_orden = o.numero_orden),
+                     'productos', (select coalesce(jsonb_agg(jsonb_build_object('sku', i.sku, 'nombre', p.nombre, 'grado', i.grado, 'cantidad', i.cantidad)), '[]'::jsonb)
+                                     from public.items_orden i join public.productos p on p.sku = i.sku
+                                    where i.numero_orden = o.numero_orden),
+                     'puede_ver_datos', public._tiene_permiso(v_actor.rol, 'DATOS_CLIENTE_VER') and o.datos_comprador_cifrados is not null) as fila
+              from public.ordenes_compra o
+              join public.usuarios u on u.usuario_id = o.usuario_id
+             order by o.fecha_creacion desc
+             limit 100) t);
+end $$;
+
+create or replace function public.admin_avanzar_pedido(p_token uuid, p_numero text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_actor public.usuarios;
+  o       public.ordenes_compra;
+  v_paso  smallint;
+  v_estado text;
+begin
+  v_actor := public._exigir_permiso(p_token, 'PEDIDOS_GESTIONAR');
+  select * into o from public.ordenes_compra where numero_orden = p_numero for update;
+  if o.numero_orden is null then raise exception 'ORDEN_NO_ENCONTRADA'; end if;
+  if o.paso_tracking not in (1, 2, 3) then raise exception 'PEDIDO_NO_AVANZA'; end if;
+  v_paso := o.paso_tracking + 1;
+  v_estado := case v_paso
+    when 2 then case when o.metodo_entrega = 'pickup' then 'Listo para retiro' else 'En camino' end
+    when 3 then case when o.metodo_entrega = 'pickup' then 'Listo para retiro' else 'En reparto' end
+    else case when o.metodo_entrega = 'pickup' then 'Retirado en tienda' else 'Entregado' end end;
+  perform public._registrar_paso(o, v_paso, v_estado);
+  perform seguridad.auditar(v_actor.usuario_id, v_actor.rol, 'PEDIDO_AVANZADO', o.numero_orden,
+                            jsonb_build_object('paso', v_paso, 'estado', v_estado));
+  return jsonb_build_object('numero', o.numero_orden, 'paso', v_paso, 'estado', v_estado);
+end $$;
+
+create or replace function public.admin_cancelar_pedido(p_token uuid, p_numero text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_actor public.usuarios;
+  o       public.ordenes_compra;
+begin
+  v_actor := public._exigir_permiso(p_token, 'PEDIDOS_GESTIONAR');
+  select * into o from public.ordenes_compra where numero_orden = p_numero for update;
+  if o.numero_orden is null then raise exception 'ORDEN_NO_ENCONTRADA'; end if;
+  if o.paso_tracking not in (1, 2) then raise exception 'ORDEN_NO_CANCELABLE'; end if;
+  perform public._devolver_stock_de_orden(o, 'Pedido cancelado por la tienda');
+  perform seguridad.auditar(v_actor.usuario_id, v_actor.rol, 'PEDIDO_CANCELADO', o.numero_orden);
+  return jsonb_build_object('numero', o.numero_orden, 'estado', 'Cancelado');
+end $$;
+
+create or replace function public.admin_listar_auditoria(p_token uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  perform public._exigir_permiso(p_token, 'AUDITORIA_VER', 'SOLO_ADMIN_PRINCIPAL');
+  return (select coalesce(jsonb_agg(fila order by (fila->>'id')::bigint desc), '[]'::jsonb) from (
+            select jsonb_build_object(
+                     'id', a.auditoria_id,
+                     'fecha', a.ocurrido_en,
+                     'accion', a.accion,
+                     'actor', coalesce(u.nombre, 'Sistema'),
+                     'rol', coalesce(r.nombre, a.actor_rol),
+                     'objetivo', case when a.objetivo ~ '^[0-9a-f-]{36}$'
+                                      then coalesce((select seguridad.enmascarar_nombre(x.nombre) from public.usuarios x
+                                                      where x.usuario_id::text = a.objetivo), 'Cuenta')
+                                      else a.objetivo end,
+                     'detalle', a.detalle) as fila
+              from seguridad.auditoria a
+              left join public.usuarios u on u.usuario_id = a.actor_id
+              left join seguridad.roles r on r.codigo = a.actor_rol
+             order by a.auditoria_id desc
+             limit 200) t);
 end $$;
 
 create or replace function public.admin_reporte_dw(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
-  perform public._exigir_admin(p_token);
+  perform public._exigir_permiso(p_token, 'REPORTES_VER');
   return dw.reporte_dw();
 end $$;
 
 create or replace function public.admin_actualizar_dw(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_actor public.usuarios;
 begin
-  perform public._exigir_admin(p_token);
+  v_actor := public._exigir_permiso(p_token, 'REPORTES_VER');
+  perform seguridad.auditar(v_actor.usuario_id, v_actor.rol, 'ETL_EJECUTADO', 'dw.cargar_datos_dw');
   return dw.cargar_datos_dw();
 end $$;
 
 create or replace function public.admin_medir_paralelismo(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
-  perform public._exigir_admin(p_token);
+  perform public._exigir_permiso(p_token, 'REPORTES_VER');
   return dw.medir_paralelismo();
 end $$;
 
-create or replace function public._filas_remotas()
-returns bigint language plpgsql set search_path = '' as $$
-declare v_filas bigint;
+create or replace function public._filas_por_fragmento()
+returns jsonb language plpgsql set search_path = '' as $$
+declare
+  v_tabla   text;
+  v_filas   bigint;
+  v_conteos jsonb := '{}'::jsonb;
 begin
-  if to_regclass('dw.fact_ventas_historico') is null then return null; end if;
-  perform set_config('statement_timeout', '8s', true);
-  execute 'select count(*) from dw.fact_ventas_historico' into v_filas;
-  return v_filas;
-exception when others then
-  return -1;
+  perform set_config('statement_timeout', '20s', true);
+  for v_tabla in
+    select c.oid::regclass::text from pg_catalog.pg_partition_tree('dw.fact_ventas') t
+      join pg_catalog.pg_class c on c.oid = t.relid where c.relkind = 'f'
+  loop
+    begin
+      execute format('select count(*) from %s', v_tabla) into v_filas;
+    exception when others then
+      v_filas := -1;
+    end;
+    v_conteos := v_conteos || jsonb_build_object(v_tabla, v_filas);
+  end loop;
+  return v_conteos;
 end $$;
+
+create or replace function public._filas_remotas()
+returns bigint language sql set search_path = '' as $$
+  select case when bool_or(v::bigint < 0) then -1 else sum(v::bigint) end
+    from jsonb_each_text(public._filas_por_fragmento()) as f(k, v);
+$$;
 
 create or replace function public._sincronizaciones_remotas()
 returns jsonb language plpgsql set search_path = '' as $$
@@ -395,16 +500,29 @@ begin
       'cada', '1 minuto',
       'total', (select count(*) from dw.sincronizaciones_replica),
       'ultimas', coalesce(jsonb_agg(jsonb_build_object(
-                   'id', s.sincronizacion_id, 'terminada_en', s.terminada_en, 'estado', s.estado,
-                   'filas', s.filas_cambiadas, 'detalle', s.detalle,
-                   'milisegundos', round(extract(epoch from (s.terminada_en - s.iniciada_en)) * 1000),
-                   'hace_segundos', round(extract(epoch from (now() - s.terminada_en))))
-                 order by s.sincronizacion_id desc), '[]'::jsonb))
+                   'id', s.sincronizacion_id, 'modo', s.modo, 'terminada_en', s.terminada_en, 'estado', s.estado,
+                   'filas', s.filas_cambiadas, 'seq_hasta', s.seq_hasta, 'retraso_segundos', s.retraso_segundos, 'detalle', s.detalle,
+                   'milisegundos', round(extract(epoch from (s.terminada_en - s.iniciada_en)) * 1000))
+                 order by s.sincronizacion_id desc), '[]'::jsonb),
+      'verificaciones', (select coalesce(jsonb_agg(jsonb_build_object(
+                                  'id', v.verificacion_id, 'en', v.en, 'tablas', v.tablas_revisadas, 'diferencias', v.diferencias,
+                                  'reparadas', v.reparadas, 'milisegundos', v.milisegundos, 'detalle', v.detalle)
+                                order by v.verificacion_id desc), '[]'::jsonb)
+                           from (select * from dw.verificaciones_replica order by verificacion_id desc limit 3) v))
       from (select * from dw.sincronizaciones_replica order by sincronizacion_id desc limit 5) s
   $q$ into v_resultado;
   return v_resultado;
 exception when others then
   return jsonb_build_object('conectada', false);
+end $$;
+
+create or replace function public._estado_cdc()
+returns jsonb language plpgsql stable set search_path = '' as $$
+declare v_estado jsonb;
+begin
+  if to_regprocedure('replicacion.estado()') is null then return null; end if;
+  execute 'select replicacion.estado()' into v_estado;
+  return v_estado;
 end $$;
 
 create or replace function public._sincronizaciones_guardadas()
@@ -419,7 +537,11 @@ begin
                 'ultimas', coalesce((select jsonb_agg(u.fila || jsonb_build_object(
                                             'hace_segundos', round(extract(epoch from (now() - (u.fila ->> 'terminada_en')::timestamptz))))
                                             order by u.orden)
-                                       from jsonb_array_elements(e.sincronizaciones -> 'ultimas') with ordinality u(fila, orden)), '[]'::jsonb))
+                                       from jsonb_array_elements(e.sincronizaciones -> 'ultimas') with ordinality u(fila, orden)), '[]'::jsonb),
+                'verificaciones', coalesce((select jsonb_agg(v.fila || jsonb_build_object(
+                                                   'hace_segundos', round(extract(epoch from (now() - (v.fila ->> 'en')::timestamptz))))
+                                                   order by v.orden)
+                                              from jsonb_array_elements(e.sincronizaciones -> 'verificaciones') with ordinality v(fila, orden)), '[]'::jsonb))
       from dw.estado_remoto e
   $q$ into v_resultado;
   return v_resultado;
@@ -428,7 +550,7 @@ end $$;
 create or replace function public.admin_estado_bd(p_token uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
-  perform public._exigir_admin(p_token);
+  perform public._exigir_permiso(p_token, 'REPORTES_VER');
   return jsonb_build_object(
     'motor', current_setting('server_version'),
     'ultima_carga', (select to_jsonb(c) from dw.cargas c order by c.carga_id desc limit 1),
@@ -439,14 +561,19 @@ begin
                             'tipo', case c.relkind when 'f' then 'REMOTO (réplica)' when 'p' then 'PARTICIONADA' else 'LOCAL' end,
                             'rango', pg_catalog.pg_get_expr(c.relpartbound, c.oid),
                             'filas', case c.relkind
-                                       when 'f' then (select e.filas_historico from dw.estado_remoto e)
+                                       when 'f' then (select (e.filas_por_fragmento ->> t.relid::text)::bigint from dw.estado_remoto e)
                                        when 'p' then null
                                        else greatest(c.reltuples, 0)::bigint end)
                           order by t.level, t.relid::text), '[]'::jsonb)
                      from pg_catalog.pg_partition_tree('dw.fact_ventas') t
                      join pg_catalog.pg_class c on c.oid = t.relid
                     where t.level > 0),
+    'distribucion', (select coalesce(jsonb_agg(jsonb_build_object(
+                              'datos', m.datos, 'nodo', m.nodo, 'tipo', m.tipo, 'criterio', m.criterio, 'motivo', m.motivo)
+                            order by m.orden), '[]'::jsonb)
+                       from dw.mapa_distribucion m),
     'replicacion', jsonb_build_object(
+      'cambios', public._estado_cdc(),
       'extraccion', public._sincronizaciones_guardadas(),
       'publicacion', (select jsonb_build_object('nombre', p.pubname,
                                                 'tablas', (select count(*) from pg_catalog.pg_publication_tables pt where pt.pubname = p.pubname))
@@ -475,7 +602,6 @@ end $$;
 
 drop function if exists public.admin_actualizar_grado(uuid, text, text, numeric, integer);
 
-revoke all on function public._exigir_admin(uuid) from public, anon, authenticated;
 revoke all on function public._slug(text) from public, anon, authenticated;
 revoke all on function public._precio_psa_desde_raw(text, numeric) from public, anon, authenticated;
 revoke all on function public._grados_json(text) from public, anon, authenticated;
@@ -492,8 +618,9 @@ grant execute on function public.admin_eliminar_producto(uuid, text) to anon, au
 grant execute on function public.admin_cambiar_activo(uuid, text, boolean) to anon, authenticated;
 grant execute on function public.admin_listar_movimientos(uuid, text) to anon, authenticated;
 grant execute on function public.admin_listar_reposiciones(uuid) to anon, authenticated;
-revoke all on function public._exigir_admin_principal(uuid) from public, anon, authenticated;
 revoke all on function public._filas_remotas() from public, anon, authenticated;
+revoke all on function public._filas_por_fragmento() from public, anon, authenticated;
+revoke all on function public._estado_cdc() from public, anon, authenticated;
 revoke all on function public._sincronizaciones_remotas() from public, anon, authenticated;
 revoke all on function public._sincronizaciones_guardadas() from public, anon, authenticated;
 grant execute on function public.admin_listar_usuarios(uuid) to anon, authenticated;
@@ -502,3 +629,7 @@ grant execute on function public.admin_reporte_dw(uuid) to anon, authenticated;
 grant execute on function public.admin_actualizar_dw(uuid) to anon, authenticated;
 grant execute on function public.admin_medir_paralelismo(uuid) to anon, authenticated;
 grant execute on function public.admin_estado_bd(uuid) to anon, authenticated;
+grant execute on function public.admin_listar_pedidos(uuid) to anon, authenticated;
+grant execute on function public.admin_avanzar_pedido(uuid, text) to anon, authenticated;
+grant execute on function public.admin_cancelar_pedido(uuid, text) to anon, authenticated;
+grant execute on function public.admin_listar_auditoria(uuid) to anon, authenticated;

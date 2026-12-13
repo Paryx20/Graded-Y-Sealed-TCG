@@ -1,7 +1,8 @@
-# Guía de la base de datos avanzada (versión 29)
+# Guía de la base de datos avanzada (versión 31)
 
 Esta guía explica qué se construyó sobre Supabase (PostgreSQL 17) para demostrar **Data Warehouse, replicación,
-distribución y paralelismo**, dónde está cada pieza y cómo comprobarla en vivo.
+distribución, paralelismo, seguridad con roles y protección de los datos del cliente**, dónde está cada pieza y cómo
+comprobarla en vivo.
 
 ## 1. Por qué Supabase y no Oracle
 
@@ -19,10 +20,17 @@ distribución y paralelismo**, dónde está cada pieza y cómo comprobarla en vi
 | Servidor | Proyecto | Región | Qué guarda |
 |---|---|---|---|
 | Principal | `dlbsjkdolegcxcnwgike` | us-west-2 | La tienda (OLTP) y el Data Warehouse (esquema `dw`) con las ventas de 2026 en adelante |
-| Réplica | `ihniatltljigvbmjccjr` (graded-sealed-replica) | sa-east-1 | Copia de las tablas de la tienda sin datos personales y el fragmento histórico 2024–2025 |
+| Réplica | `ihniatltljigvbmjccjr` (graded-sealed-replica) | sa-east-1 | Copia de las tablas de la tienda sin datos personales y el archivo de ventas de los años cerrados (2024 y 2025) |
 
-Los dos se conectan por el **Session pooler** de Supabase (IPv4). Las contraseñas de las bases solo las escribe el
-dueño del proyecto en el SQL Editor (`create user mapping`); no están en el repositorio.
+Los dos se conectan por el **Session pooler** de Supabase (IPv4). Cada dirección usa un rol propio con lo mínimo:
+
+- `distribuidor` (en la réplica): el principal lo usa para leer y llenar el archivo de ventas. Solo ve `dw.fact_ventas_AAAA` y el
+  historial de replicación.
+- `replicador` (en el principal): la réplica lo usa para leer los cambios. Solo ve `replicacion.cambios`, las vistas `replicacion.v_*`
+  (sin datos personales) y las huellas, y solo puede escribir su punto de confirmación. No puede leer `usuarios` ni ejecutar el HMAC.
+
+Las contraseñas de esos roles las escribe el dueño del proyecto en el SQL Editor (`alter role … password`, `alter user mapping`);
+no están en el repositorio.
 
 ## 3. Data Warehouse
 
@@ -63,11 +71,24 @@ Como la tienda tiene pocas ventas reales (16 líneas), `dw.generar_ventas()` cre
 
 Archivos: `distribucion.sql` (principal) y `distribucion-replica.sql` (réplica).
 
-**Fragmentación horizontal** de `dw.fact_ventas`:
+**Regla:** cada dato vive donde se usa, y los datos personales nunca salen del nodo principal. La tabla `dw.mapa_distribucion`
+guarda la decisión de cada grupo de datos y el panel la muestra en Reportes → "Mapa de distribución".
+
+| Datos | Dónde | Tipo | Por qué |
+|---|---|---|---|
+| `usuarios`, `direcciones_envio`, `metodos_pago_tokenizados` | Solo principal | Solo principal | Datos personales cifrados (LOPDP) |
+| `seguridad.*` (roles, auditoría, intentos) | Solo principal | Solo principal | La auditoría vive junto a lo que protege |
+| Catálogo, precios, stock, sets | Principal + réplica | Replicada | La lee todo el mundo y cambia poco |
+| `movimientos_stock`, `reposiciones` | Principal + réplica | Replicada | El historial de bodega queda respaldado |
+| `ordenes_compra`, `items_orden`, `eventos_tracking` | Principal completa, réplica sin datos personales | Fragmento **vertical** | En la réplica solo van importes, estado, entrega y `cliente_ref` |
+| `dw.fact_ventas_2026` | Principal | Fragmento **horizontal** (LIST por región) | Datos calientes: el ETL escribe cada hora |
+| `dw.fact_ventas_2027` | Principal | Fragmento horizontal | Listo para el 1 de enero |
+| `dw.fact_ventas_2024`, `dw.fact_ventas_2025` | Réplica | Fragmento **horizontal** (RANGE, un año cada uno) | Datos fríos de solo lectura; liberan espacio del principal |
 
 ```
 dw.fact_ventas                        (RANGE por fecha)
-├── dw.fact_ventas_historico          2024-01-01 a 2026-01-01  → REMOTO, vive en la réplica
+├── dw.fact_ventas_2024               2024  → REMOTO, vive en la réplica
+├── dw.fact_ventas_2025               2025  → REMOTO, vive en la réplica
 ├── dw.fact_ventas_2026               (LIST por región)
 │   ├── fact_ventas_2026_sierra
 │   ├── fact_ventas_2026_costa
@@ -75,13 +96,16 @@ dw.fact_ventas                        (RANGE por fecha)
 └── dw.fact_ventas_2027
 ```
 
-Cómo se armó el fragmento remoto:
+**Archivar un año que se cierra** (`dw.archivar_anio(2026)`, se ejecuta en enero):
 
-1. En la réplica se crea la tabla real `dw.fact_ventas_historico`, con un CHECK de fechas.
-2. En el principal, `postgres_fdw` define el servidor `nodo_replica` y el `user mapping`, que lleva la contraseña escrita por el dueño.
-3. En el principal se declara una **tabla foránea** con las mismas columnas y los mismos CHECK.
-4. `alter table dw.fact_ventas attach partition dw.fact_ventas_historico for values from ('2024-01-01') to ('2026-01-01')`.
-5. `dw.generar_ventas('dw.fact_ventas_historico', …)` insertó 120 071 filas, que se guardan físicamente en la réplica.
+1. Comprueba que el año ya terminó (`ANIO_NO_CERRADO`) y que no está archivado (`ANIO_YA_ARCHIVADO`).
+2. Separa la partición local (`detach partition`).
+3. Pide a la réplica, por `dblink`, que cree `dw.fact_ventas_AAAA` con el CHECK de ese año (`dw.crear_archivo`).
+4. Crea en el principal la tabla foránea del año con los mismos CHECK que la tabla padre.
+5. Copia las filas y cuenta las del otro lado: si no cuadran, aborta (`ARCHIVO_INCOMPLETO`) y todo vuelve atrás.
+6. Adjunta la tabla foránea como partición y borra la copia local.
+
+Se probó con un año 2023 de prueba: 589 filas movidas en 5,3 s y luego se quitó.
 
 **Transparencia de ubicación**: quien consulta `dw.fact_ventas` no sabe dónde están las filas. El plan lo demuestra:
 
@@ -90,38 +114,60 @@ explain (verbose, costs off)
 select region, sum(subtotal) from dw.fact_ventas where fecha >= '2025-06-01' group by region;
 ```
 
-El resultado muestra `Append` con un `Foreign Scan on dw.fact_ventas_historico`. Ese nodo lleva
-`Remote SQL: SELECT region, subtotal … WHERE fecha >= '2025-06-01'`: el filtro se ejecuta en la réplica y solo viajan
-las filas necesarias. Los fragmentos locales de 2026 se leen con `Seq Scan`.
+El resultado muestra `Append` con un `Foreign Scan on dw.fact_ventas_2025` y ninguno de 2024: el optimizador descarta el
+año que no hace falta (*partition pruning*) y el filtro viaja a la réplica en `Remote SQL`. Los fragmentos locales de 2026 se
+leen con `Seq Scan`.
 
-## 5. Replicación
+## 5. Replicación incremental (CDC por triggers)
 
-Archivos: `replicacion-principal.sql`, `replicacion-replica.sql` y `replicacion-extraccion.sql`.
+Archivos: `replicacion-cambios.sql` (principal), `replicacion-aplicar.sql` (réplica) y `verificar-replicacion.sql`.
+La carga completa (`replicacion-replica.sql` + `replicacion-extraccion.sql`) se usa solo para empezar y para reparar.
 
-La replicación lógica nativa (`CREATE PUBLICATION` + `CREATE SUBSCRIPTION`) se preparó, pero **no funciona entre dos
-proyectos gratis**:
+La replicación lógica nativa (`CREATE SUBSCRIPTION`) **no funciona entre dos proyectos gratis**: la conexión directa solo
+responde por IPv6 y el pooler no habla el protocolo de replicación. La publicación `pub_tienda` queda creada para el plan Pro.
+Por eso se construyó una replicación por **captura de cambios** (CDC), que es lo que hacen herramientas como Debezium:
 
-- La conexión directa de Supabase solo responde por IPv6 y rechaza a otro proyecto ("Connection refused").
-- El pooler (IPv4) solo entiende SQL normal, no los comandos `CREATE_REPLICATION_SLOT` / `START_REPLICATION`.
-- Hace falta el complemento IPv4 del plan Pro. La publicación `pub_tienda` queda creada para ese caso.
+**En el principal**
 
-Se implementó **replicación por extracción**, que cumple lo mismo: principal → réplica, asíncrona y de solo lectura.
+1. `replicacion.tablas` lista las 12 tablas replicadas con su clave y sus columnas (ninguna personal).
+2. Un trigger `capturar_cambios` (`after insert or update or delete`) en cada tabla escribe en `replicacion.cambios`:
+   - `seq`: número correlativo, da el orden global;
+   - `tabla`, `op` (`I`, `U` o `D`), `clave` (jsonb) y `fila` (jsonb solo con las columnas replicables).
+   Un `update` que no cambia ninguna columna replicable no se anota.
+3. En `ordenes_compra` el comprador viaja como `cliente_ref`: los 32 primeros caracteres de un HMAC-SHA256 del
+   `usuario_id` con la clave del Vault. Sirve para contar clientes recurrentes en la réplica, pero no se puede volver atrás.
+4. `replicacion.confirmaciones` guarda hasta qué `seq` confirmó la réplica. `replicacion.purgar()` (cada hora) borra los cambios
+   confirmados de más de un día.
 
-1. En la réplica, `origen.*` son 12 tablas foráneas que leen las tablas de la tienda en el principal a través del pooler.
-2. `replica.sincronizar()` recorre las 12 tablas y hace un `MERGE` por cada una:
-   - inserta lo nuevo;
-   - actualiza solo lo que cambió (`is distinct from`);
-   - borra lo que ya no existe.
-3. `pg_cron` la ejecuta cada minuto (`sincronizar_replica_cada_minuto`).
-4. Cada ejecución queda en `replica.sincronizaciones` (filas cambiadas, duración y estado). La vista `replica.estado`
-   muestra las últimas y el retraso.
-5. No se copian `usuarios`, `direcciones_envio` ni `metodos_pago_tokenizados`. De `ordenes_compra` no viajan la cédula,
-   la dirección, el token de la tarjeta ni el detalle del comprador.
+**En la réplica**
 
-El retraso máximo es de un minuto más unos 9 segundos, que es lo que tarda en ir y volver entre Estados Unidos y Brasil.
-El principal lee ese historial con la tabla foránea `dw.sincronizaciones_replica`. Como abrir la conexión con São Paulo tarda unos 3 s,
-el panel no la consulta directamente: la tarea `estado_remoto_cada_minuto` guarda cada minuto en `dw.estado_remoto` las últimas
-sincronizaciones y las filas del fragmento remoto, y Reportes → Replicación muestra esa copia.
+1. `replica.aplicar_cambios()` (cada minuto, `aplicar_cambios_cada_minuto`):
+   - lee `seq > punto_control` en lotes de 500, en orden;
+   - aplica cada cambio de forma idempotente (`insert … on conflict do update` o `delete` por clave);
+   - guarda el nuevo `replica.punto_control` y confirma el `seq` en el principal;
+   - registra el lote en `replica.sincronizaciones` con modo `INCREMENTAL`, cuántos cambios y el retraso.
+   Si un cambio falla, el lote entero se deshace y el punto de control no avanza.
+   Solo lee cambios con más de 5 s, para no saltar una transacción que todavía no terminó.
+2. `replica.verificar()` (cada 10 minutos, `verificar_replica_cada_10_minutos`) compara la **huella** de cada tabla:
+   número de filas + md5 de todas las filas ordenadas por clave, calculada igual en los dos nodos. Si una tabla no coincide,
+   `replica.resincronizar(tabla)` la repara con el `MERGE` completo y queda anotada como `REPARACION`.
+3. **Solo lectura**: un trigger en las 12 tablas rechaza cualquier escritura con `REPLICA_SOLO_LECTURA`, salvo la del propio
+   proceso de replicación.
+
+**Pruebas hechas en vivo** (2026-12-13):
+
+| Prueba | Resultado |
+|---|---|
+| Primera verificación tras la carga completa | 12 de 12 tablas idénticas |
+| Cambiar la descripción de una categoría en el principal | Anotado como `seq 1`, aplicado y confirmado en la réplica |
+| `update public.productos …` directo en la réplica | Rechazado: `REPLICA_SOLO_LECTURA` |
+| Cambiar a propósito un precio en la réplica | La verificación detecta `certificaciones_psa` distinta y la repara; la siguiente da 12/12 |
+| Columnas personales en la réplica | 0 (`usuario_id`, `cedula`, `email`, `telefono`, `detalle`…) |
+| Ciclo sin cambios | Unos milisegundos más la conexión (antes cada minuto hacía un MERGE de 12 tablas, ~9 s) |
+
+**Estado en el panel**: el principal sabe por sí mismo cuántos cambios faltan (`replicacion.estado()`: último `seq`, confirmado,
+pendientes, hace cuánto confirmó). Las últimas sincronizaciones y verificaciones se copian cada minuto en `dw.estado_remoto`
+(`estado_remoto_cada_minuto`), así Reportes → Replicación responde en ~60 ms sin abrir la conexión a São Paulo.
 
 ## 6. Paralelismo
 
@@ -138,15 +184,51 @@ con 0 workers y luego con 2. Guarda el plan y el tiempo en `dw.pruebas_paralelis
 En el plan paralelo aparecen `Gather`, `Parallel Seq Scan` y `Partial/Finalize Aggregate`. Además se activa
 `enable_partitionwise_aggregate`, para que cada partición se agregue por separado. Desde el panel: Reportes → "Medir otra vez".
 
-## 7. Usuarios y roles
+## 7. Seguridad y roles de la tienda
 
-- `ADMIN_PRINCIPAL` (una sola cuenta) puede ver la pestaña **Usuarios** y cambiar el rol de los demás entre cliente y administrador.
-- `ADMIN` usa el panel, pero no ve ni cambia roles (la RPC responde `SOLO_ADMIN_PRINCIPAL`).
-- Nadie puede cambiar su propio rol ni el del administrador principal. Al quitar el rol de administrador se cierra la
-  sesión de esa cuenta.
-- El rol principal solo se asigna a mano (SQL Editor o `npm run crear-admin -- correo --principal`).
+Archivo: `seguridad.sql`.
 
-## 8. Lógica del negocio TCG en la base
+Las tablas `seguridad.roles`, `seguridad.permisos` y `seguridad.rol_permisos` definen quién hace qué. Cada RPC del panel llama a
+`_exigir_permiso(token, permiso)`, que responde `NO_AUTORIZADO` (sesión inválida o cliente) o `SIN_PERMISO`.
+
+| Permiso | Dueño (`ADMIN_PRINCIPAL`) | Gerente (`ADMIN`) | Bodega | Ventas |
+|---|---|---|---|---|
+| Ver inventario y movimientos | ✓ | ✓ | ✓ | ✓ |
+| Crear, editar o eliminar productos; precios | ✓ | ✓ | – | – |
+| Registrar ingresos y ver reposiciones | ✓ | ✓ | ✓ | – |
+| Pedidos: ver entrega, avanzar, cancelar | ✓ | ✓ | – | ✓ |
+| Reportes y estado de la base | ✓ | ✓ | – | – |
+| Usuarios, roles y auditoría | ✓ | – | – | – |
+
+- El panel muestra solo las pestañas del rol. El login devuelve `permisos` y el botón "Panel" aparece para los 4 roles de empleado.
+- El dueño asigna Cliente, Ventas, Bodega o Gerente. Nadie cambia su propio rol ni el del dueño. Cambiar un rol cierra la sesión
+  de esa cuenta.
+- **Sesiones**: la base guarda solo `sha256(token)`. Duran 8 h para empleados y 30 días para clientes.
+- **Bloqueo**: 5 intentos fallidos en 15 min bloquean el login, la recuperación de contraseña o el rastreo sin sesión
+  (`CUENTA_BLOQUEADA`).
+- **Auditoría** (`seguridad.auditoria`): solo admite inserciones (un trigger responde `AUDITORIA_INMUTABLE`). Registra cambios
+  de rol, consulta de datos de entrega, precios, eliminaciones, bloqueos, exportación y borrado de cuentas. El dueño la ve en la
+  pestaña "Auditoría".
+
+## 8. Protección de los datos del cliente
+
+Archivo: `datos-personales.sql` (y la migración de datos dentro de `migracion-v31.sql`, con respaldo previo en `respaldo_v30`).
+
+- La clave primaria de `usuarios` es `usuario_id` (uuid). La cédula ya no se copia a pedidos, direcciones ni tarjetas.
+- **Cifrado** con `pgp_sym_encrypt` (AES-256) y la clave guardada en Supabase Vault (`clave_datos_clientes`): cédula, teléfono,
+  calle de la dirección, titular de la tarjeta y los datos del comprador de cada pedido.
+- **Búsqueda sin descifrar**: `cedula_hash` = HMAC-SHA256 de la cédula, para el rastreo sin sesión y la recuperación de contraseña.
+- **Máscaras por rol**: Ventas y Gerente ven `17******01` y `pa***@correo`. Ventas ve la dirección completa solo de un pedido
+  concreto, y cada consulta queda en la auditoría.
+- **Derechos LOPDP** en "Mi perfil → Mis datos":
+  - "Descargar mis datos" (`exportar_mis_datos`): un JSON con la cuenta, las direcciones, las tarjetas enmascaradas, los pedidos y
+    los accesos a sus datos.
+  - "Eliminar mi cuenta" (`eliminar_mi_cuenta`): borra los datos personales y las tarjetas. Los pedidos se conservan para la
+    contabilidad, con el cliente anonimizado.
+- En SQLite (servidor Express) se hace lo mismo con AES-256-GCM de `node:crypto` y la clave en
+  `base-datos/sqlite/clave-datos.key`, que se crea sola y no se sube a git.
+
+## 9. Lógica del negocio TCG en la base
 
 Archivo: `logica-tcg.sql`.
 
@@ -159,12 +241,19 @@ Archivo: `logica-tcg.sql`.
   Si otro cliente compró la última unidad, el producto se marca "Ya no está disponible" y no se puede pagar hasta quitarlo.
   `guardar_orden` sigue bloqueando con `SIN_STOCK` como última defensa.
 
-## 9. Cómo demostrarlo en la defensa
+## 10. Cómo demostrarlo en la defensa
 
 1. **DW:** panel → Reportes. Mostrar el ROLLUP, el CUBE y el gráfico por mes. "Ejecutar ETL ahora" y ver la nueva fila de carga.
-2. **Distribución:** en el SQL Editor del principal, el `explain verbose` de la sección 4. Después, en la réplica,
-   `select count(*) from dw.fact_ventas_historico;` → las mismas 120 071 filas.
-3. **Replicación:** cambiar el precio de un producto en el panel. Esperar un minuto y, en la réplica,
-   `select precio from certificaciones_psa where …;` y `select * from replica.estado;`.
+2. **Distribución:** Reportes → "Mapa de distribución" y "Distribución de la tabla de hechos". En el SQL Editor del principal,
+   el `explain verbose` de la sección 4. En la réplica, `select count(*) from dw.fact_ventas_2024;` y `…_2025`.
+3. **Replicación:**
+   1. En el panel, cambiar el precio de un producto.
+   2. En el principal: `select * from replicacion.cambios order by seq desc limit 3;` → el cambio con su `seq`.
+   3. Esperar un minuto. En la réplica, ejecutar `verificar-replicacion.sql`: el lote `INCREMENTAL`, el precio nuevo y 12/12 tablas iguales.
+   4. En la réplica, `update public.productos set nombre = 'x';` → `REPLICA_SOLO_LECTURA`.
+   5. Reportes → Replicación: "Réplica al día", confirmado hasta el último `seq` y la última verificación.
 4. **Paralelismo:** Reportes → "Medir otra vez" y comparar los tiempos.
-5. **Roles:** entrar con el administrador principal → pestaña Usuarios. Con un ADMIN normal la pestaña no aparece.
+5. **Roles:** entrar con una cuenta de cada rol. Bodega no ve Pedidos ni Reportes; Ventas ve Pedidos y, al abrir la entrega,
+   aparece una fila en Auditoría (pestaña del dueño).
+6. **Datos personales:** en el SQL Editor, `select telefono_cifrado from usuarios limit 1;` → bytes cifrados. En la tienda el
+   perfil se ve normal. "Mis datos → Descargar mis datos".

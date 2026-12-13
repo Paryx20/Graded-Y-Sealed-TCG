@@ -14,7 +14,7 @@ pero debe verse y funcionar como un e-commerce profesional real. Textos de la in
 python -m http.server 5500                      # servidor estático, base Supabase (config "web" en .claude/launch.json); file:// no funciona
 npm install && npm start                        # servidor Express en :3000, base SQLite (config "express")
 npm run reiniciar-base                          # recrea base-datos/sqlite/tienda.sqlite con el catálogo inicial
-npm run crear-admin -- correo                   # rol ADMIN en la base SQLite
+npm run crear-admin -- correo [--rol=VENTAS|BODEGA|ADMIN | --principal]   # rol de empleado en la base SQLite
 npm run compilar-react                          # compila js/vistas/react/*.jsx a .js con esbuild (después de cada cambio en un .jsx)
 node --test tests/*.test.mjs                    # todos los tests (Node 18+)
 node --test tests/test_pdp.test.mjs             # un solo archivo
@@ -31,7 +31,9 @@ compilación es `npm run compilar-react` (JSX → JS, sin empaquetar).
 Dependencias npm: `express` y `bcryptjs` (servidor); `react`, `react-dom` y `esbuild` solo como devDependencies (tests y compilar JSX). SQLite es `node:sqlite` (Node 22.13+), sin compilar nada.
 
 Base de datos desde cero (editor SQL de Supabase), en este orden:
-`base-datos/supabase/schema.sql` → `base-datos/supabase/funciones_rpc.sql` → `base-datos/supabase/admin_rpc.sql` → `base-datos/supabase/seed_catalogo.sql`.
+`base-datos/supabase/schema.sql` → `seguridad.sql` → `funciones_rpc.sql` → `admin_rpc.sql` → `datos-personales.sql` →
+`seed_catalogo.sql` (antes de `seguridad.sql` hay que crear en Vault el secreto `clave_datos_clientes` con un valor aleatorio generado
+en SQL; nunca en el repositorio). Luego, para el DW y los dos nodos, los archivos de la versión 29 y los de la 31 (ver abajo).
 Sobre la BD que ya existía (v23) se aplicaron el 2026-11-06 `base-datos/supabase/migracion-v24.sql` (cancelaciones, contraseñas,
 seguimiento) y `base-datos/supabase/seed-sobres-v24.sql` (8 sobres + 5 cartas). Los sobres tienen 5 unidades de stock.
 `base-datos/supabase/migracion-v28.sql` (stock automático, CRUD del panel, `rol` en el login) se genera desde
@@ -42,10 +44,16 @@ genera concatenando `dw-esquema.sql`, `dw-etl.sql`, `dw-olap.sql`, `paralelismo.
 publicación de `replicacion-principal.sql`; se aplicó el 2026-12-09. Ver "Versión 29" más abajo y `docs/guia-base-datos.md`.
 `base-datos/supabase/migracion-v30.sql` (aplicada el 2026-12-09) quita del panel las consultas a la réplica: `anon` corta a los 3 s
 y abrir la conexión a São Paulo ya tarda ~3 s. Ver "Reportes sin esperar a la réplica" en la sección de la versión 29.
+`base-datos/supabase/migracion-v31.sql` (principal) y `migracion-v31-replica.sql` (réplica) se aplicaron el 2026-12-13 (seguridad,
+roles, datos cifrados, distribución por año y replicación CDC). La del principal se genera concatenando `seguridad.sql`, la migración
+de datos (respaldo `respaldo_v30` + cifrado, solo existe dentro de la migración), `funciones_rpc.sql`, `admin_rpc.sql`,
+`datos-personales.sql`, el mapa y `refrescar_estado_remoto` de `dw-esquema.sql`/`dw-etl.sql`, `distribucion.sql` (sin la carga
+sintética del final) y `replicacion-cambios.sql`; la de la réplica, `distribucion-replica.sql` + `replicacion-aplicar.sql`.
+El esquema `respaldo_v30` (datos de v30 en texto plano) solo se borra con la aprobación del usuario.
 
 ## Estado de los tests
 
-Hoy pasan 293 de 293 (las suites heredadas de Google Sign-In, router hash, Dexie y sesión simulada se borraron en la
+Hoy pasan 316 de 316 (las suites heredadas de Google Sign-In, router hash, Dexie y sesión simulada se borraron en la
 versión 29 con aprobación del usuario). Un cambio no debe dejar ningún test en rojo.
 Antes de borrar o reescribir una suite heredada, consultar al usuario.
 
@@ -165,12 +173,12 @@ Nombre único: "Retiro en tienda" (`Store.nombreEntrega()`). Los datos de factur
 
 **Panel de administración.** `pages/admin.html` (navbar y footer de la tienda, `data-page="admin"`, `noindex`) +
 `js/vistas/admin.js` (estado) + `js/controladores/admin-controlador.js` + `js/vistas/react/panel-inventario.jsx`
-(pestañas Resumen, Productos, Nuevo producto, Movimientos de stock, Reposiciones; diálogos con `<dialog>`). El botón
-`#btn-nav-admin` está oculto en los 13 HTML y `app.mostrarBotonAdmin()` lo muestra si `currentUser.rol === 'ADMIN'`
-(el login devuelve `rol`; una sesión anterior a v28 debe volver a entrar). Usa la sesión de la tienda
-(`AdminControlador.enlazar`) y las RPC de `base-datos/supabase/admin_rpc.sql` (CRUD: `admin_crear_producto`,
+(pestañas Resumen, Productos, Nuevo producto, Movimientos de stock, Reposiciones, Pedidos, Reportes, Usuarios, Auditoría, cada una con
+su permiso en `AdminView.PESTANAS`; diálogos con `<dialog>`). El botón `#btn-nav-admin` está oculto en los 13 HTML y
+`app.mostrarBotonAdmin()` lo muestra si el rol está en `app.ROLES_DEL_PANEL` (el login devuelve `rol` y `permisos`). Usa la sesión de
+la tienda (`AdminControlador.enlazar`) y las RPC de `base-datos/supabase/admin_rpc.sql` (CRUD: `admin_crear_producto`,
 `admin_editar_producto`, `admin_actualizar_precio`, `admin_registrar_ingreso`, `admin_eliminar_producto` →
-`PRODUCTO_CON_VENTAS`, `admin_cambiar_activo`), que exigen `usuarios.rol = 'ADMIN'` (`_exigir_admin`, sesión de 8 h).
+`PRODUCTO_CON_VENTAS`, `admin_cambiar_activo`), que exigen un permiso con `_exigir_permiso(p_token, 'PERMISO')` (ver "Versión 31").
 El rol solo se asigna a mano (SQL Editor o `npm run crear-admin`); nunca escribir correos reales en el repositorio.
 Los productos que solo existen en la BD entran a la tienda con `Store.agregarProductosNuevos()`.
 
@@ -211,7 +219,7 @@ viejo guardado en caché: si se cambia el icono, subir ese número en los 13 HTM
 
 **Documentación.** `docs/guia-del-codigo.md` (explicación del código para la defensa),
 `docs/tarjetas-de-prueba.md` (tarjetas para el checkout), `docs/guia-inventario.md` (panel de administración y
-stock automático), `docs/guia-base-datos.md` (Data Warehouse, replicación, distribución y paralelismo). Los manuales de usuario y técnico (.docx) están fuera del repositorio, en la carpeta `IHC/`. Ya no hay plan de trabajo ni capturas. No guardar en `docs/` prompts ni planes internos de trabajo con IA.
+stock automático), `docs/guia-base-datos.md` (Data Warehouse, replicación, distribución, paralelismo, roles y datos personales). Los manuales de usuario y técnico (.docx) están fuera del repositorio, en la carpeta `IHC/`. Ya no hay plan de trabajo ni capturas. No guardar en `docs/` prompts ni planes internos de trabajo con IA.
 
 **Zip de entrega.** Para enviar la página: `index.html`, `favicon.ico`, `pages/`, `css/`, `js/`, `assets/`,
 `servidor/`, `base-datos/` (sin `.sqlite`), `package.json` (sin `test` ni `devDependencies`), `package-lock.json`, `README.md`
@@ -226,13 +234,13 @@ usuario en el SQL Editor (user mappings); nunca van en el repositorio.
   materializadas; `dw.generar_ventas()` crea historial sintético (`origen = 'SINTETICO'`); `dw.reporte_dw()` usa ROLLUP, CUBE y ventanas.
 - Paralelismo (`paralelismo.sql`): `dw.medir_paralelismo()` compara 0 y 2 workers y guarda los planes en `dw.pruebas_paralelismo`.
 - Distribución (`distribucion.sql` en el principal, `distribucion-replica.sql` en la réplica): `postgres_fdw` (servidor
-  `nodo_replica` por el pooler `aws-0-sa-east-1`); `dw.fact_ventas_historico` es una tabla foránea adjunta como partición
-  2024–2025 (120 071 filas viven en la réplica). Una partición foránea necesita los mismos CHECK que la tabla padre.
+  `nodo_replica` por el pooler `aws-0-sa-east-1`) y `dblink`. Desde v31 cada año cerrado es su propia tabla foránea
+  (`dw.fact_ventas_2024`, `dw.fact_ventas_2025`; 120 071 filas en la réplica). Una partición foránea necesita los mismos CHECK que la
+  tabla padre.
 - Replicación: `CREATE SUBSCRIPTION` no funciona entre proyectos gratis (directo solo IPv6 y el pooler no habla el protocolo de
-  replicación). Se usa replicación por extracción (`replicacion-replica.sql` + `replicacion-extraccion.sql`, en la réplica):
-  tablas foráneas `origen.*` hacia el principal y `replica.sincronizar()` con MERGE cada minuto (pg_cron
-  `sincronizar_replica_cada_minuto`), sin usuarios, direcciones, tarjetas ni datos del comprador. La publicación `pub_tienda`
-  queda creada para un plan de pago. El panel lee el historial con `dw.sincronizaciones_replica` (`_sincronizaciones_remotas`).
+  replicación). En v29 era por extracción (`replicacion-replica.sql` + `replicacion-extraccion.sql`, MERGE completo); desde v31 ese
+  MERGE solo sirve para la carga inicial y para reparar, y la replicación es incremental (CDC, ver "Versión 31"). La publicación
+  `pub_tienda` queda creada para un plan de pago.
 - Panel: pestaña "Reportes" (`admin_reporte_dw`, `admin_estado_bd`, `admin_actualizar_dw`, `admin_medir_paralelismo`) y pestaña
   "Usuarios" solo para `ADMIN_PRINCIPAL` (`admin_listar_usuarios`, `admin_cambiar_rol`). SQLite calcula los reportes en
   `servidor/modelos/reporte-modelo.js` y responde `SOLO_SUPABASE` para réplica y paralelismo; `npm run crear-admin -- correo --principal`.
@@ -242,6 +250,31 @@ usuario en el SQL Editor (user mappings); nunca van en el repositorio.
   vistas OLAP (~25 s, leen las filas remotas) en `dw.solicitudes_olap`, que atiende `atender_olap_cada_minuto`. Las vistas se
   refrescan con `refresh materialized view concurrently` (`dw.refrescar_vista`, cada una tiene índice único) para que Reportes
   pueda leerlas mientras se recalculan.
+
+**Versión 31: seguridad, datos del cliente, distribución con criterio y replicación CDC.** Guía completa en
+`docs/guia-base-datos.md`.
+- Roles (`seguridad.sql`): `ADMIN_PRINCIPAL` (Dueño), `ADMIN` (Gerente), `VENTAS`, `BODEGA`, `CLIENTE_REGISTRADO`. Matriz en
+  `seguridad.rol_permisos` (INVENTARIO_VER, INVENTARIO_EDITAR, STOCK_INGRESAR, PEDIDOS_GESTIONAR, REPORTES_VER, USUARIOS_ADMINISTRAR,
+  AUDITORIA_VER); `AdminView.PERMISOS_POR_ROL` es su copia en el frontend. Errores `NO_AUTORIZADO`, `SIN_PERMISO`,
+  `SOLO_ADMIN_PRINCIPAL`. Sesiones por `token_hash` (sha256), 8 h empleados / 30 días clientes. 5 fallos en 15 min →
+  `CUENTA_BLOQUEADA` (login, `restablecer_password`, `rastrear_orden`); esas RPC devuelven `{error}` en jsonb para que el contador
+  persista y `SupabaseAPI.rpc` lo convierte en error. `seguridad.auditoria` es de solo inserción (`AUDITORIA_INMUTABLE`).
+- Datos personales (`datos-personales.sql`): PK `usuarios.usuario_id` (uuid); cédula en `cedula_hash` (HMAC, para buscar) +
+  `cedula_cifrada`; teléfono, calle, titular de la tarjeta y comprador de cada pedido (`datos_comprador_cifrados`) cifrados con
+  pgcrypto y la clave del Vault (`seguridad.cifrar/descifrar/huella`). Máscaras por rol; `admin_ver_entrega` descifra un pedido y lo
+  audita. Perfil → "Mis datos": `exportar_mis_datos` y `eliminar_mi_cuenta` (anonimiza, conserva los pedidos). SQLite: AES-256-GCM
+  (`servidor/modelos/seguridad-modelo.js`) con la clave en `base-datos/sqlite/clave-datos.key` (gitignored, se crea sola).
+- Distribución: `dw.mapa_distribucion` (en `dw-esquema.sql`) explica dónde vive cada dato y por qué; Reportes lo muestra.
+  `dw.archivar_anio(p_anio)` mueve un año cerrado a la réplica (`dw.crear_archivo` por dblink, copia, compara conteos, adjunta).
+  `estado_remoto.filas_por_fragmento` guarda las filas de cada fragmento remoto.
+- Replicación CDC: en el principal (`replicacion-cambios.sql`) el trigger `capturar_cambios` de 12 tablas anota en
+  `replicacion.cambios` (seq, tabla, op, clave, fila sin datos personales; el comprador como `cliente_ref`, HMAC). En la réplica
+  (`replicacion-aplicar.sql`) `replica.aplicar_cambios()` (cron `aplicar_cambios_cada_minuto`, lotes de 500, punto de control y
+  confirmación en `replicacion.confirmaciones`), `replica.verificar()` (cron `verificar_replica_cada_10_minutos`, huellas
+  conteo + md5, repara con `replica.resincronizar`) y el trigger `solo_lectura` (`REPLICA_SOLO_LECTURA`). Script de comprobación:
+  `verificar-replicacion.sql`. El panel lee `replicacion.estado()` (local) y la copia de `dw.estado_remoto`, nunca la réplica en vivo.
+- Roles de conexión mínimos: `replicador` (principal) y `distribuidor` (réplica), creados NOLOGIN; el usuario les pone contraseña
+  y cambia los user mappings a mano. Nunca leer ni escribir esas contraseñas ni consultar las opciones de los user mappings.
 
 **Lógica TCG (v29).** `logica-tcg.sql`: `v_catalogo.en_camino` (unidades de reposición por grado, `_en_camino_por_grado`) y la RPC
 `verificar_bolsa(p_items)` (stock, precio y reposición vigentes por ítem; en SQLite `productos.verificarBolsa`). `Store.verificarBolsa()`

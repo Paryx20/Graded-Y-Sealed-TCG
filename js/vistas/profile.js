@@ -216,7 +216,7 @@ const ProfileView = {
               <span class="w-10 h-10 rounded-md bg-[#FEF3C7] text-[#0F172A] flex items-center justify-center flex-shrink-0"><i data-lucide="shield-check" class="w-5 h-5" aria-hidden="true"></i></span>
               <div>
                 <h2 id="profile-admin-title" class="text-lg font-bold">Administración</h2>
-                <p class="text-sm text-slate-300">Tu cuenta es de administrador: gestiona productos, stock y reposiciones.</p>
+                <p class="text-sm text-slate-300">Tu cuenta es del personal de la tienda (${this.nombreDeRol(user.rol)}). El panel muestra solo las secciones de tu rol.</p>
               </div>
             </div>
             <a href="pages/admin.html" class="inline-flex items-center gap-2 px-4 py-2.5 bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#0F172A] text-sm font-semibold rounded-md transition touch-target">
@@ -256,6 +256,7 @@ const ProfileView = {
               </div>
             </form>
           </section>
+          ${this.seccionMisDatos(user)}
         ` : `
           <div class="space-y-4">
             ${orders.length === 0 ? `
@@ -337,6 +338,67 @@ const ProfileView = {
     'prof-phone': v => Validators.phone(v),
     'prof-city': v => Validators.city(v),
     'prof-address': v => Validators.address(v)
+  },
+
+  ROLES: { ADMIN_PRINCIPAL: 'Dueño', ADMIN: 'Gerente', VENTAS: 'Ventas', BODEGA: 'Bodega', CLIENTE_REGISTRADO: 'Cliente' },
+
+  nombreDeRol(rol) {
+    return this.ROLES[rol] || 'Personal';
+  },
+
+  formularioEliminarCuenta(user) {
+    if (user.rol && user.rol !== 'CLIENTE_REGISTRADO') {
+      return `<p class="text-sm text-slate-600">Las cuentas del personal no se eliminan desde aquí: el dueño debe cambiar tu rol a cliente primero.</p>`;
+    }
+    return `
+            <form id="mis-datos-eliminar" onsubmit="event.preventDefault(); PerfilControlador.eliminarCuenta();" class="space-y-3" novalidate>
+              <h3 class="text-sm font-bold text-[#0F172A]">Eliminar mi cuenta</h3>
+              <p class="text-sm text-slate-600">Borramos tu nombre, cédula, teléfono, direcciones y tarjetas guardadas. Tus pedidos se conservan sin tus datos porque la factura debe guardarse por ley. No se puede deshacer.</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="eliminar-password" class="block text-xs font-semibold text-[#0F172A] mb-1">Escribe tu contraseña para confirmar: *</label>
+                  <input type="password" id="eliminar-password" autocomplete="current-password" class="w-full px-3.5 py-2.5 text-sm bg-[#F8FAFC] border border-slate-300 rounded-md focus:bg-white" required />
+                </div>
+                <div class="flex items-end">
+                  <label class="flex items-start gap-2 text-sm text-slate-700">
+                    <input type="checkbox" id="eliminar-confirmo" class="mt-1 w-4 h-4" />
+                    <span>Entiendo que se borrarán mis datos personales.</span>
+                  </label>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-3">
+                <button type="submit" id="eliminar-cuenta-submit" class="px-5 py-2.5 bg-[#BE123C] hover:bg-[#9F1239] text-white text-sm font-semibold rounded-md transition flex items-center gap-2 touch-target">
+                  <i data-lucide="user-x" class="w-4 h-4" aria-hidden="true"></i>
+                  <span>Eliminar mi cuenta</span>
+                </button>
+                <p id="eliminar-cuenta-status" class="text-xs font-semibold text-[#BE123C]" aria-live="polite"></p>
+              </div>
+            </form>`;
+  },
+
+  seccionMisDatos(user) {
+    return `
+          <section id="mis-datos" class="mt-6 bg-white border border-slate-200 rounded-lg p-6 sm:p-8 shadow-sm max-w-3xl" aria-labelledby="mis-datos-title">
+            <div class="pb-4 border-b border-slate-200 mb-6 flex items-start gap-3">
+              <div class="w-10 h-10 rounded-md bg-[#0F172A] text-[#FEF3C7] flex items-center justify-center flex-shrink-0">
+                <i data-lucide="shield-check" class="w-5 h-5" aria-hidden="true"></i>
+              </div>
+              <div>
+                <h2 id="mis-datos-title" class="text-lg font-bold text-[#0F172A]">Mis datos personales</h2>
+                <p class="text-xs text-slate-600 mt-0.5">Tu cédula, teléfono, direcciones y titular de tarjeta se guardan cifrados. El personal solo ve tus datos de entrega cuando prepara un pedido y cada consulta queda registrada.</p>
+              </div>
+            </div>
+            <div class="space-y-6">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <p class="text-sm text-slate-600 max-w-md">Descarga una copia de todo lo que guardamos sobre ti, incluido quién consultó tus datos.</p>
+                <button type="button" id="mis-datos-exportar" onclick="PerfilControlador.exportarDatos()" class="px-5 py-2.5 bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-semibold rounded-md transition flex items-center gap-2 touch-target">
+                  <i data-lucide="download" class="w-4 h-4" aria-hidden="true"></i>
+                  <span>Descargar mis datos</span>
+                </button>
+              </div>
+              <div class="border-t border-slate-200 pt-6">${this.formularioEliminarCuenta(user)}</div>
+            </div>
+          </section>`;
   },
 
   PASSWORD_RULES: {
