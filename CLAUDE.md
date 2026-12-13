@@ -53,7 +53,7 @@ El esquema `respaldo_v30` (datos de v30 en texto plano) solo se borra con la apr
 
 ## Estado de los tests
 
-Hoy pasan 316 de 316 (las suites heredadas de Google Sign-In, router hash, Dexie y sesión simulada se borraron en la
+Hoy pasan 318 de 318 (las suites heredadas de Google Sign-In, router hash, Dexie y sesión simulada se borraron en la
 versión 29 con aprobación del usuario). Un cambio no debe dejar ningún test en rojo.
 Antes de borrar o reescribir una suite heredada, consultar al usuario.
 
@@ -173,8 +173,9 @@ Nombre único: "Retiro en tienda" (`Store.nombreEntrega()`). Los datos de factur
 
 **Panel de administración.** `pages/admin.html` (navbar y footer de la tienda, `data-page="admin"`, `noindex`) +
 `js/vistas/admin.js` (estado) + `js/controladores/admin-controlador.js` + `js/vistas/react/panel-inventario.jsx`
-(pestañas Resumen, Productos, Nuevo producto, Movimientos de stock, Reposiciones, Pedidos, Reportes, Usuarios, Auditoría, cada una con
-su permiso en `AdminView.PESTANAS`; diálogos con `<dialog>`). El botón `#btn-nav-admin` está oculto en los 13 HTML y
+(pestañas Resumen, Productos, Nuevo producto, Movimientos, Reposiciones, Pedidos, Reportes, Usuarios, Auditoría, cada una con
+su permiso y su grupo en `AdminView.PESTANAS`; `AdminView.gruposDePestanas()` las agrupa en Inventario/Ventas/Análisis/Administración
+y la barra se ajusta en varias líneas en vez de desplazarse; diálogos con `<dialog>`). El botón `#btn-nav-admin` está oculto en los 13 HTML y
 `app.mostrarBotonAdmin()` lo muestra si el rol está en `app.ROLES_DEL_PANEL` (el login devuelve `rol` y `permisos`). Usa la sesión de
 la tienda (`AdminControlador.enlazar`) y las RPC de `base-datos/supabase/admin_rpc.sql` (CRUD: `admin_crear_producto`,
 `admin_editar_producto`, `admin_actualizar_precio`, `admin_registrar_ingreso`, `admin_eliminar_producto` →
@@ -262,7 +263,8 @@ usuario en el SQL Editor (user mappings); nunca van en el repositorio.
 - Datos personales (`datos-personales.sql`): PK `usuarios.usuario_id` (uuid); cédula en `cedula_hash` (HMAC, para buscar) +
   `cedula_cifrada`; teléfono, calle, titular de la tarjeta y comprador de cada pedido (`datos_comprador_cifrados`) cifrados con
   pgcrypto y la clave del Vault (`seguridad.cifrar/descifrar/huella`). Máscaras por rol; `admin_ver_entrega` descifra un pedido y lo
-  audita. Perfil → "Mis datos": `exportar_mis_datos` y `eliminar_mi_cuenta` (anonimiza, conserva los pedidos). SQLite: AES-256-GCM
+  audita. Perfil → "Mis datos": `exportar_mis_datos` (PDF con `ProfileView.documentoMisDatos` y jsPDF 2.5.2 cargado desde jsDelivr solo al
+  pulsar el botón, más un enlace JSON para la portabilidad) y `eliminar_mi_cuenta` (anonimiza, conserva los pedidos). SQLite: AES-256-GCM
   (`servidor/modelos/seguridad-modelo.js`) con la clave en `base-datos/sqlite/clave-datos.key` (gitignored, se crea sola).
 - Distribución: `dw.mapa_distribucion` (en `dw-esquema.sql`) explica dónde vive cada dato y por qué; Reportes lo muestra.
   `dw.archivar_anio(p_anio)` mueve un año cerrado a la réplica (`dw.crear_archivo` por dblink, copia, compara conteos, adjunta).

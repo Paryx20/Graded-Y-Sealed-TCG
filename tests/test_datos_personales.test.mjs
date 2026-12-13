@@ -149,11 +149,53 @@ const perfilCon = rol => {
 
 test('El perfil ofrece descargar los datos y solo el cliente ve el botón para eliminar la cuenta', () => {
   const cliente = perfilCon('CLIENTE_REGISTRADO');
-  assert.ok(cliente.includes('id="mis-datos"') && cliente.includes('id="mis-datos-exportar"'));
+  assert.ok(cliente.includes('id="mis-datos"') && cliente.includes('id="mis-datos-exportar"') && cliente.includes('id="mis-datos-exportar-json"'));
   assert.ok(cliente.includes('id="eliminar-cuenta-submit"') && cliente.includes('for="eliminar-password"'));
   const bodega = perfilCon('BODEGA');
   assert.ok(bodega.includes('id="mis-datos-exportar"') && !bodega.includes('id="eliminar-cuenta-submit"'));
   assert.ok(bodega.includes('(Bodega)'));
+});
+
+const vistaPerfil = () => {
+  const sandbox = { console, Store: { data: {}, getProduct: sku => (sku === PIKACHU ? { nombre: 'Pikachu' } : null) }, app: {} };
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync('js/vistas/profile.js', 'utf8') + '\nglobalThis.__vista = ProfileView;', sandbox);
+  return sandbox.__vista;
+};
+
+class PdfSimulado {
+  constructor() { this.textos = []; this.paginas = 1; this.actual = 1; }
+  setFont() { return this; }
+  setFontSize() { return this; }
+  setTextColor() { return this; }
+  setDrawColor() { return this; }
+  setFillColor() { return this; }
+  setProperties() { return this; }
+  rect() { return this; }
+  line() { return this; }
+  text(texto) { this.textos.push([].concat(texto).join(' ')); return this; }
+  splitTextToSize(texto) { return String(texto).split('\n'); }
+  addPage() { this.paginas += 1; this.actual = this.paginas; return this; }
+  setPage(pagina) { this.actual = pagina; return this; }
+  getNumberOfPages() { return this.paginas; }
+}
+
+test('El PDF de Mis datos muestra la cuenta, los pedidos con nombre de producto y quién consultó los datos', () => {
+  const datos = {
+    generado_en: '2026-12-13T15:00:00Z', responsable: 'Graded & Sealed TCG', ley: 'LOPDP',
+    perfil: { nombre: 'Maria Fernanda Paredes', email: 'maria@prueba.test', cedula_ruc: CEDULA, telefono: TELEFONO, ciudad: 'Quito', direccion_principal: CALLE, rol: 'CLIENTE_REGISTRADO' },
+    direcciones: [{ direccion: CALLE, ciudad: 'Quito', predeterminada: true }],
+    tarjetas: [],
+    pedidos: Array.from({ length: 30 }, (_, i) => ({ numero: `ORD-${i}`, estado: 'Entregado', total: 12.5, entrega: 'pickup', productos: [{ sku: PIKACHU, grado: 'psa10', cantidad: 2 }] })),
+    accesos_a_tus_datos: [{ fecha: '2026-12-13T15:00:00Z', accion: 'DATOS_CLIENTE_VISTOS', por: 'Ventas' }]
+  };
+  const doc = vistaPerfil().documentoMisDatos(PdfSimulado, datos);
+  const texto = doc.textos.join('\n');
+  assert.ok(texto.includes('Mis datos personales') && texto.includes(CEDULA) && texto.includes(CALLE));
+  assert.ok(texto.includes('2 × Pikachu (PSA 10)') && texto.includes('Retiro en tienda') && texto.includes('$12.50'));
+  assert.ok(texto.includes('No tienes tarjetas guardadas.'));
+  assert.ok(texto.includes('Consultó tus datos de entrega de un pedido'));
+  assert.ok(doc.paginas > 1 && texto.includes(`Página ${doc.paginas} de ${doc.paginas}`));
 });
 
 test('Las RPC de datos personales en Supabase cifran con la clave del Vault', () => {

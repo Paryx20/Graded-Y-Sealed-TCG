@@ -177,6 +177,18 @@ test('El panel muestra solo las pestañas del rol y bodega no ve los botones de 
   assert.ok(pantalla.includes('Bodega'));
 });
 
+test('Las pestañas del panel se agrupan por área y se ajustan sin barra de desplazamiento', () => {
+  const grupos = rol => cargarPanel(rol).AdminView.gruposDePestanas().map(g => `${g.titulo}:${g.pestanas.length}`).join(' ');
+  assert.equal(grupos('ADMIN_PRINCIPAL'), 'Inventario:5 Ventas:1 Análisis:1 Administración:2');
+  assert.equal(grupos('BODEGA'), 'Inventario:4');
+  const dueno = cargarPanel('ADMIN_PRINCIPAL');
+  dueno.AdminView.panelVisible = true;
+  dueno.AdminView.pestana = 'resumen';
+  const pantalla = dueno.dibujar(dueno.PanelInventario);
+  assert.ok(pantalla.includes('role="tablist"') && pantalla.includes('flex-wrap') && !pantalla.includes('overflow-x-auto border-b'));
+  assert.ok(pantalla.includes('id="tab-auditoria"') && pantalla.includes('aria-selected="true"'));
+});
+
 test('Una pestaña sin permiso no se dibuja aunque se pida por nombre', () => {
   const ventas = cargarPanel('VENTAS');
   ventas.AdminView.panelVisible = true;

@@ -1700,18 +1700,25 @@ const DialogoActual = () => {
   return Componente ? <Componente key={`${dialogo.tipo}-${producto.sku}`} producto={producto} /> : null;
 };
 
+const BotonPestana = ({ pestana }) => {
+  const activa = AdminView.pestana === pestana.id;
+  return (
+    <button type="button" role="tab" id={`tab-${pestana.id}`} aria-selected={activa ? 'true' : 'false'} aria-controls="admin-contenido"
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 text-sm font-semibold transition ${activa ? 'bg-[#0F172A] text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-[#0F172A]'}`}
+      onClick={() => AdminControlador.cambiarPestana(pestana.id)}>
+      <Icono nombre={pestana.icono} />{pestana.titulo}
+    </button>
+  );
+};
+
 const PestanasAdmin = () => (
-  <div role="tablist" aria-label="Secciones del panel" className="flex gap-1 overflow-x-auto border-b border-slate-200 mb-5">
-    {AdminView.pestanasVisibles().map(pestana => {
-      const activa = AdminView.pestana === pestana.id;
-      return (
-        <button key={pestana.id} type="button" role="tab" id={`tab-${pestana.id}`} aria-selected={activa ? 'true' : 'false'} aria-controls="admin-contenido"
-          className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-sm font-semibold border-b-2 -mb-px ${activa ? 'border-[#0F172A] text-[#0F172A]' : 'border-transparent text-slate-600 hover:text-[#0F172A]'}`}
-          onClick={() => AdminControlador.cambiarPestana(pestana.id)}>
-          <Icono nombre={pestana.icono} />{pestana.titulo}
-        </button>
-      );
-    })}
+  <div role="tablist" aria-label="Secciones del panel" className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-slate-200 pb-3 mb-5">
+    {AdminView.gruposDePestanas().map(grupo => (
+      <div key={grupo.titulo} role="presentation" className="flex flex-wrap items-center gap-1">
+        <span role="presentation" className="mr-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{grupo.titulo}</span>
+        {grupo.pestanas.map(pestana => <BotonPestana key={pestana.id} pestana={pestana} />)}
+      </div>
+    ))}
   </div>
 );
 

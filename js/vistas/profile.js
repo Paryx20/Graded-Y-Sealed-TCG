@@ -390,15 +390,188 @@ const ProfileView = {
             </div>
             <div class="space-y-6">
               <div class="flex flex-wrap items-center justify-between gap-3">
-                <p class="text-sm text-slate-600 max-w-md">Descarga una copia de todo lo que guardamos sobre ti, incluido quién consultó tus datos.</p>
-                <button type="button" id="mis-datos-exportar" onclick="PerfilControlador.exportarDatos()" class="px-5 py-2.5 bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-semibold rounded-md transition flex items-center gap-2 touch-target">
-                  <i data-lucide="download" class="w-4 h-4" aria-hidden="true"></i>
-                  <span>Descargar mis datos</span>
-                </button>
+                <p class="text-sm text-slate-600 max-w-md">Descarga en PDF una copia de todo lo que guardamos sobre ti, incluido quién consultó tus datos.</p>
+                <div class="flex flex-col items-end gap-1.5">
+                  <button type="button" id="mis-datos-exportar" onclick="PerfilControlador.exportarDatos()" class="px-5 py-2.5 bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-semibold rounded-md transition flex items-center gap-2 touch-target">
+                    <i data-lucide="file-down" class="w-4 h-4" aria-hidden="true"></i>
+                    <span>Descargar mis datos (PDF)</span>
+                  </button>
+                  <button type="button" id="mis-datos-exportar-json" onclick="PerfilControlador.exportarDatosJson()" class="text-xs font-semibold text-[#1D4ED8] hover:underline touch-target px-1">
+                    Para llevarlos a otro servicio: formato JSON
+                  </button>
+                </div>
               </div>
+              <p id="mis-datos-estado" class="text-xs text-slate-600" aria-live="polite"></p>
               <div class="border-t border-slate-200 pt-6">${this.formularioEliminarCuenta(user)}</div>
             </div>
           </section>`;
+  },
+
+  PDF_ACCIONES: {
+    DATOS_EXPORTADOS: 'Descargaste una copia de tus datos',
+    DATOS_CLIENTE_VISTOS: 'Consultó tus datos de entrega de un pedido',
+    LOGIN_BLOQUEADO: 'Cuenta bloqueada por intentos fallidos',
+    PASSWORD_RESTABLECIDA: 'Contraseña restablecida',
+    ROL_CAMBIADO: 'Cambio del tipo de cuenta',
+    PEDIDO_AVANZADO: 'Avanzó el estado de tu pedido',
+    PEDIDO_CANCELADO: 'Canceló un pedido',
+    CUENTA_ELIMINADA: 'Cuenta eliminada'
+  },
+
+  PDF_ROLES: { CLIENTE_REGISTRADO: 'Cliente', VENTAS: 'Personal de ventas', BODEGA: 'Personal de bodega', ADMIN: 'Gerente', ADMIN_PRINCIPAL: 'Dueño' },
+
+  PDF_ENTREGAS: { courier: 'Envío nacional', quito: 'Local Express (Quito)', pickup: 'Retiro en tienda' },
+
+  pdfFecha: valor => (valor ? new Date(valor).toLocaleString('es-EC', { dateStyle: 'medium', timeStyle: 'short' }) : '—'),
+
+  pdfDinero: valor => `$${Number(valor || 0).toFixed(2)}`,
+
+  pdfGrado: grado => ({ raw: 'Raw', sealed: 'Sellado', psa8: 'PSA 8', psa9: 'PSA 9', psa10: 'PSA 10' }[grado] || grado || ''),
+
+  pdfNombreProducto: sku => {
+    const producto = typeof Store !== 'undefined' && Store.getProduct ? Store.getProduct(sku) : null;
+    return (producto && (producto.nombre || producto.name)) || sku;
+  },
+
+  pdfEspacio(pdf, alto) {
+    if (pdf.y + alto <= 278) return;
+    pdf.doc.addPage();
+    pdf.y = 20;
+  },
+
+  pdfTitulo(pdf, texto) {
+    this.pdfEspacio(pdf, 20);
+    pdf.y += 4;
+    pdf.doc.setFont('helvetica', 'bold').setFontSize(13).setTextColor(15, 23, 42).text(texto, pdf.margen, pdf.y);
+    pdf.doc.setDrawColor(203, 213, 225).line(pdf.margen, pdf.y + 2, pdf.margen + pdf.ancho, pdf.y + 2);
+    pdf.y += 9;
+  },
+
+  pdfTexto(pdf, texto, color = [71, 85, 105]) {
+    const lineas = pdf.doc.setFont('helvetica', 'normal').setFontSize(10).setTextColor(...color).splitTextToSize(String(texto), pdf.ancho);
+    this.pdfEspacio(pdf, lineas.length * 5);
+    pdf.doc.text(lineas, pdf.margen, pdf.y);
+    pdf.y += lineas.length * 5 + 1;
+  },
+
+  pdfFila(pdf, celdas, anchos, encabezado) {
+    pdf.doc.setFont('helvetica', encabezado ? 'bold' : 'normal').setFontSize(9);
+    const lineas = celdas.map((celda, i) => pdf.doc.splitTextToSize(String(celda ?? '—'), anchos[i] - 3));
+    const alto = Math.max(...lineas.map(l => l.length)) * 4.2 + 3;
+    this.pdfEspacio(pdf, alto);
+    if (encabezado) pdf.doc.setFillColor(241, 245, 249).rect(pdf.margen, pdf.y - 4.5, pdf.ancho, alto, 'F');
+    pdf.doc.setTextColor(...(encabezado ? [15, 23, 42] : [51, 65, 85]));
+    lineas.reduce((x, texto, i) => {
+      pdf.doc.text(texto, x + 1.5, pdf.y);
+      return x + anchos[i];
+    }, pdf.margen);
+    pdf.y += alto;
+    pdf.doc.setDrawColor(226, 232, 240).line(pdf.margen, pdf.y - 4.5, pdf.margen + pdf.ancho, pdf.y - 4.5);
+  },
+
+  pdfTabla(pdf, columnas, filas, textoVacio) {
+    if (!filas.length) {
+      this.pdfTexto(pdf, textoVacio);
+      return;
+    }
+    const anchos = columnas.map(columna => columna.ancho * pdf.ancho);
+    this.pdfFila(pdf, columnas.map(columna => columna.titulo), anchos, true);
+    filas.forEach(fila => this.pdfFila(pdf, fila, anchos, false));
+    pdf.y += 2;
+  },
+
+  pdfEncabezado(pdf, datos) {
+    pdf.doc.setFillColor(15, 23, 42).rect(0, 0, 210, 34, 'F');
+    pdf.doc.setFont('helvetica', 'bold').setFontSize(18).setTextColor(255, 255, 255).text('Mis datos personales', pdf.margen, 16);
+    pdf.doc.setFont('helvetica', 'normal').setFontSize(10).setTextColor(254, 243, 199)
+      .text('Graded & Sealed TCG · Copia de todo lo que guardamos sobre ti', pdf.margen, 25);
+    pdf.y = 46;
+    this.pdfTexto(pdf, `Generado el ${this.pdfFecha(datos.generado_en)}`);
+    this.pdfTexto(pdf, `Responsable del tratamiento: ${datos.responsable}.`);
+    this.pdfTexto(pdf, `Base legal: ${datos.ley}.`);
+  },
+
+  pdfCuenta(pdf, perfil) {
+    this.pdfTitulo(pdf, 'Tu cuenta');
+    this.pdfTabla(pdf, [{ titulo: 'Dato', ancho: 0.3 }, { titulo: 'Valor', ancho: 0.7 }], [
+      ['Nombre', perfil.nombre],
+      ['Correo', perfil.email],
+      ['Cédula / RUC', perfil.cedula_ruc],
+      ['Teléfono', perfil.telefono],
+      ['Ciudad', perfil.ciudad],
+      ['Dirección principal', perfil.direccion_principal],
+      ['Tipo de cuenta', this.PDF_ROLES[perfil.rol] || perfil.rol],
+      ['Cliente desde', this.pdfFecha(perfil.creado_en)]
+    ], '');
+    this.pdfTexto(pdf, 'Tu cédula, teléfono y direcciones se guardan cifrados. Tu contraseña no aparece aquí porque solo guardamos una huella que no se puede revertir.');
+  },
+
+  pdfDirecciones(pdf, direcciones) {
+    this.pdfTitulo(pdf, 'Direcciones de envío');
+    this.pdfTabla(pdf,
+      [{ titulo: 'Dirección', ancho: 0.45 }, { titulo: 'Ciudad', ancho: 0.2 }, { titulo: 'Principal', ancho: 0.13 }, { titulo: 'Guardada el', ancho: 0.22 }],
+      direcciones.map(d => [d.direccion, d.ciudad, d.predeterminada ? 'Sí' : 'No', this.pdfFecha(d.creada_en)]),
+      'No tienes direcciones guardadas.');
+  },
+
+  pdfTarjetas(pdf, tarjetas) {
+    this.pdfTitulo(pdf, 'Tarjetas guardadas');
+    this.pdfTabla(pdf,
+      [{ titulo: 'Marca', ancho: 0.22 }, { titulo: 'Termina en', ancho: 0.18 }, { titulo: 'Titular', ancho: 0.4 }, { titulo: 'Vence', ancho: 0.2 }],
+      tarjetas.map(t => [t.marca, t.terminacion, t.titular, t.vence]),
+      'No tienes tarjetas guardadas.');
+    this.pdfTexto(pdf, 'Nunca guardamos el número completo de la tarjeta ni su código de seguridad.');
+  },
+
+  pdfPedidos(pdf, pedidos) {
+    this.pdfTitulo(pdf, `Pedidos (${pedidos.length})`);
+    this.pdfTabla(pdf,
+      [{ titulo: 'Pedido', ancho: 0.17 }, { titulo: 'Fecha', ancho: 0.17 }, { titulo: 'Estado', ancho: 0.15 }, { titulo: 'Productos', ancho: 0.37 }, { titulo: 'Total', ancho: 0.14 }],
+      pedidos.map(p => [
+        p.numero,
+        this.pdfFecha(p.fecha),
+        `${p.estado}\n${this.PDF_ENTREGAS[p.entrega] || p.entrega || ''}`,
+        (p.productos || []).map(i => `${i.cantidad} × ${this.pdfNombreProducto(i.sku)} (${this.pdfGrado(i.grado)})`).join('\n'),
+        this.pdfDinero(p.total)
+      ]),
+      'Todavía no tienes pedidos.');
+  },
+
+  pdfAccesos(pdf, accesos) {
+    this.pdfTitulo(pdf, 'Quién consultó o cambió tus datos');
+    this.pdfTabla(pdf,
+      [{ titulo: 'Fecha', ancho: 0.25 }, { titulo: 'Qué pasó', ancho: 0.5 }, { titulo: 'Quién', ancho: 0.25 }],
+      accesos.map(a => [this.pdfFecha(a.fecha), this.PDF_ACCIONES[a.accion] || a.accion, a.por]),
+      'Nadie del personal ha consultado tus datos.');
+  },
+
+  pdfDerechos(pdf) {
+    this.pdfTitulo(pdf, 'Tus derechos');
+    this.pdfTexto(pdf, 'Puedes corregir tus datos en Mi perfil, pedir esta copia cuando quieras o eliminar tu cuenta. Al eliminarla borramos tus datos personales y tus tarjetas; los pedidos se conservan sin tu nombre por obligaciones contables.');
+  },
+
+  pdfPies(pdf) {
+    const total = pdf.doc.getNumberOfPages();
+    for (let pagina = 1; pagina <= total; pagina += 1) {
+      pdf.doc.setPage(pagina);
+      pdf.doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(100, 116, 139)
+        .text('Documento personal: guárdalo en un lugar seguro y no lo compartas.', pdf.margen, 289);
+      pdf.doc.text(`Página ${pagina} de ${total}`, 210 - pdf.margen, 289, { align: 'right' });
+    }
+  },
+
+  documentoMisDatos(JsPdf, datos) {
+    const pdf = { doc: new JsPdf({ unit: 'mm', format: 'a4' }), margen: 18, ancho: 174, y: 20 };
+    pdf.doc.setProperties({ title: 'Mis datos personales · Graded & Sealed TCG', author: 'Graded & Sealed TCG' });
+    this.pdfEncabezado(pdf, datos);
+    this.pdfCuenta(pdf, datos.perfil || {});
+    this.pdfDirecciones(pdf, datos.direcciones || []);
+    this.pdfTarjetas(pdf, datos.tarjetas || []);
+    this.pdfPedidos(pdf, datos.pedidos || []);
+    this.pdfAccesos(pdf, datos.accesos_a_tus_datos || []);
+    this.pdfDerechos(pdf);
+    this.pdfPies(pdf);
+    return pdf.doc;
   },
 
   PASSWORD_RULES: {

@@ -97,15 +97,67 @@ const PerfilControlador = {
     return true;
   },
 
-  exportarDatos: async () => {
+  URL_JSPDF: 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',
+
+  cargarJsPdf: () => {
+    if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = PerfilControlador.URL_JSPDF;
+      script.onload = () => (window.jspdf && window.jspdf.jsPDF ? resolve(window.jspdf.jsPDF) : reject(new Error('PDF_NO_DISPONIBLE')));
+      script.onerror = () => reject(new Error('PDF_NO_DISPONIBLE'));
+      document.head.appendChild(script);
+    });
+  },
+
+  nombreArchivoDatos: extension => `mis-datos-graded-sealed-${new Date().toISOString().slice(0, 10)}.${extension}`,
+
+  avisarExportacion: texto => {
+    const estado = document.getElementById('mis-datos-estado');
+    if (estado) estado.textContent = texto;
+  },
+
+  pedirMisDatos: async () => {
     const user = Store.data.currentUser;
     if (!user) return null;
+    PerfilControlador.avisarExportacion('Preparando tu copia…');
+    return SupabaseAPI.exportarMisDatos(user.token);
+  },
+
+  exportarDatos: async () => {
+    const boton = document.getElementById('mis-datos-exportar');
+    if (boton) boton.disabled = true;
     try {
-      const datos = await SupabaseAPI.exportarMisDatos(user.token);
-      PerfilControlador.descargarJson(`mis-datos-graded-sealed-${new Date().toISOString().slice(0, 10)}.json`, datos);
-      app.showToast('Descargamos una copia de tus datos.', 'success');
+      const datos = await PerfilControlador.pedirMisDatos();
+      if (!datos) return null;
+      const JsPdf = await PerfilControlador.cargarJsPdf().catch(() => null);
+      if (!JsPdf) {
+        PerfilControlador.descargarJson(PerfilControlador.nombreArchivoDatos('json'), datos);
+        PerfilControlador.avisarExportacion('No se pudo crear el PDF sin conexión; descargamos tus datos en formato JSON.');
+        return datos;
+      }
+      ProfileView.documentoMisDatos(JsPdf, datos).save(PerfilControlador.nombreArchivoDatos('pdf'));
+      PerfilControlador.avisarExportacion('Descargamos tu copia en PDF.');
+      app.showToast('Descargamos una copia de tus datos en PDF.', 'success');
       return datos;
     } catch (err) {
+      PerfilControlador.avisarExportacion('');
+      app.showToast(err.message, 'error');
+      return null;
+    } finally {
+      if (boton) boton.disabled = false;
+    }
+  },
+
+  exportarDatosJson: async () => {
+    try {
+      const datos = await PerfilControlador.pedirMisDatos();
+      if (!datos) return null;
+      PerfilControlador.descargarJson(PerfilControlador.nombreArchivoDatos('json'), datos);
+      PerfilControlador.avisarExportacion('Descargamos tu copia en formato JSON.');
+      return datos;
+    } catch (err) {
+      PerfilControlador.avisarExportacion('');
       app.showToast(err.message, 'error');
       return null;
     }

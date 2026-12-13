@@ -221,8 +221,9 @@ Archivo: `datos-personales.sql` (y la migración de datos dentro de `migracion-v
 - **Máscaras por rol**: Ventas y Gerente ven `17******01` y `pa***@correo`. Ventas ve la dirección completa solo de un pedido
   concreto, y cada consulta queda en la auditoría.
 - **Derechos LOPDP** en "Mi perfil → Mis datos":
-  - "Descargar mis datos" (`exportar_mis_datos`): un JSON con la cuenta, las direcciones, las tarjetas enmascaradas, los pedidos y
-    los accesos a sus datos.
+  - "Descargar mis datos (PDF)" (`exportar_mis_datos`): un PDF legible con la cuenta, las direcciones, las tarjetas enmascaradas,
+    los pedidos y quién consultó sus datos (derecho de acceso). El enlace "formato JSON" descarga lo mismo en un formato que otro
+    servicio puede leer (derecho de portabilidad). Lo tienen todas las cuentas, no solo el personal.
   - "Eliminar mi cuenta" (`eliminar_mi_cuenta`): borra los datos personales y las tarjetas. Los pedidos se conservan para la
     contabilidad, con el cliente anonimizado.
 - En SQLite (servidor Express) se hace lo mismo con AES-256-GCM de `node:crypto` y la clave en

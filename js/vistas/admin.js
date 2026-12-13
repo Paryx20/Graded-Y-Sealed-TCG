@@ -6,15 +6,15 @@ const AdminView = {
   ENERGIAS: ['Incoloro', 'Fuego', 'Agua', 'Planta', 'Eléctrico', 'Psíquico', 'Lucha', 'Oscuridad', 'Metal', 'Dragón', 'Hada'],
   RAREZAS: ['Común', 'Poco común', 'Rara', 'Holo Rare', 'Double Rare', 'Ultra Rare', 'Illustration Rare', 'Special Illustration Rare', 'Secret Rare', 'Promo'],
   PESTANAS: [
-    { id: 'resumen', titulo: 'Resumen', icono: 'LayoutDashboard', permiso: 'INVENTARIO_VER' },
-    { id: 'productos', titulo: 'Productos', icono: 'Package', permiso: 'INVENTARIO_VER' },
-    { id: 'nuevo', titulo: 'Nuevo producto', icono: 'PackagePlus', permiso: 'INVENTARIO_EDITAR' },
-    { id: 'movimientos', titulo: 'Movimientos de stock', icono: 'ArrowLeftRight', permiso: 'INVENTARIO_VER' },
-    { id: 'reposiciones', titulo: 'Reposiciones', icono: 'Truck', permiso: 'STOCK_INGRESAR' },
-    { id: 'pedidos', titulo: 'Pedidos', icono: 'ShoppingBag', permiso: 'PEDIDOS_GESTIONAR' },
-    { id: 'reportes', titulo: 'Reportes', icono: 'TrendingUp', permiso: 'REPORTES_VER' },
-    { id: 'usuarios', titulo: 'Usuarios', icono: 'Users', permiso: 'USUARIOS_ADMINISTRAR' },
-    { id: 'auditoria', titulo: 'Auditoría', icono: 'ShieldCheck', permiso: 'AUDITORIA_VER' }
+    { id: 'resumen', grupo: 'Inventario', titulo: 'Resumen', icono: 'LayoutDashboard', permiso: 'INVENTARIO_VER' },
+    { id: 'productos', grupo: 'Inventario', titulo: 'Productos', icono: 'Package', permiso: 'INVENTARIO_VER' },
+    { id: 'nuevo', grupo: 'Inventario', titulo: 'Nuevo producto', icono: 'PackagePlus', permiso: 'INVENTARIO_EDITAR' },
+    { id: 'movimientos', grupo: 'Inventario', titulo: 'Movimientos', icono: 'ArrowLeftRight', permiso: 'INVENTARIO_VER' },
+    { id: 'reposiciones', grupo: 'Inventario', titulo: 'Reposiciones', icono: 'Truck', permiso: 'STOCK_INGRESAR' },
+    { id: 'pedidos', grupo: 'Ventas', titulo: 'Pedidos', icono: 'ShoppingBag', permiso: 'PEDIDOS_GESTIONAR' },
+    { id: 'reportes', grupo: 'Análisis', titulo: 'Reportes', icono: 'TrendingUp', permiso: 'REPORTES_VER' },
+    { id: 'usuarios', grupo: 'Administración', titulo: 'Usuarios', icono: 'Users', permiso: 'USUARIOS_ADMINISTRAR' },
+    { id: 'auditoria', grupo: 'Administración', titulo: 'Auditoría', icono: 'ShieldCheck', permiso: 'AUDITORIA_VER' }
   ],
   PERMISOS_POR_ROL: {
     ADMIN_PRINCIPAL: ['INVENTARIO_VER', 'INVENTARIO_EDITAR', 'STOCK_INGRESAR', 'PEDIDOS_GESTIONAR', 'DATOS_CLIENTE_VER', 'REPORTES_VER', 'USUARIOS_ADMINISTRAR', 'AUDITORIA_VER'],
@@ -195,6 +195,15 @@ const AdminView = {
 
   pestanasVisibles() {
     return this.PESTANAS.filter(pestana => this.puede(pestana.permiso));
+  },
+
+  gruposDePestanas() {
+    return this.pestanasVisibles().reduce((grupos, pestana) => {
+      const grupo = grupos.find(g => g.titulo === pestana.grupo);
+      if (grupo) grupo.pestanas.push(pestana);
+      else grupos.push({ titulo: pestana.grupo, pestanas: [pestana] });
+      return grupos;
+    }, []);
   },
 
   pestanaInicial() {
