@@ -169,6 +169,8 @@ Por eso se construyó una replicación por **captura de cambios** (CDC), que es 
 pendientes, hace cuánto confirmó). Las últimas sincronizaciones y verificaciones se copian cada minuto en `dw.estado_remoto`
 (`estado_remoto_cada_minuto`), así Reportes → Replicación responde en ~60 ms sin abrir la conexión a São Paulo.
 
+**Réplica en otra computadora:** la misma replicación funciona en un PostgreSQL 17 local con pgAdmin 4 (`base-datos/pgadmin/`). La computadora se conecta a Oregón con `replicador`, no confirma en el principal y hace la copia completa sola si faltan cambios ya purgados. Pasos y demostración en `docs/replica-pgadmin.md`.
+
 ## 6. Paralelismo
 
 Archivo: `paralelismo.sql`.

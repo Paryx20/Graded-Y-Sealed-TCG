@@ -220,7 +220,7 @@ viejo guardado en caché: si se cambia el icono, subir ese número en los 13 HTM
 
 **Documentación.** `docs/guia-del-codigo.md` (explicación del código para la defensa),
 `docs/tarjetas-de-prueba.md` (tarjetas para el checkout), `docs/guia-inventario.md` (panel de administración y
-stock automático), `docs/guia-base-datos.md` (Data Warehouse, replicación, distribución, paralelismo, roles y datos personales). Los manuales de usuario y técnico (.docx) están fuera del repositorio, en la carpeta `IHC/`. Ya no hay plan de trabajo ni capturas. No guardar en `docs/` prompts ni planes internos de trabajo con IA.
+stock automático), `docs/guia-base-datos.md` (Data Warehouse, replicación, distribución, paralelismo, roles y datos personales), `docs/replica-pgadmin.md` (réplica en otra computadora). Los manuales de usuario y técnico (.docx) están fuera del repositorio, en la carpeta `IHC/`. Ya no hay plan de trabajo ni capturas. No guardar en `docs/` prompts ni planes internos de trabajo con IA.
 
 **Zip de entrega.** Para enviar la página: `index.html`, `favicon.ico`, `pages/`, `css/`, `js/`, `assets/`,
 `servidor/`, `base-datos/` (sin `.sqlite`), `package.json` (sin `test` ni `devDependencies`), `package-lock.json`, `README.md`
@@ -275,6 +275,10 @@ usuario en el SQL Editor (user mappings); nunca van en el repositorio.
   confirmación en `replicacion.confirmaciones`), `replica.verificar()` (cron `verificar_replica_cada_10_minutos`, huellas
   conteo + md5, repara con `replica.resincronizar`) y el trigger `solo_lectura` (`REPLICA_SOLO_LECTURA`). Script de comprobación:
   `verificar-replicacion.sql`. El panel lee `replicacion.estado()` (local) y la copia de `dw.estado_remoto`, nunca la réplica en vivo.
+- Réplica en otra computadora (pgAdmin 4, PostgreSQL 17+ local): `base-datos/pgadmin/replica-pc.sql` (12 tablas, `origen` y `replica`,
+  sin pg_cron), `conectar-principal.sql` (user mapping con `replicador`; el usuario pone la contraseña y no guarda el archivo) y
+  `demostracion.sql`. No confirma en `replicacion.confirmaciones`: guarda su propio punto de control y, si faltan cambios purgados,
+  `replica._necesita_copia_completa` hace la copia completa. `call replica.seguir(min, seg)` replica en vivo. Guía: `docs/replica-pgadmin.md`.
 - Roles de conexión mínimos: `replicador` (principal) y `distribuidor` (réplica), creados NOLOGIN; el usuario les pone contraseña
   y cambia los user mappings a mano. Nunca leer ni escribir esas contraseñas ni consultar las opciones de los user mappings.
 
