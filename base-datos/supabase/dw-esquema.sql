@@ -143,7 +143,10 @@ insert into dw.mapa_distribucion (orden, datos, nodo, tipo, criterio, motivo) va
    'Año siguiente, vacío', 'Lista para que el ETL no falle el 1 de enero.'),
   (8, 'dw.fact_ventas_2024, dw.fact_ventas_2025', 'Réplica (São Paulo)', 'FRAGMENTO_HORIZONTAL',
    'Años cerrados, RANGE por fecha (un fragmento por año)',
-   'Datos fríos de solo lectura: liberan espacio del plan gratis del principal. dw.archivar_anio() mueve cada año cuando se cierra.')
+   'Datos fríos de solo lectura: liberan espacio del plan gratis del principal. dw.archivar_anio() mueve cada año cuando se cierra.'),
+  (9, 'dw.fact_ventas_2023', 'Computadora local (pgAdmin 4)', 'FRAGMENTO_HORIZONTAL', 'Año 2023, RANGE por fecha',
+   'Tercer nodo: guarda su propio año y desde allí una sola consulta a dw.fact_ventas une la computadora, São Paulo y Oregón. '
+   || 'Oregón no puede conectarse a una computadora, por eso solo se consulta desde ella.')
 on conflict (orden) do update
   set datos = excluded.datos, nodo = excluded.nodo, tipo = excluded.tipo, criterio = excluded.criterio, motivo = excluded.motivo;
 

@@ -118,6 +118,8 @@ El resultado muestra `Append` con un `Foreign Scan on dw.fact_ventas_2025` y nin
 año que no hace falta (*partition pruning*) y el filtro viaja a la réplica en `Remote SQL`. Los fragmentos locales de 2026 se
 leen con `Seq Scan`.
 
+**Distribución en otra computadora:** la PC (PostgreSQL 17 + pgAdmin 4) es un tercer nodo con el fragmento 2023 y el esquema global: 2024-2025 son tablas foráneas a São Paulo y 2026-2027 a Oregón. Una consulta a `dw.fact_ventas` desde la PC une los tres nodos. Scripts en `base-datos/pgadmin/` y pasos en `docs/distribucion-pgadmin.md`.
+
 ## 5. Replicación incremental (CDC por triggers)
 
 Archivos: `replicacion-cambios.sql` (principal), `replicacion-aplicar.sql` (réplica) y `verificar-replicacion.sql`.

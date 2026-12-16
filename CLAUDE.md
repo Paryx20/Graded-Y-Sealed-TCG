@@ -220,7 +220,7 @@ viejo guardado en caché: si se cambia el icono, subir ese número en los 13 HTM
 
 **Documentación.** `docs/guia-del-codigo.md` (explicación del código para la defensa),
 `docs/tarjetas-de-prueba.md` (tarjetas para el checkout), `docs/guia-inventario.md` (panel de administración y
-stock automático), `docs/guia-base-datos.md` (Data Warehouse, replicación, distribución, paralelismo, roles y datos personales), `docs/replica-pgadmin.md` (réplica en otra computadora). Los manuales de usuario y técnico (.docx) están fuera del repositorio, en la carpeta `IHC/`. Ya no hay plan de trabajo ni capturas. No guardar en `docs/` prompts ni planes internos de trabajo con IA.
+stock automático), `docs/guia-base-datos.md` (Data Warehouse, replicación, distribución, paralelismo, roles y datos personales), `docs/replica-pgadmin.md` (réplica en otra computadora), `docs/distribucion-pgadmin.md` (distribución en otra computadora). Los manuales de usuario y técnico (.docx) están fuera del repositorio, en la carpeta `IHC/`. Ya no hay plan de trabajo ni capturas. No guardar en `docs/` prompts ni planes internos de trabajo con IA.
 
 **Zip de entrega.** Para enviar la página: `index.html`, `favicon.ico`, `pages/`, `css/`, `js/`, `assets/`,
 `servidor/`, `base-datos/` (sin `.sqlite`), `package.json` (sin `test` ni `devDependencies`), `package-lock.json`, `README.md`
@@ -274,11 +274,17 @@ usuario en el SQL Editor (user mappings); nunca van en el repositorio.
   (`replicacion-aplicar.sql`) `replica.aplicar_cambios()` (cron `aplicar_cambios_cada_minuto`, lotes de 500, punto de control y
   confirmación en `replicacion.confirmaciones`), `replica.verificar()` (cron `verificar_replica_cada_10_minutos`, huellas
   conteo + md5, repara con `replica.resincronizar`) y el trigger `solo_lectura` (`REPLICA_SOLO_LECTURA`). Script de comprobación:
-  `verificar-replicacion.sql`. El panel lee `replicacion.estado()` (local) y la copia de `dw.estado_remoto`, nunca la réplica en vivo.
+  `verificar-replicacion.sql`. Consultas para la defensa (solo lectura, sin datos personales en claro): `consultas-principal.sql`
+  (distribución, replicación, DW, paralelismo, seguridad) y `consultas-replica.sql`. El panel lee `replicacion.estado()` (local) y la copia de `dw.estado_remoto`, nunca la réplica en vivo.
 - Réplica en otra computadora (pgAdmin 4, PostgreSQL 17+ local): `base-datos/pgadmin/replica-pc.sql` (12 tablas, `origen` y `replica`,
   sin pg_cron), `conectar-principal.sql` (user mapping con `replicador`; el usuario pone la contraseña y no guarda el archivo) y
   `demostracion.sql`. No confirma en `replicacion.confirmaciones`: guarda su propio punto de control y, si faltan cambios purgados,
   `replica._necesita_copia_completa` hace la copia completa. `call replica.seguir(min, seg)` replica en vivo. Guía: `docs/replica-pgadmin.md`.
+- Distribución en otra computadora (pgAdmin 4): `base-datos/pgadmin/distribucion-pc.sql` crea en la PC `dw.fact_ventas` particionada
+  con 2023 local (`dw.cargar_2023()`, sintético a partir de 2024), 2024-2025 foráneas en São Paulo (`nodo_archivo`, `distribuidor`) y
+  2026-2027 foráneas en Oregón (`nodo_principal`, `replicador`), más `dw.mapa_fragmentos`; `conectar-distribucion.sql` y
+  `demostracion-distribucion.sql`. En Oregón, `supabase/distribucion-pc-principal.sql` (aplicado el 2026-12-16) da a `replicador`
+  solo SELECT sobre `dw.fact_ventas_2026/2027` y añade la fila 9 de `dw.mapa_distribucion`. Guía: `docs/distribucion-pgadmin.md`.
 - Roles de conexión mínimos: `replicador` (principal) y `distribuidor` (réplica), creados NOLOGIN; el usuario les pone contraseña
   y cambia los user mappings a mano. Nunca leer ni escribir esas contraseñas ni consultar las opciones de los user mappings.
 
