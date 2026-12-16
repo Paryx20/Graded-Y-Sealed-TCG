@@ -29,7 +29,7 @@ si la red de la universidad lo bloquea, usar el hotspot del celular.
 1. pgAdmin 4 → *Databases* → *Create* → *Database…* → `graded_distribucion`.
 2. *Tools* → *Query Tool* → abrir `base-datos/pgadmin/distribucion-pc.sql` → **F5**.
    Crea `dw.fact_ventas` particionada por fecha, el fragmento local 2023, las cuatro particiones foráneas, los servidores
-   `nodo_principal` (Oregón) y `nodo_archivo` (São Paulo), la función `dw.cargar_2023()` y la vista `dw.mapa_fragmentos`.
+   `nodo_principal` (Oregón) y `nodo_archivo` (São Paulo), el procedimiento `dw.cargar_2023()` y la vista `dw.mapa_fragmentos`.
 3. Abrir `base-datos/pgadmin/conectar-distribucion.sql`, cambiar `CONTRASEÑA_DE_REPLICADOR` y `CONTRASEÑA_DE_DISTRIBUIDOR` por las
    contraseñas de esos roles, ejecutar y **cerrar sin guardar**. Debe mostrar las filas de São Paulo y de Oregón.
 
@@ -37,8 +37,9 @@ si la red de la universidad lo bloquea, usar el hotspot del celular.
 
 `base-datos/pgadmin/demostracion-distribucion.sql`, cada consulta por separado:
 
-1. `select dw.cargar_2023();` → llena el fragmento local con el historial sintético de 2023 (se arma a partir de 2024 de São Paulo,
-   un año antes y con precios 10 % más bajos). Solo la primera vez.
+1. `call dw.cargar_2023();` → llena el fragmento local con el historial sintético de 2023 (se arma a partir de 2024 de São Paulo,
+   un año antes y con precios 10 % más bajos). Copia mes a mes y guarda cada mes por separado: si la red se corta, reintenta ese
+   mes hasta 3 veces. En la pestaña **Messages** se ve el avance (`2023-01 -> 5012 filas`…). Solo la primera vez.
 2. `select * from dw.mapa_fragmentos;` → cada fragmento, su rango, su nodo y su servidor.
 3. Filas por fragmento con `tableoid`: 2023 en la PC, 2024 y 2025 en São Paulo, 2026 en Oregón.
 4. **Completitud:** filas de `dw.fact_ventas` = suma de los fragmentos.

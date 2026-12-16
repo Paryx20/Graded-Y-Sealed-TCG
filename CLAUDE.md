@@ -281,7 +281,7 @@ usuario en el SQL Editor (user mappings); nunca van en el repositorio.
   `demostracion.sql`. No confirma en `replicacion.confirmaciones`: guarda su propio punto de control y, si faltan cambios purgados,
   `replica._necesita_copia_completa` hace la copia completa. `call replica.seguir(min, seg)` replica en vivo. Guía: `docs/replica-pgadmin.md`.
 - Distribución en otra computadora (pgAdmin 4): `base-datos/pgadmin/distribucion-pc.sql` crea en la PC `dw.fact_ventas` particionada
-  con 2023 local (`dw.cargar_2023()`, sintético a partir de 2024), 2024-2025 foráneas en São Paulo (`nodo_archivo`, `distribuidor`) y
+  con 2023 local (`call dw.cargar_2023()`, procedimiento que copia 2024 de São Paulo mes a mes con commit y hasta 3 reintentos por mes), 2024-2025 foráneas en São Paulo (`nodo_archivo`, `distribuidor`) y
   2026-2027 foráneas en Oregón (`nodo_principal`, `replicador`), más `dw.mapa_fragmentos`; `conectar-distribucion.sql` y
   `demostracion-distribucion.sql`. En Oregón, `supabase/distribucion-pc-principal.sql` (aplicado el 2026-12-16) da a `replicador`
   solo SELECT sobre `dw.fact_ventas_2026/2027` y añade la fila 9 de `dw.mapa_distribucion`. Guía: `docs/distribucion-pgadmin.md`.

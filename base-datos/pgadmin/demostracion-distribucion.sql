@@ -1,4 +1,4 @@
-select dw.cargar_2023();
+call dw.cargar_2023();
 
 select * from dw.mapa_fragmentos;
 

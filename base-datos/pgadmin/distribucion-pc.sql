@@ -55,25 +55,59 @@ create foreign table if not exists dw.fact_ventas_2027 partition of dw.fact_vent
   for values from ('2027-01-01') to ('2028-01-01')
   server nodo_principal options (schema_name 'dw', table_name 'fact_ventas_2027');
 
-create or replace function dw.cargar_2023()
-returns jsonb language plpgsql set search_path = '' as $$
-declare v_filas integer;
+drop function if exists dw.cargar_2023();
+
+create or replace procedure dw.cargar_2023(p_intentos integer default 3)
+language plpgsql as $$
+declare
+  v_mes date;
+  v_filas integer;
+  v_total integer := 0;
+  v_intento integer;
+  v_ok boolean;
+  v_error text;
 begin
   truncate dw.fact_ventas_2023;
-  insert into dw.fact_ventas_2023 (venta_id, numero_orden, fecha, tiempo_id, producto_sku, grado, ciudad, region,
-                                   metodo_entrega, metodo_pago, cantidad, precio_unitario, subtotal, cancelada, origen)
-  select 20230000000 + row_number() over (order by v.venta_id),
-         replace(v.numero_orden, '24-', '23-'),
-         (v.fecha - interval '1 year')::date,
-         to_char(v.fecha - interval '1 year', 'YYYYMMDD')::integer,
-         v.producto_sku, v.grado, v.ciudad, v.region, v.metodo_entrega, v.metodo_pago, v.cantidad,
-         round(v.precio_unitario * 0.9, 2),
-         round(v.precio_unitario * 0.9, 2) * v.cantidad,
-         v.cancelada, 'SINTETICO'
-    from dw.fact_ventas_2024 v;
-  get diagnostics v_filas = row_count;
+  commit;
+  for v_mes in select pg_catalog.generate_series(date '2024-01-01', date '2024-12-01', interval '1 month')::date loop
+    v_intento := 0;
+    loop
+      v_intento := v_intento + 1;
+      v_ok := true;
+      begin
+        insert into dw.fact_ventas_2023 (venta_id, numero_orden, fecha, tiempo_id, producto_sku, grado, ciudad, region,
+                                         metodo_entrega, metodo_pago, cantidad, precio_unitario, subtotal, cancelada, origen)
+        select 20230000000 + v.venta_id,
+               pg_catalog.replace(v.numero_orden, '24-', '23-'),
+               (v.fecha - interval '1 year')::date,
+               pg_catalog.to_char(v.fecha - interval '1 year', 'YYYYMMDD')::integer,
+               v.producto_sku, v.grado, v.ciudad, v.region, v.metodo_entrega, v.metodo_pago, v.cantidad,
+               pg_catalog.round(v.precio_unitario * 0.9, 2),
+               pg_catalog.round(v.precio_unitario * 0.9, 2) * v.cantidad,
+               v.cancelada, 'SINTETICO'
+          from dw.fact_ventas_2024 v
+         where v.fecha >= v_mes and v.fecha < (v_mes + interval '1 month')::date;
+        get diagnostics v_filas = row_count;
+      exception when others then
+        v_ok := false;
+        v_error := sqlerrm;
+      end;
+      if v_ok then
+        commit;
+        v_total := v_total + v_filas;
+        raise notice '% -> % filas (total %)', pg_catalog.to_char(v_mes - interval '1 year', 'YYYY-MM'), v_filas, v_total;
+        exit;
+      end if;
+      rollback;
+      if v_intento >= p_intentos then
+        raise exception 'No se pudo copiar % tras % intentos: %', pg_catalog.to_char(v_mes, 'YYYY-MM'), v_intento, v_error;
+      end if;
+      raise notice 'Se cortó la conexión en % (intento %): %. Reintentando...', pg_catalog.to_char(v_mes, 'YYYY-MM'), v_intento, v_error;
+      perform pg_catalog.pg_sleep(3);
+    end loop;
+  end loop;
   analyze dw.fact_ventas_2023;
-  return jsonb_build_object('filas_2023', v_filas, 'tomadas_de', 'dw.fact_ventas_2024 en São Paulo');
+  raise notice 'Listo: % filas en dw.fact_ventas_2023, copiadas mes a mes desde dw.fact_ventas_2024 en São Paulo', v_total;
 end $$;
 
 create or replace view dw.mapa_fragmentos as
